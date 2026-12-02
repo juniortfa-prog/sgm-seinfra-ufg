@@ -45,16 +45,16 @@ function initialize(client) {
     try {
       const opened = await abrirConsulta(client, $('email').value.trim(), password);
       if (attempt !== generation) return;
-      const { default: templateV55 } = await import('../referencia/SGM_V55_5_interface_sem_dados.html?raw');
+      const { default: templateV55 } = await import('../referencia/SGM_V55_7_interface_sem_dados.html?raw');
       if (attempt !== generation) return;
 
       const frame = document.createElement('iframe');
-      frame.title = 'SGM V55.5';
-      frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-modals allow-downloads');
+      frame.title = 'SGM V55.7 - pre-visualizacao de acesso institucional';
+      frame.setAttribute('sandbox', 'allow-scripts allow-modals');
       frame.srcdoc = documentoV55(templateV55, opened.base, opened.role);
       workspace.replaceChildren(frame);
       document.body.classList.add('autenticado');
-      status.textContent = 'Campanha verificada. Alterações desta sessão são temporárias.';
+      status.textContent = 'V55.7 em conferencia. Alteracoes feitas na tela nao sao salvas no PostgreSQL.';
       form.hidden = true;
       logout.hidden = false;
     } catch (error) {

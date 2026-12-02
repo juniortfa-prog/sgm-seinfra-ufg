@@ -15,6 +15,7 @@ from validar_pacote_v553 import ler_pacote
 
 PROJECT_NAME = 'sgm-seinfra-ufg'
 PROJECT_REF = 'whjvmlcdomtmmgdzdheu'
+SESSION_POOLER_HOST = 'aws-1-sa-east-1.pooler.supabase.com'
 CAMPAIGN = 'v549-base-integral-2026-11-09'
 REFERENCE = date(2026, 11, 9)
 CUTOFF = date(2024, 11, 9)
@@ -283,6 +284,30 @@ def verificar_destino():
         raise ValueError('Nome ou identificador do projeto divergente')
 
 
+def parametros_postgres(confirmar_ref, *, session_pooler=False):
+    if confirmar_ref != PROJECT_REF:
+        raise ValueError('Confirmação explícita do Project Ref exigida')
+    if os.environ.get('PGHOSTADDR') or os.environ.get('PGSERVICE'):
+        raise ValueError('Configuração libpq conflitante (PGHOSTADDR ou PGSERVICE)')
+    if session_pooler:
+        ca = os.environ.get('SGM_SUPABASE_DB_SSLROOTCERT')
+        if not ca or not Path(ca).is_file():
+            raise ValueError('Informe o arquivo CA do Session Pooler em SGM_SUPABASE_DB_SSLROOTCERT')
+        rootcert = ca
+    else:
+        rootcert = 'system'
+    return {
+        'host': SESSION_POOLER_HOST if session_pooler else f'db.{PROJECT_REF}.supabase.co',
+        'port': 5432,
+        'dbname': 'postgres',
+        'user': f'postgres.{PROJECT_REF}' if session_pooler else 'postgres',
+        'sslmode': 'verify-full',
+        'sslrootcert': rootcert,
+        'gssencmode': 'disable',
+        'connect_timeout': 10,
+    }
+
+
 def gravar(connection, campaign, orders):
     from psycopg.types.json import Jsonb
 
@@ -327,6 +352,7 @@ def main():
     action.add_argument('--verificar-destino', action='store_true')
     action.add_argument('--aplicar', action='store_true')
     parser.add_argument('--confirmar-ref')
+    parser.add_argument('--session-pooler', action='store_true', help='Usar o Session Pooler oficial na carga')
     args = parser.parse_args()
     try:
         if args.verificar_destino:
@@ -342,14 +368,13 @@ def main():
             if args.confirmar_ref != PROJECT_REF or campaign is None:
                 raise ValueError('Confirmação explícita do ref e metadados privados requeridos')
             verificar_destino()
+            params = parametros_postgres(args.confirmar_ref, session_pooler=args.session_pooler)
             password = os.environ.get('SGM_SUPABASE_DB_PASSWORD')
-            if not password or os.environ.get('PGHOSTADDR') or os.environ.get('PGSERVICE'):
-                raise ValueError('Senha dedicada ausente ou configuração libpq conflitante')
+            if not password:
+                raise ValueError('SGM_SUPABASE_DB_PASSWORD ausente')
             import psycopg
             try:
-                with psycopg.connect(host=f'db.{PROJECT_REF}.supabase.co', port=5432, dbname='postgres',
-                                     user='postgres', password=password, sslmode='verify-full',
-                                     sslrootcert='system', gssencmode='disable', connect_timeout=10) as connection:
+                with psycopg.connect(**params, password=password) as connection:
                     report['modo'] = gravar(connection, campaign, orders)
             except psycopg.Error:
                 raise ValueError('Falha de banco na carga; nenhuma transação parcial foi gravada') from None

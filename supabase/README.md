@@ -63,3 +63,48 @@ O importador grava a origem, a classificação e o território nas colunas exist
 6. Instalar o driver com `python -m pip install -r scripts/requirements-importacao.txt` e injetar `SGM_SUPABASE_DB_PASSWORD` no ambiente. Quando a carga for autorizada, acrescentar `--aplicar --confirmar-ref whjvmlcdomtmmgdzdheu` ao comando de simulação. O importador repete a verificação do projeto e usa TLS com verificação do hostname. Após a carga, conferir os quantitativos e a leitura autenticada. Divergências não autorizam sobrescrita ou exclusão.
 
 Para repetir o teste de idempotência, execute as migrações em um PostgreSQL descartável com as funções de Auth simuladas, instale o driver e rode a suíte Python com `SGM_TEST_POSTGRES_PORT` apontando para a porta local dessa instância vazia.
+## Inspeção remota no Windows
+
+Execute na raiz do repositório. Use a CA da seção **SSL Configuration** do
+[painel do projeto SGM](https://supabase.com/dashboard/project/whjvmlcdomtmmgdzdheu/settings/database)
+ou a [CA Supabase 2021 distribuída na CLI 3.4.0](https://github.com/supabase/cli/blob/v3.4.0/apps/cli/src/command-internal/supabase-ca-templates/prod-ca-2021.ts),
+testada com o Session Pooler deste projeto. Use o caminho relativo da CA para
+evitar problemas do libpq com caminhos Windows que contêm acentos.
+
+```powershell
+$env:SGM_SUPABASE_DB_SSLROOTCERT = 'private/pooler-ca.pem'
+& '.\private\tools\python\python.exe' scripts/inspecionar_migracoes_sgm.py --confirmar-ref whjvmlcdomtmmgdzdheu --testar-tls
+& '.\private\tools\python\python.exe' scripts/inspecionar_migracoes_sgm.py --confirmar-ref whjvmlcdomtmmgdzdheu
+```
+
+A inspeção solicita a senha sem eco e usa uma transação somente leitura.
+Confirme o histórico e a presença de objetos antes de interpretar o plano
+da CLI. A ausência de histórico pode coexistir com tabelas já criadas.
+
+A ajuda local da CLI 3.4.0 confirma `migration list --remote=<url>` e
+`db push --remote=<url> --dry-run --skip-vault`. Para visualizar o plano
+no Session Pooler, confirme o ref no prompt e informe a senha sem eco. A
+CLI recebe a senha pelo ambiente do processo e a URL contém apenas os
+parâmetros públicos. O plano indica as versões pendentes. A compatibilidade
+do SQL com o catálogo remoto exige a inspeção acima.
+
+```powershell
+if ((Read-Host 'Confirme o Project Ref do SGM') -cne 'whjvmlcdomtmmgdzdheu') {
+    throw 'Project Ref divergente'
+}
+$sgmCa = [uri]::EscapeDataString((Resolve-Path $env:SGM_SUPABASE_DB_SSLROOTCERT).Path)
+$sgmUrl = 'postgresql://postgres.whjvmlcdomtmmgdzdheu@aws-1-sa-east-1.pooler.supabase.com:5432/postgres' +
+    "?sslmode=verify-full&sslrootcert=$sgmCa&connect_timeout=10&options=-c%20default_transaction_read_only%3Don"
+try {
+    $env:PGPASSWORD = Read-Host 'Senha PostgreSQL do SGM' -MaskInput
+    if (!$env:PGPASSWORD) { throw 'Senha ausente' }
+    & '.\private\cli\supabase.exe' db push "--remote=$sgmUrl" --dry-run --skip-vault
+    if ($LASTEXITCODE) { throw "Dry-run interrompido (código $LASTEXITCODE)" }
+} finally {
+    Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+}
+```
+
+Para uma carga posteriormente autorizada, acrescente `--session-pooler`
+ao comando do importador junto de `--aplicar --confirmar-ref whjvmlcdomtmmgdzdheu`.
+O importador também exige a verificação do destino pela API de gerenciamento.
