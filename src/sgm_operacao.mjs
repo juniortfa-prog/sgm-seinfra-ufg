@@ -1,0 +1,232 @@
+// SGM V55.15 — Página OPERACIONAL na nuvem (login real, base real, gravação no banco).
+// A interface V55.14 roda num iframe isolado e só PEDE operações; esta página grava
+// por RPC com a sessão do usuário. O PostgreSQL confere perfil, escopo e revisão.
+import { createClient } from '@supabase/supabase-js';
+import { abrirConsulta, configurarSupabase } from './sgm_auth.mjs';
+import { documentoV55, rolesV55 } from './sgm_v55_boot.mjs';
+import { consultarParametros, definirInicioServico } from './sgm_parametros.mjs';
+import { injetarPonteOperacao } from './sgm_operacao_ponte.mjs';
+import { carregarOperacao, gerarOtsLote, moverOtParaDia, reabrirRoteiro, periodoOperacao } from './sgm_operacao_ot.mjs';
+import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
+
+const $ = id => document.getElementById(id);
+const form = $('entrar');
+const status = $('status');
+let client = null;
+let sessao = null;          // { geracao, campaignId, role, frame, canal, periodo, pacote, inicio }
+let geracao = 0;
+let ocupado = false;
+let temporizador = null;
+
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const br = iso => iso ? iso.split('-').reverse().join('/') : '';
+// Mensagens herdadas da homologação citam o banco "local"; aqui é a nuvem.
+const limpar = msg => String(msg ?? '').replace(/PostgreSQL local/gi, 'banco').replace(/PostgreSQL LOCAL/g, 'banco').replace(/fict[ií]cio/gi, '');
+
+function avisar(texto, erro = false) {
+  const e = $('estado');
+  e.textContent = limpar(texto);
+  e.dataset.erro = String(erro);
+}
+
+function postar(msg) {
+  if (sessao?.frame?.contentWindow) sessao.frame.contentWindow.postMessage({ ...msg, canal: sessao.canal }, '*');
+}
+
+function atualizarAprovacao() {
+  const sel = $('roteiroAprovar'), bt = $('aprovar');
+  const pode = sessao && ['gestor', 'supervisor'].includes(sessao.role);
+  sel.hidden = bt.hidden = !pode;
+  if (!pode) return;
+  const pend = (sessao.pacote?.programacao.kanban ?? []).filter(r => r.ot.length && ['rascunho', 'revisar'].includes(r.revisao));
+  const anterior = sel.value;
+  sel.replaceChildren();
+  for (const r of pend) {
+    const o = document.createElement('option'); o.value = r.id;
+    o.textContent = `${br(r.dia)} · ${r.equipe} · ${r.oficina} · ${r.ot.length} OT`;
+    sel.append(o);
+  }
+  if (!pend.length) { const o = document.createElement('option'); o.value = ''; o.textContent = 'Nenhum roteiro pendente'; sel.append(o); }
+  if (pend.some(r => r.id === anterior)) sel.value = anterior;
+  sel.disabled = bt.disabled = ocupado || !pend.length;
+}
+
+async function recarregar(tipo = 'SGM_OP_PROGRAMACAO_ATUALIZADA') {
+  const s = sessao;
+  if (!s) return;
+  const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to);
+  if (sessao !== s) return;
+  s.pacote = pacote;
+  postar({ type: tipo, pacote });
+  atualizarAprovacao();
+}
+
+function resumo() {
+  const p = sessao?.pacote;
+  if (!p) return '';
+  return `${p.programacao.otTotal} OT em ${p.programacao.rotaTotal} roteiros · ${p.semRoteiro.length} OT a programar`;
+}
+
+async function executar(rotulo, acao) {
+  if (ocupado || !sessao) { postar({ type: 'SGM_OP_RESULTADO', ok: false, mensagem: 'Aguarde a operação anterior.' }); return; }
+  ocupado = true; atualizarAprovacao();
+  avisar(rotulo);
+  try {
+    const mensagem = await acao();
+    try { await recarregar(); } catch { avisar(`${mensagem} Recarregue a página para conferir.`); postar({ type: 'SGM_OP_RESULTADO', ok: true, mensagem }); return; }
+    avisar(`${mensagem} · ${resumo()}`);
+    postar({ type: 'SGM_OP_RESULTADO', ok: true, mensagem });
+  } catch (error) {
+    const mensagem = limpar(error.message);
+    if (error.code === 'SGM_CONFLITO_REVISAO') { try { await recarregar(); } catch { /* mantém o aviso */ } }
+    avisar(mensagem, true);
+    postar({ type: 'SGM_OP_RESULTADO', ok: false, mensagem });
+  } finally {
+    ocupado = false; atualizarAprovacao();
+  }
+}
+
+async function receberInicio(dados) {
+  const s = sessao;
+  const responder = (type, extra) => { if (sessao === s) postar({ type, ...extra }); };
+  if (s.role !== 'gestor') { responder('SGM_INICIO_ERRO_V5514', { mensagem: 'Somente o gestor pode alterar a data de início.' }); return; }
+  try {
+    const inicio = await definirInicioServico(client, s.campaignId, { data: dados.data, confirmado: dados.confirmado, revisao: dados.revisao });
+    s.inicio = inicio;
+    responder('SGM_INICIO_ATUALIZADO_V5514', { inicio });
+    avisar(`Data de início gravada no banco: ${br(inicio.serviceStart)} (${inicio.startConfirmed ? 'confirmada' : 'prevista'}).`);
+  } catch (error) {
+    let inicio;
+    if (error.code === 'SGM_CONFLITO_REVISAO') { try { inicio = await consultarParametros(client, s.campaignId); } catch { /* aviso */ } }
+    responder('SGM_INICIO_ERRO_V5514', {
+      mensagem: error.code === 'SGM_CONFLITO_REVISAO' ? 'Outra pessoa alterou a data. A data atual foi recarregada; confira e tente de novo.' : error.message,
+      ...(inicio ? { inicio } : {}),
+    });
+  }
+}
+
+window.addEventListener('message', ev => {
+  const s = sessao;
+  if (!s || ev.source !== s.frame.contentWindow || ev.origin !== 'null') return;
+  const m = ev.data ?? {};
+  if (m.type === 'SGM_INICIO_SOLICITAR_V5514') { void receberInicio(m); return; }
+  if (m.canal !== s.canal) return;
+  if (m.type === 'SGM_OP_FRAME_PRONTO') postar({ type: 'SGM_OP_PROGRAMACAO', pacote: s.pacote });
+  else if (m.type === 'SGM_OP_PRONTO') avisar(`${rolesV55[s.role]} · ${resumo()} · gravação no banco (nuvem).`);
+  else if (m.type === 'SGM_OP_ERRO') avisar(`A interface não conseguiu montar a programação: ${m.mensagem}`, true);
+  else if (m.type === 'SGM_OP_MOVER_DIA') {
+    void executar('Gravando a movimentação no banco…', async () => {
+      const r = await moverOtParaDia(client, s.campaignId, m.movimento);
+      return r.changed === false ? 'A OT já estava neste dia.'
+        : r.route_created ? `OT programada para ${br(r.planned_for)}. O roteiro do dia foi criado e aguarda aprovação.`
+          : `OT programada para ${br(r.planned_for)}, no roteiro do dia.`;
+    });
+  } else if (m.type === 'SGM_OP_REABRIR') {
+    void executar('Reabrindo o roteiro no banco…', async () => {
+      await reabrirRoteiro(client, s.campaignId, m.reabertura);
+      return 'Roteiro reaberto para ajuste. Mova as OT necessárias e aprove novamente.';
+    });
+  } else if (m.type === 'SGM_OP_GERAR_OT') {
+    void executar('Gravando as OT no banco…', async () => {
+      if (s.role !== 'gestor') throw Error('Somente o gestor gera OT.');
+      const r = await gerarOtsLote(client, s.campaignId, m.propostas);
+      return `${r.created} OT gravadas no banco (${r.placed} já nos roteiros dos dias, aguardando aprovação).`;
+    });
+  }
+});
+
+$('aprovar').addEventListener('click', () => {
+  const id = $('roteiroAprovar').value;
+  if (!id || !sessao) return;
+  void executar('Conferindo e aprovando o roteiro no banco…', async () => {
+    const { resultado } = await aprovarRoteiroLocal(client, sessao.campaignId, sessao.pacote.programacao, id,
+      { from: sessao.periodo.from, to: sessao.periodo.to });
+    return `Roteiro aprovado · revisão ${resultado.revision} · auditoria registrada.`;
+  });
+});
+$('atualizar').addEventListener('click', () => {
+  if (ocupado) return;
+  void recarregar().then(() => avisar(`Atualizado · ${resumo()}`)).catch(e => avisar(limpar(e.message), true));
+});
+
+function encerrar(msg) {
+  geracao++;
+  clearInterval(temporizador);
+  sessao = null;
+  $('area').replaceChildren();
+  document.body.classList.remove('ativo');
+  form.hidden = false;
+  status.textContent = msg;
+}
+
+$('sair').addEventListener('click', async () => {
+  encerrar('Encerrando sessão…');
+  try { await client.auth.signOut({ scope: 'local' }); status.textContent = 'Sessão encerrada.'; }
+  catch { status.textContent = 'Falha ao encerrar a sessão. Recarregue a página.'; }
+});
+
+// Outras pessoas também alteram a programação: confere a cada 20 s, sem
+// interromper uma operação em andamento.
+async function observar() {
+  if (!sessao || ocupado || document.hidden) return;
+  const s = sessao, antes = JSON.stringify(s.pacote);
+  try {
+    const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to);
+    if (sessao !== s || ocupado || JSON.stringify(pacote) === antes) return;
+    s.pacote = pacote;
+    postar({ type: 'SGM_OP_PROGRAMACAO_ATUALIZADA', pacote });
+    atualizarAprovacao();
+    avisar(`Programação atualizada por outro usuário · ${resumo()}`);
+  } catch { /* mantém o último estado confirmado */ }
+}
+
+form.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const tentativa = ++geracao;
+  const senha = $('senha').value;
+  $('senha').value = '';
+  for (const el of form.querySelectorAll('input,button')) el.disabled = true;
+  status.textContent = 'Validando acesso e carregando a base…';
+  try {
+    const aberto = await abrirConsulta(client, $('email').value.trim(), senha);
+    if (tentativa !== geracao) return;
+    const campaignId = aberto.campaign.id;
+    const inicio = await consultarParametros(client, campaignId);
+    const periodo = periodoOperacao(inicio.serviceStart, hojeISO());
+    status.textContent = 'Carregando OT e roteiros do banco…';
+    const pacote = await carregarOperacao(client, campaignId, periodo.from, periodo.to);
+    if (tentativa !== geracao) return;
+    const { default: template } = await import('../referencia/SGM_V55_14_interface_sem_dados.html?raw');
+    if (tentativa !== geracao) return;
+    const canal = crypto.randomUUID();
+    const html = injetarPonteOperacao(documentoV55(template, aberto.base, aberto.role, { inicio }),
+      location.origin, canal, aberto.role);
+    const frame = document.createElement('iframe');
+    frame.title = 'SGM V55.14 — operação com banco';
+    frame.setAttribute('sandbox', 'allow-scripts allow-modals');
+    frame.referrerPolicy = 'no-referrer';
+    frame.srcdoc = html;
+    sessao = { geracao: tentativa, campaignId, role: aberto.role, frame, canal, periodo, pacote, inicio };
+    $('area').replaceChildren(frame);
+    document.body.classList.add('ativo');
+    form.hidden = true;
+    $('perfil').textContent = `Perfil: ${rolesV55[aberto.role]}`;
+    avisar(`Abrindo a interface · ${resumo()}`);
+    atualizarAprovacao();
+    clearInterval(temporizador);
+    temporizador = setInterval(() => void observar(), 20000);
+  } catch (error) {
+    if (tentativa !== geracao) return;
+    try { await client.auth.signOut({ scope: 'local' }); } catch { /* nada a desfazer */ }
+    encerrar(limpar(error.message));
+  } finally {
+    for (const el of form.querySelectorAll('input,button')) el.disabled = false;
+  }
+});
+
+try {
+  client = configurarSupabase(createClient, import.meta.env.VITE_SGM_SUPABASE_URL, import.meta.env.VITE_SGM_SUPABASE_PUBLISHABLE_KEY);
+  encerrar('Entre com sua conta institucional habilitada.');
+} catch (error) {
+  status.textContent = error.message;
+}

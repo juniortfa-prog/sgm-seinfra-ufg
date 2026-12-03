@@ -1,0 +1,388 @@
+// SGM V55.15 — Ponte da página OPERACIONAL (nuvem) com a interface V55.14.
+// O iframe é isolado (sandbox sem allow-same-origin): não recebe JWT nem chave.
+// Ele só PEDE operações por postMessage; quem grava é a página principal, por
+// RPC autenticada. O PostgreSQL confere perfil, escopo e revisão em cada ação.
+// Fonte da verdade: OT, vínculos OT→OS (os_ids) e roteiros vindos do banco.
+
+const UUID_TXT = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+
+// Rótulo legível e estável derivado do UUID (o banco ainda não tem numeração
+// institucional de OT). Mesmo UUID => mesmo rótulo, para todos os perfis.
+export function rotuloCurto(prefixo, id) {
+  if (!new RegExp(`^${UUID_TXT}$`, 'i').test(id ?? '')) throw Error('SGM: identificador inválido');
+  return `${prefixo}-${id.slice(0, 8).toUpperCase()}`;
+}
+
+// Monta as propostas de OT a partir dos itens da pré-programação da interface.
+// Função pura (testável): recebe os "jobs" já com o dia calculado.
+export function montarPropostasOT(jobs, { dias, inicio, hoje, usadas, maxOS = 100 }) {
+  const propostas = [];
+  const tomadas = new Set(usadas);
+  for (const job of jobs) {
+    if (!dias.includes(job.dia) || job.dia < inicio || job.dia < hoje) continue;
+    if (!['Equipe 1', 'Equipe 2'].includes(job.team) || !job.office) continue;
+    const ids = job.osIds.filter(id => !tomadas.has(id));
+    if (!ids.length) continue;
+    const local = String(job.building || 'Local sem especificação').trim().slice(0, 240);
+    for (let i = 0; i < ids.length; i += maxOS) {
+      const parte = ids.slice(i, i + maxOS);
+      propostas.push({
+        team: job.team, office: job.office, location_label: local,
+        title: `${job.office} · ${local}`.slice(0, 240),
+        os_ids: parte, planned_for: job.dia,
+      });
+    }
+    ids.forEach(id => tomadas.add(id));
+  }
+  return propostas;
+}
+
+export function injetarPonteOperacao(documento, origin, canal, papel) {
+  if (typeof documento !== 'string' || !documento.includes('id="content"') ||
+      !documento.includes('id="data"') || !documento.includes('</body>')) {
+    throw Error('SGM: interface V55 não reconhecida');
+  }
+  if (!/^(https:\/\/[a-z0-9.-]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/i.test(origin ?? '') ||
+      !/^[0-9a-f-]{36}$/i.test(canal ?? '')) {
+    throw Error('SGM: origem ou canal inválido');
+  }
+  const papeis = { gestor: 'Gestor', supervisor: 'Supervisor', encarregado: 'Encarregado', secretaria_os: 'Secretaria de OS' };
+  if (!Object.hasOwn(papeis, papel)) throw Error('SGM: perfil inválido');
+  if (documento.includes('id="sgm-operacao-ponte"')) throw Error('SGM: a ponte já foi instalada');
+  const final = /(<\/body>)(\s*<\/html>\s*)$/i;
+  if (!final.test(documento)) throw Error('SGM: fechamento final do HTML não encontrado');
+  const style = `<style id="sgm-operacao-visual">
+    #content [data-move-date],#content [data-reset-move],#content [data-v42-addot],
+    #content [data-v42-delroute],#content [data-v42-newroute],#content [data-v42-move],
+    #content [data-v42-delitem],#content [data-v42-time],#content [data-v42-share],
+    #content [data-v42-pdf],#content [data-v42-print],#content [data-v42-assign],
+    #content [data-v47-sync],#content [data-v545-edit],#content [data-v545-program]{opacity:.44;cursor:not-allowed !important}
+    #content .v545-card[data-sgm-movivel="1"]{cursor:grab !important}
+    #content .v545-card[data-sgm-movivel="1"]:active{cursor:grabbing !important}
+    #content .v545-column.sgm-destino-ativo{outline:2px dashed #11847f;background:#e4f7f1}
+    #content .sgm-op-status{margin:8px 0;padding:8px 12px;border-radius:6px;border:1px solid #a8d4cf;background:#edf9f7;color:#164c55;font-size:12px}
+    #content .sgm-op-status[data-erro="true"]{border-color:#e5b4a5;background:#fff2ee;color:#85321e}
+    #content .sgm-op-status[data-processando="true"]{background:#fff5d9}
+    #content .sgm-op-gerar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0;padding:10px 12px;border:1px solid #c9d8e4;border-radius:8px;background:#f6fafc;font-size:12.5px;color:#203c52}
+    #content .sgm-op-gerar b{color:#0b4f7a}
+    #content .sgm-reabrir-painel{margin-top:8px;display:grid;gap:6px;font-size:12px}
+    #content .sgm-reabrir-painel textarea{width:100%;font:inherit;border:1px solid #b4c7d5;border-radius:6px;padding:6px}
+    #content .sgm-reabrir-acoes{display:flex;gap:6px;justify-content:flex-end}
+  </style>`;
+  const script = `<script id="sgm-operacao-ponte">const montarPropostasOT=(${montarPropostasOT.toString()});(${ponteOperacao.toString()})(${JSON.stringify(origin)},${JSON.stringify(canal)},${JSON.stringify(papeis[papel])});<\/script>`;
+  return documento.replace(final, (_t, body, html) => style + script + body + html);
+}
+
+function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
+  'use strict';
+  const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  let instalado = false, pendente = false, arrastando = null;
+  let rotasVisiveis = [];
+  const itens = new Map();
+  const rotulos = new Map();
+  let aviso = 'Arraste a OT para um dia útil a partir do início. Sem roteiro no dia, ele é criado (gestor ou supervisor). Roteiro aprovado: use “Reabrir para ajuste”. Tudo é gravado no banco.';
+  const canonical = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const asDay = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso ?? '');
+  const weekday = iso => { const [y,m,d] = iso.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)).getUTCDay(); };
+  const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const curto = (p, id) => `${p}-${String(id).slice(0,8).toUpperCase()}`;
+  const enviar = msg => window.parent.postMessage({ ...msg, canal: canalEsperado }, origemConfiavel);
+  const ehGestor = () => papelRotulo === 'Gestor';
+  const podeCriarRoteiro = () => ['Gestor','Supervisor'].includes(papelRotulo);
+  const podeMover = () => ['Gestor','Supervisor','Encarregado'].includes(papelRotulo);
+
+  // Perfil autenticado (vindo do banco) vale também dentro da interface.
+  try {
+    v42State.users = v42State.users.filter(u => u.id !== 'sgm-autenticado');
+    v42State.users.push({ id: 'sgm-autenticado', name: papelRotulo, email: '', role: papelRotulo, team: '', office: '', active: true });
+    v42State.currentUserId = 'sgm-autenticado';
+  } catch {}
+  // A pré-programação original continua disponível para PROPOR OT (Gerar OT),
+  // mas nunca cria OT ou roteiros locais por conta própria.
+  const planoOriginal = v47Plan;
+  v47EnsureAuto = () => ({ ots: [], routes: [] });
+  v47EnsureDay = () => [];
+  persistState = () => {};
+  v42Save = () => true;
+  v42Mode = () => 'read';
+
+  function dados(pacote) {
+    const modelo = pacote?.programacao;
+    if (!modelo || !Array.isArray(modelo.kanban) || !Array.isArray(pacote.semRoteiro)) throw Error('Programação inválida');
+    const indice = new Map(D.rows.map(r => [r.id, r]));
+    const records = {}, routes = [];
+    itens.clear(); rotulos.clear();
+    const registrar = (ot, dia, route) => {
+      if (!ot.work_order_id || records[ot.work_order_id]) throw Error('OT repetida na programação');
+      const rows = (ot.os_ids || []).filter(id => indice.has(id));
+      if (!rows.length) throw Error('OT sem OS correspondentes na base');
+      const first = indice.get(rows[0]);
+      rotulos.set(ot.work_order_id.toLowerCase(), curto('OT', ot.work_order_id));
+      records[ot.work_order_id] = {
+        id: ot.work_order_id, key: sdiKey(first), team: ot.team, site: first.site,
+        office: ot.office, building: ot.location_label, rows, title: ot.title,
+        official: '', date: dia || '', foreman: '', notes: '', created: ot.created_at || '', updated: '',
+        validatedAt: ot.checked_at ?? '', validatedBy: ot.checked_label ?? '',
+        finalizedAt: ot.finalized_at ?? '', finalizedBy: ot.finalized_label ?? '',
+        finalRef: ot.final_reference ?? '', revision: ot.revision, autoPlan: false,
+      };
+      itens.set(ot.work_order_id, {
+        routeId: route?.id ?? null, team: ot.team, office: ot.office, revision: ot.revision,
+        review: route?.revisao ?? '', routeRevision: route?.revisaoRoteiro ?? null,
+        state: ot.state,
+      });
+    };
+    for (const route of modelo.kanban) {
+      rotulos.set(route.id.toLowerCase(), curto('ROT', route.id));
+      const items = [];
+      for (const ot of route.ot) { registrar(ot, route.dia, route); items.push({ otId: ot.work_order_id, start: '', end: '' }); }
+      routes.push({ id: route.id, date: route.dia, team: route.equipe, office: route.oficina,
+        frontId: `V45-${route.equipe === 'Equipe 1' ? '1' : '2'}-1-${route.oficina}`,
+        items, revision: route.revisaoRoteiro, created: '', updated: '', autoPlan: false,
+        review: route.revisao === 'aprovado' ? 'Aprovado' : 'Pendente', manualEdited: false,
+        revisaoRoteiro: route.revisaoRoteiro });
+    }
+    for (const ot of pacote.semRoteiro) registrar(ot, '', null);
+    return { records, routes };
+  }
+
+  function informar(mensagem, { erro = false, processando = false } = {}) {
+    aviso = mensagem;
+    const box = document.getElementById('sgm-op-status');
+    if (box) { box.textContent = mensagem; box.dataset.erro = String(erro); box.dataset.processando = String(processando); }
+  }
+
+  function trocarRotulos() {
+    const raiz = document.getElementById('content');
+    if (!raiz) return;
+    const re = new RegExp(UUID, 'ig');
+    const walker = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      const antigo = n.nodeValue;
+      let novo = antigo.replace(re, id => rotulos.get(id.toLowerCase()) || id);
+      if (tab === 22) novo = novo.replace(/Seu perfil permite apenas consultar a programação no Kanban\. Para modificar os cartões, solicite permissão ao gestor\./,
+        'Programação gravada no banco: arraste os cartões para mudar o dia. Os botões antigos de edição ficam desativados.');
+      if (novo !== antigo) n.nodeValue = novo;
+    }
+  }
+
+  function diasDaSemana() { try { return v545Dates(); } catch { return []; } }
+  function propostas() {
+    const dias = diasDaSemana();
+    const usadas = Object.values(sdiRecords).flatMap(o => o.rows || []);
+    const jobs = planoOriginal().all.map(x => ({
+      dia: isoDay(calendarDate(x.start)), team: x.team, office: x.office, building: x.building,
+      osIds: x.r.filter(r => !isClosed(r) && !v543DeferredRefrig(r)).map(r => r.id),
+    })).filter(j => !isClosedDay(j.dia));
+    return montarPropostasOT(jobs, { dias, inicio: settings.start || '', hoje: hoje(), usadas });
+  }
+
+  function decorarKanban() {
+    trocarRotulos();
+    if (tab !== 22) return;
+    const shell = document.querySelector('#content .v545-shell');
+    if (!shell) return;
+    let box = shell.querySelector('#sgm-op-status');
+    if (!box) {
+      box = document.createElement('p'); box.id = 'sgm-op-status'; box.className = 'sgm-op-status'; box.setAttribute('role', 'status');
+      shell.insertBefore(box, shell.querySelector('.v545-board') || shell.firstChild);
+    }
+    box.textContent = aviso; box.dataset.processando = String(pendente);
+    if (ehGestor() && !shell.querySelector('.sgm-op-gerar')) {
+      const dias = diasDaSemana();
+      const lista = propostas();
+      const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
+      const barra = document.createElement('div'); barra.className = 'sgm-op-gerar';
+      const texto = document.createElement('span');
+      texto.innerHTML = lista.length
+        ? `Pré-programação da semana <b>${dt(dias[0])} a ${dt(dias[4])}</b>: <b>${lista.length} OT</b> com <b>${os} OS</b> ainda não gravadas no banco.`
+        : `Semana <b>${dias.length ? dt(dias[0]) + ' a ' + dt(dias[4]) : ''}</b>: nenhuma OT nova para gerar (já gravadas, dias passados ou sem capacidade).`;
+      barra.append(texto);
+      if (lista.length) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'action'; b.dataset.sgmGerarOt = '1';
+        b.textContent = `Gerar ${lista.length} OT desta semana`; b.disabled = pendente; barra.append(b);
+      }
+      shell.insertBefore(barra, box.nextSibling);
+    }
+    for (const card of shell.querySelectorAll('.v545-card[data-v545-card]')) {
+      const item = itens.get(card.dataset.v545Card);
+      const movivel = Boolean(item && podeMover() && item.review !== 'aprovado' &&
+        !['concluida','cancelada'].includes(item.state) && (item.routeId || podeCriarRoteiro()));
+      card.setAttribute('draggable', String(movivel && !pendente));
+      card.dataset.sgmMovivel = movivel ? '1' : '0';
+      const barra = card.querySelector('.v545-card-actions');
+      if (item && item.review === 'aprovado' && podeCriarRoteiro() && barra && !barra.querySelector('[data-sgm-reabrir-abrir]')) {
+        const r = document.createElement('button'); r.type = 'button'; r.className = 'secondary';
+        r.dataset.sgmReabrirAbrir = item.routeId; r.textContent = '↺ Reabrir roteiro para ajuste'; barra.append(r);
+      }
+    }
+  }
+
+  function diaUtil(dia) {
+    if (!asDay(dia) || weekday(dia) === 0 || weekday(dia) === 6) return false;
+    try { if (isClosedDay(dia)) return false; } catch {}
+    return true;
+  }
+  function destino(otId, dia) {
+    if (pendente || !diaUtil(dia) || (settings.start && dia < settings.start) || dia < hoje()) return null;
+    const item = itens.get(otId);
+    if (!item || item.review === 'aprovado') return null;
+    const doDia = rotasVisiveis.find(r => r.date === dia && r.team === item.team && canonical(r.office) === canonical(item.office));
+    if (doDia) {
+      if (doDia.id === item.routeId || doDia.review === 'Aprovado') return null;
+      return { dia };
+    }
+    if (!podeCriarRoteiro()) return null;
+    return { dia };
+  }
+
+  function instalar(pacote, atualizacao = false) {
+    if (instalado && !atualizacao) return;
+    const x = dados(pacote);
+    sdiRecords = x.records;
+    rotasVisiveis = x.routes;
+    v42State.routes = x.routes;
+    v42State.assignments = {};
+    v42Banner = () => '<div class="v42-notice"><span class="v42-badge">OPERAÇÃO · BANCO</span><span>OT e roteiros vêm do PostgreSQL. Mudanças são gravadas para todos, conforme o seu perfil.</span></div>';
+    const primeira = !instalado;
+    instalado = true;
+    if (primeira) tab = 22;
+    pendente = false;
+    render();
+    decorarKanban();
+    if (primeira) {
+      new MutationObserver(() => queueMicrotask(decorarKanban)).observe(document.getElementById('content'), { childList: true });
+      enviar({ type: 'SGM_OP_PRONTO', ots: Object.keys(x.records).length, roteiros: x.routes.length });
+    }
+  }
+
+  // ---- Gerar OT (somente gestor) ----
+  document.addEventListener('click', async ev => {
+    const b = ev.target.closest?.('[data-sgm-gerar-ot]');
+    if (!b) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (pendente || !ehGestor()) return;
+    const lista = propostas();
+    if (!lista.length) { informar('Nenhuma OT nova para gerar nesta semana.'); return; }
+    const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
+    const dias = diasDaSemana();
+    const msg = `Gerar ${lista.length} OT (${os} OS) para a semana de ${dt(dias[0])} a ${dt(dias[4])}?\n\nElas serão gravadas no banco e entram nos roteiros de cada dia, aguardando aprovação. Todos os perfis passam a ver a mesma programação.`;
+    let ok = false; try { ok = typeof uiConfirm === 'function' ? await uiConfirm(msg) : confirm(msg); } catch { ok = false; }
+    if (!ok) return;
+    pendente = true;
+    informar(`Gravando ${lista.length} OT no banco…`, { processando: true });
+    decorarKanban();
+    enviar({ type: 'SGM_OP_GERAR_OT', propostas: lista });
+  }, true);
+
+  // ---- Reabrir roteiro aprovado ----
+  document.addEventListener('click', ev => {
+    const abrir = ev.target.closest?.('[data-sgm-reabrir-abrir]');
+    const salvar = ev.target.closest?.('[data-sgm-reabrir-salvar]');
+    const cancelar = ev.target.closest?.('[data-sgm-reabrir-cancelar]');
+    if (!abrir && !salvar && !cancelar) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const card = ev.target.closest('.v545-card[data-v545-card]');
+    if (!card) return;
+    if (cancelar) { card.querySelector('.sgm-reabrir-painel')?.remove(); return; }
+    if (pendente || !podeCriarRoteiro()) return;
+    const item = itens.get(card.dataset.v545Card);
+    if (!item || item.review !== 'aprovado') return;
+    if (abrir) {
+      card.querySelector('.sgm-reabrir-painel')?.remove();
+      const p = document.createElement('div'); p.className = 'sgm-reabrir-painel';
+      const l = document.createElement('label'); l.textContent = 'Justificativa da reabertura (obrigatória)';
+      const t = document.createElement('textarea'); t.maxLength = 500; t.rows = 3; t.placeholder = 'Ex.: equipe remanejada para atendimento emergencial.';
+      l.append(t);
+      const a = document.createElement('div'); a.className = 'sgm-reabrir-acoes';
+      const c = document.createElement('button'); c.type = 'button'; c.className = 'secondary'; c.dataset.sgmReabrirCancelar = '1'; c.textContent = 'Cancelar';
+      const s = document.createElement('button'); s.type = 'button'; s.className = 'action'; s.dataset.sgmReabrirSalvar = '1'; s.textContent = 'Reabrir roteiro';
+      a.append(c, s); p.append(l, a); card.append(p); t.focus();
+      return;
+    }
+    const just = card.querySelector('.sgm-reabrir-painel textarea')?.value.trim() ?? '';
+    if (just.length < 10) { informar('Informe a justificativa da reabertura (mínimo de 10 caracteres).', { erro: true }); return; }
+    pendente = true;
+    informar('Reabrindo roteiro no banco…', { processando: true });
+    decorarKanban();
+    enviar({ type: 'SGM_OP_REABRIR', reabertura: { routeId: item.routeId, expectedRevision: item.routeRevision, reason: just } });
+  }, true);
+
+  // ---- Arrastar OT para um dia ----
+  document.addEventListener('dragstart', ev => {
+    const card = ev.target.closest?.('.v545-card[data-v545-card]');
+    const item = card && itens.get(card.dataset.v545Card);
+    if (tab !== 22 || !item || pendente || card.dataset.sgmMovivel !== '1') { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+    arrastando = card.dataset.v545Card;
+    ev.dataTransfer?.setData('text/plain', 'SGM-OT');
+    if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+  }, true);
+  document.addEventListener('dragover', ev => {
+    const col = ev.target.closest?.('.v545-column[data-v545-drop]');
+    const d = col && arrastando ? destino(arrastando, col.dataset.v545Drop) : null;
+    if (!d) { ev.stopImmediatePropagation(); return; }
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+    col.classList.add('sgm-destino-ativo');
+  }, true);
+  document.addEventListener('dragleave', ev => {
+    const col = ev.target.closest?.('.v545-column[data-v545-drop]');
+    if (col && !col.contains(ev.relatedTarget)) col.classList.remove('sgm-destino-ativo');
+  }, true);
+  document.addEventListener('dragend', () => {
+    arrastando = null;
+    document.querySelectorAll('.sgm-destino-ativo').forEach(el => el.classList.remove('sgm-destino-ativo'));
+  }, true);
+  document.addEventListener('drop', ev => {
+    const col = ev.target.closest?.('.v545-column[data-v545-drop]');
+    const ot = arrastando;
+    const d = col && ot ? destino(ot, col.dataset.v545Drop) : null;
+    arrastando = null;
+    document.querySelectorAll('.sgm-destino-ativo').forEach(el => el.classList.remove('sgm-destino-ativo'));
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (!d) {
+      informar(podeCriarRoteiro()
+        ? 'Destino indisponível: use um dia útil, a partir de hoje e do início do serviço, cujo roteiro não esteja aprovado.'
+        : 'Destino indisponível: o encarregado só remaneja OT já programada para outro dia da mesma semana que já tenha roteiro.', { erro: true });
+      return;
+    }
+    const item = itens.get(ot);
+    pendente = true;
+    informar('Salvando movimentação no banco…', { processando: true });
+    decorarKanban();
+    enviar({ type: 'SGM_OP_MOVER_DIA', movimento: { workOrderId: ot, date: d.dia, expectedRevision: item.revision, semRoteiro: !item.routeId } });
+  }, true);
+
+  // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
+  const permitido = el => (
+    !!el.closest('#nav') || !!el.closest('[data-tab]') ||
+    !!el.closest('[data-month-day],#monthPrev,#monthNext,#monthToday,#monthStart,#agendaPrev,#agendaNext') ||
+    !!el.closest('[data-v42-goto],[data-v545-week],[data-v545-search],[data-v545-more],[data-v545-open-daily]') ||
+    !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],.v33-modal [data-v]') ||
+    !!el.closest('#sgmInicio,[data-sgm-inicio-abrir],[data-sgm-inicio-fechar],[data-sgm-inicio-aplicar],#sgmInicioPop') ||
+    !!el.closest('.v53-toast,[data-ui-ok],[data-ui-cancel],.ui-modal,.v52-user,[data-v59-orient],.nav-secondary,.sgm-motivos,#sgmMotivos,#sgmMapa,details,summary')
+  );
+  document.addEventListener('click', ev => {
+    const c = ev.target.closest?.('button,a,input[type="submit"]');
+    if (!c || permitido(c)) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+  }, true);
+
+  window.addEventListener('message', ev => {
+    if (ev.source !== window.parent || ev.origin !== origemConfiavel || ev.data?.canal !== canalEsperado) return;
+    const m = ev.data;
+    if (m.type === 'SGM_OP_RESULTADO') {
+      pendente = false;
+      informar(String(m.mensagem || 'Operação concluída.'), { erro: !m.ok });
+      document.querySelector('#content .sgm-op-gerar')?.remove();
+      decorarKanban();
+      return;
+    }
+    if (m.type === 'SGM_OP_PROGRAMACAO' || m.type === 'SGM_OP_PROGRAMACAO_ATUALIZADA') {
+      try { instalar(m.pacote, m.type === 'SGM_OP_PROGRAMACAO_ATUALIZADA'); }
+      catch (e) { enviar({ type: 'SGM_OP_ERRO', mensagem: e.message }); }
+    }
+  });
+  enviar({ type: 'SGM_OP_FRAME_PRONTO' });
+}

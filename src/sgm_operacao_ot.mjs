@@ -1,0 +1,105 @@
+// SGM V55.15 — Operações da página operacional (nuvem), feitas pela página
+// principal com a sessão do usuário. O banco confere perfil, escopo e revisão.
+import { consultarProgramacao, consultarOtSemRoteiro } from './sgm_programacao_adapter.mjs';
+import { montarVisoesProgramacao } from './sgm_visoes_programacao.mjs';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DIA = /^\d{4}-\d{2}-\d{2}$/;
+const texto = (x, max) => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= max;
+const diaUtil = iso => { const [y, m, d] = iso.split('-').map(Number); const w = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); return w !== 0 && w !== 6; };
+
+// Mensagem do banco ("SGM: ...") vira frase para o usuário; demais erros, texto padrão.
+export function mensagemDoBanco(error, padrao) {
+  const bruto = String(error?.message ?? '');
+  const erro = Error(/^SGM: /.test(bruto)
+    ? bruto.replace(/^SGM: /, '').replace(/^./, c => c.toUpperCase()).replace(/\.?$/, '.')
+    : padrao);
+  if (error?.code === '40001') erro.code = 'SGM_CONFLITO_REVISAO';
+  return erro;
+}
+
+export async function carregarOperacao(client, campaignId, from, to) {
+  const [programacao, semRoteiro] = await Promise.all([
+    consultarProgramacao(client, campaignId, from, to),
+    consultarOtSemRoteiro(client, campaignId),
+  ]);
+  return { programacao: montarVisoesProgramacao(programacao), semRoteiro };
+}
+
+export function conferirPropostas(propostas) {
+  if (!Array.isArray(propostas) || propostas.length < 1 || propostas.length > 300) {
+    throw Error('Informe de 1 a 300 OT por lote.');
+  }
+  const vistas = new Set();
+  return propostas.map(p => {
+    if (!p || !['Equipe 1', 'Equipe 2'].includes(p.team) || !texto(p.office, 100) ||
+        !texto(p.location_label, 240) || !texto(p.title, 240) ||
+        !Array.isArray(p.os_ids) || p.os_ids.length < 1 || p.os_ids.length > 100 ||
+        (p.planned_for != null && (!DIA.test(p.planned_for) || !diaUtil(p.planned_for)))) {
+      throw Error('Proposta de OT inválida. Recarregue a página e tente de novo.');
+    }
+    for (const id of p.os_ids) {
+      if (!texto(id, 80) || vistas.has(id)) throw Error('A mesma OS aparece em mais de uma OT.');
+      vistas.add(id);
+    }
+    return { team: p.team, office: p.office.trim(), location_label: p.location_label.trim(),
+      title: p.title.trim(), os_ids: [...p.os_ids], ...(p.planned_for ? { planned_for: p.planned_for } : {}) };
+  });
+}
+
+export async function gerarOtsLote(client, campaignId, propostas) {
+  if (!client || typeof client.rpc !== 'function' || !UUID.test(campaignId ?? '')) throw Error('Sessão inválida.');
+  const lote = conferirPropostas(propostas);
+  const { data, error } = await client.rpc('sgm_gerar_ots_lote', { p_campaign_id: campaignId, p_proposals: lote });
+  if (error) throw mensagemDoBanco(error, 'O banco recusou a geração das OT. Nada foi gravado.');
+  if (data?.campaign_id !== campaignId || data?.created !== lote.length || !Array.isArray(data?.items)) {
+    throw Error('Resposta inesperada do banco. Recarregue a página para conferir.');
+  }
+  return data;
+}
+
+export async function moverOtParaDia(client, campaignId, movimento) {
+  const { workOrderId, date, expectedRevision } = movimento ?? {};
+  if (!client || typeof client.rpc !== 'function' || !UUID.test(campaignId ?? '') ||
+      !UUID.test(workOrderId ?? '') || !DIA.test(date ?? '') ||
+      !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
+    throw Error('Movimentação de OT inválida.');
+  }
+  if (!diaUtil(date)) throw Error('Sábado e domingo não são dias de programação.');
+  const { data, error } = await client.rpc('sgm_mover_ot_para_dia', {
+    p_campaign_id: campaignId, p_work_order_id: workOrderId,
+    p_planned_for: date, p_expected_revision: expectedRevision,
+  });
+  if (error) throw mensagemDoBanco(error, 'O banco recusou a movimentação.');
+  if (data?.work_order_id !== workOrderId || data?.planned_for !== date || !UUID.test(data?.route_id ?? '')) {
+    throw Error('Resposta inesperada do banco. Recarregue a página para conferir.');
+  }
+  return data;
+}
+
+export async function reabrirRoteiro(client, campaignId, pedido) {
+  const { routeId, expectedRevision } = pedido ?? {};
+  const reason = String(pedido?.reason ?? '').trim();
+  if (!client || typeof client.rpc !== 'function' || !UUID.test(campaignId ?? '') ||
+      !UUID.test(routeId ?? '') || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
+    throw Error('Pedido de reabertura inválido.');
+  }
+  if (reason.length < 10 || reason.length > 500) throw Error('Informe a justificativa da reabertura (10 a 500 caracteres).');
+  const { data, error } = await client.rpc('sgm_reabrir_roteiro', {
+    p_campaign_id: campaignId, p_route_id: routeId, p_expected_revision: expectedRevision, p_reason: reason,
+  });
+  if (error) throw mensagemDoBanco(error, 'O banco recusou a reabertura.');
+  if (data?.route_id !== routeId || data?.review !== 'revisar') throw Error('Resposta inesperada do banco. Recarregue a página.');
+  return data;
+}
+
+// Período consultado: da segunda-feira da semana do início do serviço (ou de
+// hoje, se o início não estiver definido) até 90 dias depois (limite da RPC).
+export function periodoOperacao(inicio, hoje) {
+  const base = DIA.test(inicio ?? '') ? inicio : hoje;
+  const d = new Date(base + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  const from = d.toISOString().slice(0, 10);
+  d.setUTCDate(d.getUTCDate() + 90);
+  return { from, to: d.toISOString().slice(0, 10) };
+}
