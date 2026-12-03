@@ -45,7 +45,7 @@ function initialize(client) {
     try {
       const opened = await abrirConsulta(client, $('email').value.trim(), password);
       if (attempt !== generation) return;
-      const { default: templateV55 } = await import('../referencia/SGM_V55_7_interface_sem_dados.html?raw');
+      const { default: templateV55 } = await import('../referencia/SGM_V55_13_interface_sem_dados.html?raw');
       if (attempt !== generation) return;
 
       const frame = document.createElement('iframe');

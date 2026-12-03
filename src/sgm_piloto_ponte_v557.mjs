@@ -85,6 +85,9 @@ export function injetarPonteV557(documento, origin, canal) {
     #content .sgm-escolher-roteiro select{min-width:145px;max-width:100%;font-size:11px}
     
     #content .dragHandle {opacity:.3}
+    #content .sgm-reabrir-painel{margin-top:8px;display:grid;gap:6px;font-size:12px}
+    #content .sgm-reabrir-painel textarea{width:100%;font:inherit;border:1px solid #b4c7d5;border-radius:6px;padding:6px}
+    #content .sgm-reabrir-acoes{display:flex;gap:6px;justify-content:flex-end}
     #content .sgm-native-route-badge{display:block;margin-top:5px;padding:3px 5px;
       border:1px solid #bcd9cc;background:#e9f5f0;color:#256052;border-radius:5px;
       font-size:10px;line-height:1.3;font-weight:600;text-align:left}
@@ -102,8 +105,8 @@ function ponteDentroDoIframe(origemConfiavel, canalEsperado) {
   const itensMoviveis = new Map();
   let arrastando = null;
   let pendente = false;
-  let avisoRecente = 'Movimente OT entre dias que já possuam roteiro da mesma equipe e oficina. Gravação exclusiva no PostgreSQL LOCAL.';
-  const nota = 'HOMOLOGAÇÃO LOCAL · dados fictícios: somente arrastar OT entre roteiros existentes é gravado no PostgreSQL local. Outros comandos indisponíveis.';
+  let avisoRecente = 'Arraste a OT para qualquer dia útil a partir do início. Sem roteiro no dia, ele é criado (supervisor ou gestor). Roteiro aprovado: use “Reabrir para ajuste”. Gravação exclusiva no PostgreSQL LOCAL.';
+  const nota = 'HOMOLOGAÇÃO LOCAL · dados fictícios: arrastar OT entre dias e reabrir roteiro aprovado são gravados no PostgreSQL local. Outros comandos indisponíveis.';
   const canonical = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const officeNative = office => {
     const n = canonical(office);
@@ -158,7 +161,7 @@ function ponteDentroDoIframe(origemConfiavel, canalEsperado) {
       for (const ot of route.ot) {
         if (!ot.work_order_id || records[ot.work_order_id]) throw Error('OT repetida');
         itensMoviveis.set(ot.work_order_id,{routeId:route.id,team,office,
-          revision:ot.revision,review:route.revisao});
+          revision:ot.revision,review:route.revisao,routeRevision:route.revisaoRoteiro});
         if (ot.team !== team || canonical(ot.office) !== canonical(office)) {
           throw Error('OT com equipe ou oficina divergente');
         }
@@ -195,7 +198,8 @@ function ponteDentroDoIframe(origemConfiavel, canalEsperado) {
         frontId:`V45-${team==='Equipe 1'?'1':'2'}-1-${office}`,
         items,revision:route.ot.reduce((n,x)=>Math.max(n,x.revision),1),
         created:'',updated:'',autoPlan:false,
-        review:route.revisao==='aprovado'?'Aprovado':'Pendente',manualEdited:false});
+        review:route.revisao==='aprovado'?'Aprovado':'Pendente',manualEdited:false,
+        revisaoRoteiro:route.revisaoRoteiro});
     }
     if (used.size!==D.rows.length) throw Error('A consulta nao corresponde a todas as OS ficticias');
     return {records,routes,routePlans,plan,start};
@@ -226,7 +230,7 @@ function ponteDentroDoIframe(origemConfiavel, canalEsperado) {
       }
       if(tab===22){
         novo=novo.replace('Homologação local: edição indisponível para todos os perfis. Nenhuma movimentação será gravada.',
-          'Homologação local: arraste OT entre roteiros existentes da mesma equipe e oficina. A movimentação será gravada somente no PostgreSQL LOCAL. Demais comandos indisponíveis.');
+          'Homologação local: arraste a OT para qualquer dia útil a partir do início; sem roteiro no dia, ele é criado. Roteiro aprovado: reabra para ajuste. Gravação somente no PostgreSQL LOCAL.');
       }
       // No Calendário legado, cada entrada temporária de OT era chamada
       // de 'frente'. A consulta oficial distingue OT de roteiro.
@@ -288,17 +292,37 @@ function ponteDentroDoIframe(origemConfiavel, canalEsperado) {
         botao.className='secondary';botao.dataset.sgmMoverAbrir=card.dataset.v545Card;
         botao.textContent='↪ Mover (teste)';barra.append(botao);
       }
+      if(item && item.review==='aprovado' && podeReabrir() && barra &&
+         !barra.querySelector('[data-sgm-reabrir-abrir]')){
+        const reabrir=document.createElement('button');reabrir.type='button';
+        reabrir.className='secondary';reabrir.dataset.sgmReabrirAbrir=item.routeId;
+        reabrir.textContent='↺ Reabrir roteiro para ajuste';barra.append(reabrir);
+      }
       // Nao ativa os botoes de edicao legados (sem RPC).
     }
   }
 
+  function podeCriarRoteiro(){
+    try{return ['Gestor','Supervisor'].includes(v42Role())}catch{return false}
+  }
+  function podeReabrir(){return podeCriarRoteiro()}
+  function diaUtil(dia){
+    if(!asDay(dia)||weekday(dia)===0||weekday(dia)===6)return false;
+    try{if(typeof isClosedDay==='function'&&isClosedDay(dia))return false}catch{}
+    return true;
+  }
+  // Retorna {route} (roteiro existente do dia) ou {dia} (o banco cria o roteiro).
   function destinoValido(otId,dia){
-    if(pendente||!/^\d{4}-\d{2}-\d{2}$/.test(dia||''))return null;
+    if(pendente||!diaUtil(dia)||(settings.start&&dia<settings.start))return null;
     const item=itensMoviveis.get(otId);
     if(!item||item.review==='aprovado')return null;
-    return rotasVisiveis.find(route=>route.id!==item.routeId && route.date===dia &&
-      route.team===item.team && canonical(route.office)===canonical(item.office) &&
-      route.review!=='Aprovado')||null;
+    const doDia=rotasVisiveis.find(route=>route.date===dia &&
+      route.team===item.team && canonical(route.office)===canonical(item.office));
+    if(doDia){
+      if(doDia.id===item.routeId||doDia.review==='Aprovado')return null;
+      return {route:doDia};
+    }
+    return podeCriarRoteiro()?{dia}:null;
   }
 
   function anotarDiasNoCalendario() {
@@ -383,6 +407,51 @@ function ponteDentroDoIframe(origemConfiavel, canalEsperado) {
     window.parent.postMessage({type:'SGM_PILOTO_MOVER_OT_V557',canal:canalEsperado,
       movimento:{workOrderId:ot,routeId:route.id,expectedRevision:item.revision}},origemConfiavel);
   }
+  function solicitarMovimentoDia(ot,dia){
+    const item=itensMoviveis.get(ot);
+    if(pendente||!item||item.review==='aprovado'||!asDay(dia))return;
+    pendente=true;
+    informarNoKanban('Salvando movimentação no PostgreSQL LOCAL…',{processando:true});
+    habilitarArrastoNativo();
+    window.parent.postMessage({type:'SGM_PILOTO_MOVER_OT_DIA_V557',canal:canalEsperado,
+      movimento:{workOrderId:ot,date:dia,expectedRevision:item.revision}},origemConfiavel);
+  }
+  // Reabrir roteiro aprovado: justificativa obrigatoria, gravada na auditoria.
+  document.addEventListener('click',event=>{
+    const abrir=event.target.closest?.('[data-sgm-reabrir-abrir]');
+    const salvar=event.target.closest?.('[data-sgm-reabrir-salvar]');
+    const cancelar=event.target.closest?.('[data-sgm-reabrir-cancelar]');
+    if(!abrir&&!salvar&&!cancelar)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    const card=event.target.closest('.v545-card[data-v545-card]');
+    if(!card)return;
+    if(cancelar){card.querySelector('.sgm-reabrir-painel')?.remove();return;}
+    if(pendente||!podeReabrir())return;
+    const item=itensMoviveis.get(card.dataset.v545Card);
+    if(!item||item.review!=='aprovado')return;
+    if(abrir){
+      card.querySelector('.sgm-reabrir-painel')?.remove();
+      const painel=document.createElement('div');painel.className='sgm-reabrir-painel';
+      const rotulo=document.createElement('label');rotulo.textContent='Justificativa da reabertura (obrigatória)';
+      const texto=document.createElement('textarea');texto.maxLength=500;texto.rows=3;
+      texto.placeholder='Ex.: equipe remanejada para atendimento emergencial.';
+      rotulo.append(texto);
+      const acoes=document.createElement('div');acoes.className='sgm-reabrir-acoes';
+      const cancelarBtn=document.createElement('button');cancelarBtn.type='button';cancelarBtn.className='secondary';
+      cancelarBtn.dataset.sgmReabrirCancelar='1';cancelarBtn.textContent='Cancelar';
+      const confirmar=document.createElement('button');confirmar.type='button';confirmar.className='action';
+      confirmar.dataset.sgmReabrirSalvar='1';confirmar.textContent='Reabrir roteiro';
+      acoes.append(cancelarBtn,confirmar);painel.append(rotulo,acoes);card.append(painel);texto.focus();
+      return;
+    }
+    const justificativa=card.querySelector('.sgm-reabrir-painel textarea')?.value.trim()??'';
+    if(justificativa.length<10){informarNoKanban('Informe a justificativa da reabertura (mínimo de 10 caracteres).',{erro:true});return;}
+    pendente=true;
+    informarNoKanban('Reabrindo roteiro no PostgreSQL LOCAL…',{processando:true});
+    habilitarArrastoNativo();
+    window.parent.postMessage({type:'SGM_PILOTO_REABRIR_ROTEIRO_V557',canal:canalEsperado,
+      reabertura:{routeId:item.routeId,expectedRevision:item.routeRevision,reason:justificativa}},origemConfiavel);
+  },true);
   document.addEventListener('click',event=>{
     const abrir=event.target.closest?.('[data-sgm-mover-abrir]');
     const salvar=event.target.closest?.('[data-sgm-mover-salvar]');
@@ -453,8 +522,11 @@ function ponteDentroDoIframe(origemConfiavel, canalEsperado) {
     arrastando=null;
     document.querySelectorAll('.sgm-destino-ativo').forEach(el=>el.classList.remove('sgm-destino-ativo'));
     event.preventDefault();event.stopImmediatePropagation();
-    if(!route){informarNoKanban('Destino indisponível. Use um dia que já tenha roteiro compatível com a equipe e oficina.');return;}
-    solicitarMovimento(ot,route);
+    if(!route){informarNoKanban(podeCriarRoteiro()
+      ? 'Destino indisponível: use um dia útil a partir do início cujo roteiro não esteja aprovado.'
+      : 'Destino indisponível: o encarregado move OT apenas para dias que já têm roteiro (não aprovado) da mesma equipe e oficina.');return;}
+    if(route.route)solicitarMovimento(ot,route.route);
+    else solicitarMovimentoDia(ot,route.dia);
   },true);
 
   let transicaoPendente=null,ultimaTransicao=null;
