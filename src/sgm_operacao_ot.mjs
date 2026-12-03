@@ -2,6 +2,9 @@
 // principal com a sessão do usuário. O banco confere perfil, escopo e revisão.
 import { consultarProgramacao, consultarOtSemRoteiro } from './sgm_programacao_adapter.mjs';
 import { montarVisoesProgramacao } from './sgm_visoes_programacao.mjs';
+import { consultarAlvosExecucaoLocal } from './sgm_consulta_alvos_execucao_local.mjs';
+import { registrarLoteOSLocal } from './sgm_baixa_os_local.mjs';
+import { transicionarOTLocal } from './sgm_fluxo_institucional_local.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -18,12 +21,36 @@ export function mensagemDoBanco(error, padrao) {
   return erro;
 }
 
-export async function carregarOperacao(client, campaignId, from, to) {
-  const [programacao, semRoteiro] = await Promise.all([
+// Janela de execução: atendimentos valem do dia programado até 30 dias depois,
+// e nunca no futuro. Por isso a consulta vai de hoje-30 até hoje (limite da RPC).
+export function janelaExecucao(hoje) {
+  if (!DIA.test(hoje ?? '')) throw Error('Data atual inválida.');
+  const d = new Date(hoje + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - 30);
+  return { from: d.toISOString().slice(0, 10), to: hoje };
+}
+
+export async function carregarOperacao(client, campaignId, from, to, hoje) {
+  const janela = janelaExecucao(hoje);
+  const [programacao, semRoteiro, execucao] = await Promise.all([
     consultarProgramacao(client, campaignId, from, to),
     consultarOtSemRoteiro(client, campaignId),
+    consultarAlvosExecucaoLocal(client, campaignId, janela.from, janela.to),
   ]);
-  return { programacao: montarVisoesProgramacao(programacao), semRoteiro };
+  return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje };
+}
+
+// Lote de OS de uma OT (Concluída, Impedida, Não localizada, Cancelamento
+// solicitado) pela barra nativa da OT. Concluída dá baixa definitiva na OS.
+export async function registrarLoteOS(client, campaignId, lote, hoje) {
+  if (!UUID.test(campaignId ?? '') || !lote) throw Error('Pedido de lote inválido.');
+  const dia = lote.day || hoje;
+  if (!DIA.test(dia) || dia > hoje) throw Error('A data do registro não pode ser futura.');
+  return registrarLoteOSLocal(client, { ...lote, day: dia, campaignId });
+}
+
+export async function transicionarOT(client, campaignId, transicao) {
+  return transicionarOTLocal(client, campaignId, transicao);
 }
 
 export function conferirPropostas(propostas) {

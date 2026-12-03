@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { montarPropostasOT, injetarPonteOperacao, rotuloCurto } from '../src/sgm_operacao_ponte.mjs';
-import { conferirPropostas, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, mensagemDoBanco } from '../src/sgm_operacao_ot.mjs';
+import { conferirPropostas, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, mensagemDoBanco, janelaExecucao, registrarLoteOS, carregarOperacao } from '../src/sgm_operacao_ot.mjs';
 import { documentoV55 } from '../src/sgm_v55_boot.mjs';
 
 const C = '11111111-2222-4333-8444-555555555555';
@@ -96,4 +96,32 @@ test('V55.16: desfazer OT exige motivo, revisão e confere a resposta', async ()
   await assert.rejects(desfazerOts(c, C, [...itens, ...itens], 'Motivo suficiente aqui'), /inválido/);
   const recusa = cliente([{ error: { code: '23514', message: 'SGM: a OT esta em roteiro aprovado; reabra o roteiro antes' } }]);
   await assert.rejects(desfazerOts(recusa, C, itens, 'Motivo suficiente aqui'), /roteiro aprovado/);
+});
+
+test('V55.17: janela de execução vai de 30 dias atrás até hoje', () => {
+  assert.deepEqual(janelaExecucao('2026-12-07'), { from: '2026-11-07', to: '2026-12-07' });
+  assert.throws(() => janelaExecucao('07/12/2026'), /inválida/);
+});
+
+test('V55.17: lote de OS usa a RPC homologada e recusa data futura', async () => {
+  const lote = { requestId: '55555555-6666-4777-8888-999999999999', workOrderId: W, status: 'Concluída', day: '',
+    hours: null, responsible: 'Encarregado', note: '', revision: 3, items: [{ os_id: 'M-1', os_revision: 0 }] };
+  const c = cliente([{ data: { changed: true, work_order_id: W, outcome: 'concluida', count: 1, ot_revision: 5 } }]);
+  const r = await registrarLoteOS(c, C, lote, '2026-12-07');
+  assert.equal(r.count, 1);
+  assert.equal(c.chamadas[0][0], 'sgm_registrar_lote_os');
+  assert.equal(c.chamadas[0][1].p_work_day, '2026-12-07'); // sem data => hoje
+  assert.equal(c.chamadas[0][1].p_outcome, 'concluida');
+  await assert.rejects(registrarLoteOS(c, C, { ...lote, day: '2026-12-08' }, '2026-12-07'), /futura/);
+});
+
+test('V55.17: carregar operação inclui os alvos de execução da janela', async () => {
+  const chamadas = [];
+  const c = { rpc: async (nome, args) => { chamadas.push([nome, args]);
+    if (nome === 'sgm_consultar_programacao') return { data: { campaign_id: C, from: args.p_from, to: args.p_to, route_count: 0, item_count: 0, routes: [] } };
+    if (nome === 'sgm_consultar_ot_sem_roteiro') return { data: { campaign_id: C, count: 0, items: [] } };
+    return { data: [] }; } };
+  const p = await carregarOperacao(c, C, '2026-12-07', '2027-03-07', '2026-12-09');
+  assert.deepEqual(p.execucao, []);
+  assert.deepEqual(chamadas.find(x => x[0] === 'sgm_consultar_alvos_execucao')[1], { p_campaign_id: C, p_from: '2026-11-09', p_to: '2026-12-09' });
 });

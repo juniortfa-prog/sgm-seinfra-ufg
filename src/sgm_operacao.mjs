@@ -6,7 +6,8 @@ import { abrirConsulta, configurarSupabase } from './sgm_auth.mjs';
 import { documentoV55, rolesV55 } from './sgm_v55_boot.mjs';
 import { consultarParametros, definirInicioServico } from './sgm_parametros.mjs';
 import { injetarPonteOperacao } from './sgm_operacao_ponte.mjs';
-import { carregarOperacao, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao } from './sgm_operacao_ot.mjs';
+import { carregarOperacao, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
+import { conectarBotaoLoteOriginalV557 } from './sgm_estados_operacionais_v557.mjs';
 import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
 
 const $ = id => document.getElementById(id);
@@ -54,7 +55,7 @@ function atualizarAprovacao() {
 async function recarregar(tipo = 'SGM_OP_PROGRAMACAO_ATUALIZADA') {
   const s = sessao;
   if (!s) return;
-  const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to);
+  const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO());
   if (sessao !== s) return;
   s.pacote = pacote;
   postar({ type: tipo, pacote });
@@ -67,20 +68,20 @@ function resumo() {
   return `${p.programacao.otTotal} OT em ${p.programacao.rotaTotal} roteiros · ${p.semRoteiro.length} OT a programar`;
 }
 
-async function executar(rotulo, acao) {
-  if (ocupado || !sessao) { postar({ type: 'SGM_OP_RESULTADO', ok: false, mensagem: 'Aguarde a operação anterior.' }); return; }
+async function executar(rotulo, acao, alvo = 'kanban') {
+  if (ocupado || !sessao) { postar({ type: 'SGM_OP_RESULTADO', alvo, ok: false, mensagem: 'Aguarde a operação anterior.' }); return; }
   ocupado = true; atualizarAprovacao();
   avisar(rotulo);
   try {
     const mensagem = await acao();
-    try { await recarregar(); } catch { avisar(`${mensagem} Recarregue a página para conferir.`); postar({ type: 'SGM_OP_RESULTADO', ok: true, mensagem }); return; }
+    try { await recarregar(); } catch { avisar(`${mensagem} Recarregue a página para conferir.`); postar({ type: 'SGM_OP_RESULTADO', alvo, ok: true, mensagem }); return; }
     avisar(`${mensagem} · ${resumo()}`);
-    postar({ type: 'SGM_OP_RESULTADO', ok: true, mensagem });
+    postar({ type: 'SGM_OP_RESULTADO', alvo, ok: true, mensagem });
   } catch (error) {
     const mensagem = limpar(error.message);
-    if (error.code === 'SGM_CONFLITO_REVISAO') { try { await recarregar(); } catch { /* mantém o aviso */ } }
+    if (error.code === 'SGM_CONFLITO_REVISAO' || error.code === '40001') { try { await recarregar(); } catch { /* mantém o aviso */ } }
     avisar(mensagem, true);
-    postar({ type: 'SGM_OP_RESULTADO', ok: false, mensagem });
+    postar({ type: 'SGM_OP_RESULTADO', alvo, ok: false, mensagem, conflito: error.code === 'SGM_CONFLITO_REVISAO' || error.code === '40001' });
   } finally {
     ocupado = false; atualizarAprovacao();
   }
@@ -132,6 +133,21 @@ window.addEventListener('message', ev => {
       const r = await desfazerOts(client, s.campaignId, m.itens, m.motivo);
       return `${r.cancelled} OT desfeita(s). As OS voltaram a ficar disponíveis para nova OT.`;
     });
+  } else if (m.type === 'SGM_OP_LOTE_OS') {
+    void executar('Registrando a execução das OS no banco…', async () => {
+      const r = await registrarLoteOS(client, s.campaignId, m.lote, hojeISO());
+      if (!r.changed) return 'Este registro já tinha sido gravado; nenhuma duplicidade criada.';
+      const nomes = { concluida: 'concluída(s) — baixa definitiva', nao_executada: 'marcada(s) como impedida(s)',
+        nao_localizada: 'marcada(s) como não localizada(s)', cancelamento_solicitado: 'com cancelamento solicitado' };
+      return `${r.count} OS ${nomes[r.outcome] ?? 'atualizada(s)'}.`;
+    }, 'lote');
+  } else if (m.type === 'SGM_OP_TRANSICAO') {
+    void executar('Registrando a etapa da OT no banco…', async () => {
+      const r = await transicionarOT(client, s.campaignId, m.transicao);
+      const t = { conferir_ot: 'Conferência registrada.', finalizar_ot: 'Finalização administrativa registrada.',
+        desfazer_conferencia_ot: 'Conferência desfeita.', desfazer_finalizacao_ot: 'Finalização desfeita.' };
+      return r.changed ? t[r.action] : 'Etapa já registrada, sem duplicidade.';
+    }, 'transicao');
   } else if (m.type === 'SGM_OP_GERAR_OT') {
     void executar('Gravando as OT no banco…', async () => {
       if (s.role !== 'gestor') throw Error('Somente o gestor gera OT.');
@@ -177,7 +193,7 @@ async function observar() {
   if (!sessao || ocupado || document.hidden) return;
   const s = sessao, antes = JSON.stringify(s.pacote);
   try {
-    const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to);
+    const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO());
     if (sessao !== s || ocupado || JSON.stringify(pacote) === antes) return;
     s.pacote = pacote;
     postar({ type: 'SGM_OP_PROGRAMACAO_ATUALIZADA', pacote });
@@ -200,16 +216,16 @@ form.addEventListener('submit', async ev => {
     const inicio = await consultarParametros(client, campaignId);
     const periodo = periodoOperacao(inicio.serviceStart, hojeISO());
     status.textContent = 'Carregando OT e roteiros do banco…';
-    const pacote = await carregarOperacao(client, campaignId, periodo.from, periodo.to);
+    const pacote = await carregarOperacao(client, campaignId, periodo.from, periodo.to, hojeISO());
     if (tentativa !== geracao) return;
     const { default: template } = await import('../referencia/SGM_V55_14_interface_sem_dados.html?raw');
     if (tentativa !== geracao) return;
     const canal = crypto.randomUUID();
-    const html = injetarPonteOperacao(documentoV55(template, aberto.base, aberto.role, { inicio }),
+    const html = injetarPonteOperacao(conectarBotaoLoteOriginalV557(documentoV55(template, aberto.base, aberto.role, { inicio })),
       location.origin, canal, aberto.role);
     const frame = document.createElement('iframe');
     frame.title = 'SGM V55.14 — operação com banco';
-    frame.setAttribute('sandbox', 'allow-scripts allow-modals');
+    frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups allow-downloads');
     frame.referrerPolicy = 'no-referrer';
     frame.srcdoc = html;
     sessao = { geracao: tentativa, campaignId, role: aberto.role, frame, canal, periodo, pacote, inicio };
