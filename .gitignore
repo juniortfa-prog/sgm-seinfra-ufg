@@ -1,0 +1,43 @@
+# Credenciais e arquivos privados
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+private/
+dados_privados/
+bases/
+backups/
+exports/
+data/
+dados/
+*.jsonl
+*.ndjson
+*BASE*.json
+*OS*.json
+*.csv
+*.xls
+*.xlsx
+*.sqlite
+*.db
+*.zip
+
+# HTML legado inclui OS reais — proibido no GitHub público
+*V[0-9]*.html
+
+node_modules/
+__pycache__/
+.pytest_cache/
+.venv/
+.DS_Store
+
+/dist/
+/supabase/.temp/
+
+# Configuração/relatórios privados do importador
+sgm-importacao.local.json
+SGM_Configuracao_Privada_Importacao_V55_5.json
+
+# Rascunhos do Supabase Studio
+/supabase/snippets/

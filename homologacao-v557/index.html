@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SGM V55.7 — interface original em homologação local</title>
+<style>
+  :root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#eef3f7;color:#17354f;font-family:system-ui,sans-serif}
+  #faixa{background:#17354f;color:#fff;padding:10px 18px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  #faixa strong{font-size:14px}#faixa small{font-size:12px;background:#fff1cd;color:#5a450b;border-radius:4px;padding:5px 9px;font-weight:700}
+  #estado{font-size:12px;flex:1}#estado[data-error="true"]{color:#ffcbbe}
+  #login{margin:26px auto;padding:22px;max-width:680px;border:1px solid #d4e1eb;background:#fff;border-radius:10px}
+  #login p{font-size:13px;line-height:1.6}label{display:block;font-size:13px;font-weight:650;margin:10px 0 3px}
+  input,button{font:inherit;border:1px solid #b4c7d5;border-radius:5px;padding:8px 10px}
+  input{max-width:100%;width:200px}#senha{width:240px}button{background:#0b6f78;color:#fff;cursor:pointer;border-color:#0b6f78}
+  button:disabled{opacity:.4;cursor:not-allowed}#sair{background:#fff;color:#123653}
+  #perfilAtivo{font-size:12px;color:#c8edf3}#imprimir{background:#fff;color:#17354f}#roteiroAprovar{max-width:240px;font-size:12px;padding:6px;background:#fff;color:#17354f;border-radius:5px}#aprovar{background:#e0f6ed;color:#114f45;border-color:#81c2a8;font-size:12px}#diaImpressao{width:142px;padding:6px}#area{height:calc(100dvh - 66px)}#area iframe{display:block;border:none;width:100%;height:100%;background:#fff}
+  [hidden]{display:none!important}
+</style>
+<style id="sgm-cabecalho-responsivo-3d11a1">
+/* Ajuste somente visual; evita avisos em coluna de poucos pixels. */
+body{display:flex;flex-direction:column;height:100dvh}
+#faixa{flex:0 0 auto;align-content:center;row-gap:10px}
+#estado{flex:1 1 300px;min-width:min(300px,100%);max-width:480px;line-height:1.45;white-space:normal;overflow-wrap:break-word}
+#faixa strong,#faixa label{white-space:nowrap}
+#area{height:auto;flex:1 1 auto;min-height:0}
+@media(max-width:720px){#faixa{gap:9px;padding:10px}#estado{flex-basis:100%;max-width:100%}#faixa strong{white-space:normal}}
+</style>
+<script type="module" src="../src/sgm_piloto_original_v557.mjs"></script>
+<style id="sgm-balanco-3d14b-estilo">
+body.sgm-balanco-ativo{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+body.sgm-balanco-ativo #faixa{flex-shrink:0}
+body.sgm-balanco-ativo #area{flex:1 1 auto;min-height:0;height:auto}
+#balancoLocal{background:#e9f1f4;border-bottom:1px solid #bccfd9;padding:7px 18px;flex:none;color:#163650}
+#balancoLocal .sgm-balanco-cabecalho{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px;align-items:baseline;font-size:12px}
+#balancoLocal .sgm-balanco-cabecalho span{color:#3e6379;font-size:11px}
+#balancoLocal .sgm-balanco-grade{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:7px 0}
+#balancoLocal .sgm-balanco-caixa{background:#fff;border:1px solid #d1dde4;border-radius:7px;display:flex;align-items:center;gap:9px;padding:6px 10px;min-width:0}
+#balancoLocal .sgm-balanco-caixa b{font-size:23px;line-height:1.15;color:#0b6675}
+#balancoLocal .sgm-balanco-caixa span{font-size:11px;color:#304e60;line-height:1.25}
+#balancoLocal .sgm-balanco-nota{font-size:10px;color:#486578;display:block}
+#balancoAcoes{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:3px}
+#recarregarBalanco{font-size:11px;padding:3px 9px;background:white;color:#0a5966;border-color:#b7cbd5}
+#balancoEstado{font-size:11px;color:#49687b}
+@media(max-width:1140px){#balancoLocal .sgm-balanco-grade{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:610px){#balancoLocal .sgm-balanco-grade{grid-template-columns:repeat(2,minmax(0,1fr))}#balancoLocal{padding:5px 8px}}
+</style></head><body>
+<header id="faixa"><strong>SEINFRA/UFG · SGM V55.7 original</strong><small>HOMOLOGAÇÃO LOCAL · OT FICTÍCIAS · GRAVAÇÃO CONTROLADA</small><span id="estado" role="status">Carregando…</span><span id="perfilAtivo" hidden></span><select id="roteiroAprovar" aria-label="Roteiro fictício pendente para aprovar" hidden></select><button type="button" id="aprovar" hidden>Aprovar roteiro (teste)</button><label for="diaImpressao" style="margin:0;color:#fff">Roteiro:</label><input type="date" id="diaImpressao" value="2026-12-01" title="Dia para imprimir (somente dados fictícios)"><button id="imprimir" type="button" hidden>Imprimir roteiro fictício</button><button id="abrirBaixa" type="button" hidden>Concluir OS (teste)</button><button id="abrirExecucao" type="button" hidden>Registrar atendimento (teste)</button><button id="sair" hidden>Sair</button></header><section id="balancoLocal" hidden aria-label="Balanço operacional da homologação PostgreSQL local">
+<div id="balancoAcoes"><span id="balancoEstado" role="status"></span><button id="recarregarBalanco" type="button">Atualizar balanço</button></div>
+<div id="balancoConteudo"></div>
+</section>
+<section id="login"><h2>Conferência na interface original V55.7</h2><p>Este piloto usa a identidade visual e os menus do sistema original. Utiliza somente programação fictícia no PostgreSQL LOCAL. A consulta e a movimentação de OT são limitadas ao perfil autenticado, conforme os escopos no PostgreSQL LOCAL. A impressão destina-se apenas à demonstração. Nenhuma OS real da UFG é utilizada.</p>
+<label for="email">Conta fictícia</label><select id="email" required style="max-width:100%;width:340px;padding:8px;border:1px solid #b4c7d5;border-radius:5px"><option value="sgm-piloto@example.test">Gestor · sgm-piloto@example.test</option><option value="sgm-supervisor@example.test">Supervisor · sgm-supervisor@example.test</option><option value="sgm-encarregado@example.test">Encarregado · sgm-encarregado@example.test</option><option value="sgm-secretaria@example.test">Secretaria de OS · sgm-secretaria@example.test</option></select>
+<label for="senha">Senha local</label><input type="password" id="senha" autocomplete="current-password" placeholder="Senha da conta fictícia">
+<div style="display:flex;gap:10px;flex-wrap:wrap"><div><label for="inicio">Data inicial</label><input id="inicio" type="date" required></div><div><label for="fim">Data final</label><input id="fim" type="date" required></div></div>
+<p><button id="entrar" type="button">Entrar e abrir V55.7 original</button></p>
+<p><small>Na interface original, navegue por <b>Planejamento → Kanban semanal</b>, <b>Planejamento → Calendário</b> e <b>Execução → Agenda diária</b>. Outros comandos operacionais permanecem bloqueados. O servidor PostgreSQL é responsável por autorizar cada ação. O relatório do dia é exclusivamente fictício.</small></p>
+</section><main id="area" hidden></main><style id="sgm-3d12b-estilo">
+#abrirExecucao{background:#eaf6ff;color:#113c62;border-color:#74acdc;font-size:12px}
+#dialogoExecucao{width:min(760px,calc(100vw - 30px));max-height:92dvh;overflow:auto;border:1px solid #a8c3d7;
+ box-shadow:0 12px 45px #13283b55;border-radius:12px;padding:22px;color:#17354f;background:#fff}
+#dialogoExecucao::backdrop{background:#0b1b2dbb}
+#dialogoExecucao h2{margin:0 0 10px;font-size:21px}
+#dialogoExecucao p{font-size:13px;line-height:1.5}
+#formExecucao{display:grid;gap:10px}
+#formExecucao label{margin:0;display:grid;gap:5px}
+#formExecucao select,#formExecucao input,#formExecucao textarea{font:inherit;max-width:none;width:100%;border:1px solid #b4c7d5;border-radius:6px;padding:9px;color:#17354f;background:#fff}
+#formExecucao textarea{resize:vertical;min-height:76px}
+#formExecucao .duas-colunas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#formExecucao .acoes{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+#cancelarExecucao{background:#fff;color:#17354f;border-color:#b4c7d5}
+#statusExecucao{min-height:20px;color:#166b65;font-size:13px}
+#statusExecucao[data-error="true"]{color:#aa311b}
+@media(max-width:570px){#formExecucao .duas-colunas{grid-template-columns:1fr}#dialogoExecucao{padding:12px}}
+</style>
+<dialog id="dialogoExecucao" aria-labelledby="tituloExecucao">
+ <h2 id="tituloExecucao">Registrar atendimento — homologação local</h2>
+ <p><b>Somente dados fictícios.</b> O registro de atendimento não conclui automaticamente a OS.
+ A operação é auditada no PostgreSQL LOCAL.</p>
+ <form id="formExecucao" novalidate>
+  <label>OS vinculada a uma OT em roteiro aprovado
+    <select id="alvoExecucao" required></select>
+  </label>
+  <div class="duas-colunas">
+   <label>Dia do atendimento<input id="dataExecucao" type="date" required></label>
+   <label>Resultado<select id="resultadoExecucao" required></select></label>
+  </div>
+  <div class="duas-colunas">
+   <label>Hora inicial (opcional)<input id="inicioExecucao" type="time"></label>
+   <label>Hora final (opcional)<input id="fimExecucao" type="time"></label>
+  </div>
+  <label>Observações e justificativa (obrigatório para parcial ou não executado)
+   <textarea id="notaExecucao" maxlength="2000" placeholder="Descreva as atividades, pendências e materiais necessários"></textarea>
+  </label>
+  <div id="statusExecucao" role="status"></div>
+  <div class="acoes">
+   <button type="button" id="cancelarExecucao">Cancelar</button>
+   <button type="submit" id="salvarExecucao">Registrar no PostgreSQL local</button>
+  </div>
+ </form>
+</dialog><style id="sgm-3d13b-estilo">
+#abrirBaixa{background:#f0f8e8;color:#225020;border-color:#8db782;font-size:12px}
+#dialogoBaixa{width:min(760px,calc(100vw - 30px));max-height:92dvh;overflow:auto;border:1px solid #aac0b9;
+ box-shadow:0 12px 45px #13283b55;border-radius:12px;padding:22px;color:#17354f;background:#fff}
+#dialogoBaixa::backdrop{background:#0b1b2dbb}
+#dialogoBaixa h2{margin:0 0 10px;font-size:21px}#dialogoBaixa p{font-size:13px;line-height:1.5}
+#formBaixa{display:grid;gap:12px}#formBaixa label{margin:0;display:grid;gap:6px}
+#formBaixa select,#formBaixa textarea{font:inherit;max-width:none;width:100%;border:1px solid #b4c7d5;border-radius:6px;padding:9px;color:#17354f;background:#fff}
+#formBaixa textarea{resize:vertical;min-height:85px}
+#formBaixa .confirmacao{display:flex;gap:9px;align-items:flex-start;font-weight:600}
+#formBaixa .confirmacao input{width:auto;flex:0 0 auto;margin-top:3px}
+#formBaixa .acoes{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+#cancelarBaixa{background:#fff;color:#17354f;border-color:#b4c7d5}
+#statusBaixa{min-height:20px;color:#14665e;font-size:13px}
+#statusBaixa[data-error="true"]{color:#ad351e}
+@media(max-width:570px){#dialogoBaixa{padding:12px}}
+</style>
+<dialog id="dialogoBaixa" aria-labelledby="tituloBaixa">
+ <h2 id="tituloBaixa">Conclusão de OS — homologação local</h2>
+ <p><b>Dados fictícios.</b> A baixa é definitiva para a OS selecionada no PostgreSQL LOCAL.
+ Somente OS com último apontamento <b>Atendimento realizado</b> podem ser concluídas.
+ Uma OT com outras OS pendentes continuará em execução.</p>
+ <form id="formBaixa" novalidate>
+  <label>OS em roteiro aprovado e execução concluída
+   <select id="alvoBaixa" required></select>
+  </label>
+  <label>Observação da conclusão (opcional)
+   <textarea id="notaBaixa" maxlength="2000" placeholder="Observação opcional sobre a conclusão"></textarea>
+  </label>
+  <label class="confirmacao"><input id="confirmarBaixa" type="checkbox" required>
+   Confirmo que esta OS fictícia foi executada e autorizo a baixa definitiva.</label>
+  <div id="statusBaixa" role="status"></div>
+  <div class="acoes">
+   <button type="button" id="cancelarBaixa">Cancelar</button>
+   <button type="submit" id="salvarBaixa">Confirmar baixa no PostgreSQL local</button>
+  </div>
+ </form>
+</dialog></body></html>
