@@ -168,6 +168,28 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
   }
 
   function diasDaSemana() { try { return v545Dates(); } catch { return []; } }
+  // OT que o gestor pode desfazer: ainda não começou e fora de roteiro aprovado.
+  function desfazivel(id) {
+    const it = itens.get(id), o = sdiRecords[id];
+    return Boolean(ehGestor() && it && o && ['rascunho','programada'].includes(it.state) &&
+      it.review !== 'aprovado' && !o.validatedAt);
+  }
+  function desfaziveisDaSemana() {
+    const dias = diasDaSemana();
+    return Object.values(sdiRecords).filter(o => dias.includes(o.date) && desfazivel(o.id))
+      .map(o => ({ work_order_id: o.id, revision: itens.get(o.id).revision }));
+  }
+  function painelMotivo(alvo, dados, rotulo) {
+    alvo.querySelector('.sgm-reabrir-painel')?.remove();
+    const p = document.createElement('div'); p.className = 'sgm-reabrir-painel'; p.dataset.sgmDesfazerDados = JSON.stringify(dados);
+    const l = document.createElement('label'); l.textContent = 'Motivo (obrigatório, fica na auditoria)';
+    const t = document.createElement('textarea'); t.maxLength = 500; t.rows = 2; t.placeholder = 'Ex.: agrupamento conferido; gerar novamente com outra capacidade.';
+    l.append(t);
+    const a = document.createElement('div'); a.className = 'sgm-reabrir-acoes';
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'secondary'; c.dataset.sgmDesfazerCancelar = '1'; c.textContent = 'Cancelar';
+    const s2 = document.createElement('button'); s2.type = 'button'; s2.className = 'action'; s2.dataset.sgmDesfazerSalvar = '1'; s2.textContent = rotulo;
+    a.append(c, s2); p.append(l, a); alvo.append(p); t.focus();
+  }
   function propostas() {
     const dias = diasDaSemana();
     const usadas = Object.values(sdiRecords).flatMap(o => o.rows || []);
@@ -203,6 +225,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'action'; b.dataset.sgmGerarOt = '1';
         b.textContent = `Gerar ${lista.length} OT desta semana`; b.disabled = pendente; barra.append(b);
       }
+      const desf = desfaziveisDaSemana();
+      if (desf.length) {
+        const d = document.createElement('button'); d.type = 'button'; d.className = 'secondary'; d.dataset.sgmDesfazerSemana = '1';
+        d.textContent = `Desfazer ${desf.length} OT desta semana`; d.disabled = pendente; barra.append(d);
+      }
       shell.insertBefore(barra, box.nextSibling);
     }
     for (const card of shell.querySelectorAll('.v545-card[data-v545-card]')) {
@@ -212,6 +239,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
       card.setAttribute('draggable', String(movivel && !pendente));
       card.dataset.sgmMovivel = movivel ? '1' : '0';
       const barra = card.querySelector('.v545-card-actions');
+      if (desfazivel(card.dataset.v545Card) && barra && !barra.querySelector('[data-sgm-desfazer-ot]')) {
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'secondary';
+        x.dataset.sgmDesfazerOt = card.dataset.v545Card; x.textContent = '✕ Desfazer OT'; barra.append(x);
+      }
       if (item && item.review === 'aprovado' && podeCriarRoteiro() && barra && !barra.querySelector('[data-sgm-reabrir-abrir]')) {
         const r = document.createElement('button'); r.type = 'button'; r.className = 'secondary';
         r.dataset.sgmReabrirAbrir = item.routeId; r.textContent = '↺ Reabrir roteiro para ajuste'; barra.append(r);
@@ -274,6 +305,40 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
     informar(`Gravando ${lista.length} OT no banco…`, { processando: true });
     decorarKanban();
     enviar({ type: 'SGM_OP_GERAR_OT', propostas: lista });
+  }, true);
+
+  // ---- Desfazer OT (somente gestor) ----
+  document.addEventListener('click', ev => {
+    const umaOT = ev.target.closest?.('[data-sgm-desfazer-ot]');
+    const semana = ev.target.closest?.('[data-sgm-desfazer-semana]');
+    const salvar = ev.target.closest?.('[data-sgm-desfazer-salvar]');
+    const cancelar = ev.target.closest?.('[data-sgm-desfazer-cancelar]');
+    if (!umaOT && !semana && !salvar && !cancelar) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (cancelar) { cancelar.closest('.sgm-reabrir-painel')?.remove(); return; }
+    if (pendente || !ehGestor()) return;
+    if (umaOT) {
+      const id = umaOT.dataset.sgmDesfazerOt;
+      if (!desfazivel(id)) return;
+      painelMotivo(umaOT.closest('.v545-card'), [{ work_order_id: id, revision: itens.get(id).revision }], 'Desfazer esta OT');
+      return;
+    }
+    if (semana) {
+      const lista = desfaziveisDaSemana();
+      if (!lista.length) return;
+      painelMotivo(semana.closest('.sgm-op-gerar'), lista, `Desfazer ${lista.length} OT`);
+      return;
+    }
+    const painel = salvar.closest('.sgm-reabrir-painel');
+    const motivo = painel?.querySelector('textarea')?.value.trim() ?? '';
+    if (motivo.length < 10) { informar('Informe o motivo (mínimo de 10 caracteres).', { erro: true }); return; }
+    let lista = [];
+    try { lista = JSON.parse(painel.dataset.sgmDesfazerDados || '[]'); } catch {}
+    if (!lista.length) return;
+    pendente = true;
+    informar(`Desfazendo ${lista.length} OT no banco…`, { processando: true });
+    decorarKanban();
+    enviar({ type: 'SGM_OP_DESFAZER', itens: lista, motivo });
   }, true);
 
   // ---- Reabrir roteiro aprovado ----

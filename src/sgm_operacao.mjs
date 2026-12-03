@@ -6,7 +6,7 @@ import { abrirConsulta, configurarSupabase } from './sgm_auth.mjs';
 import { documentoV55, rolesV55 } from './sgm_v55_boot.mjs';
 import { consultarParametros, definirInicioServico } from './sgm_parametros.mjs';
 import { injetarPonteOperacao } from './sgm_operacao_ponte.mjs';
-import { carregarOperacao, gerarOtsLote, moverOtParaDia, reabrirRoteiro, periodoOperacao } from './sgm_operacao_ot.mjs';
+import { carregarOperacao, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao } from './sgm_operacao_ot.mjs';
 import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
 
 const $ = id => document.getElementById(id);
@@ -125,6 +125,12 @@ window.addEventListener('message', ev => {
     void executar('Reabrindo o roteiro no banco…', async () => {
       await reabrirRoteiro(client, s.campaignId, m.reabertura);
       return 'Roteiro reaberto para ajuste. Mova as OT necessárias e aprove novamente.';
+    });
+  } else if (m.type === 'SGM_OP_DESFAZER') {
+    void executar('Desfazendo OT no banco…', async () => {
+      if (s.role !== 'gestor') throw Error('Somente o gestor desfaz OT.');
+      const r = await desfazerOts(client, s.campaignId, m.itens, m.motivo);
+      return `${r.cancelled} OT desfeita(s). As OS voltaram a ficar disponíveis para nova OT.`;
     });
   } else if (m.type === 'SGM_OP_GERAR_OT') {
     void executar('Gravando as OT no banco…', async () => {

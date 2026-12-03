@@ -77,6 +77,30 @@ export async function moverOtParaDia(client, campaignId, movimento) {
   return data;
 }
 
+// Desfaz OT que ainda não começou (somente gestor). A OT fica "cancelada" no
+// banco, sai do roteiro e libera as OS. O servidor recusa o pedido inteiro se
+// alguma OT tiver atendimento, conferência ou estiver em roteiro aprovado.
+export async function desfazerOts(client, campaignId, itens, motivo) {
+  const reason = String(motivo ?? '').trim();
+  if (!client || typeof client.rpc !== 'function' || !UUID.test(campaignId ?? '') ||
+      !Array.isArray(itens) || itens.length < 1 || itens.length > 300 ||
+      itens.some(i => !UUID.test(i?.work_order_id ?? '') || !Number.isSafeInteger(i?.revision) || i.revision < 1) ||
+      new Set(itens.map(i => i.work_order_id)).size !== itens.length) {
+    throw Error('Pedido para desfazer OT inválido.');
+  }
+  if (reason.length < 10 || reason.length > 500) throw Error('Informe o motivo (10 a 500 caracteres).');
+  const { data, error } = await client.rpc('sgm_desfazer_ots', {
+    p_campaign_id: campaignId,
+    p_items: itens.map(i => ({ work_order_id: i.work_order_id, revision: i.revision })),
+    p_reason: reason,
+  });
+  if (error) throw mensagemDoBanco(error, 'O banco recusou o pedido. Nada foi desfeito.');
+  if (data?.campaign_id !== campaignId || data?.cancelled !== itens.length) {
+    throw Error('Resposta inesperada do banco. Recarregue a página para conferir.');
+  }
+  return data;
+}
+
 export async function reabrirRoteiro(client, campaignId, pedido) {
   const { routeId, expectedRevision } = pedido ?? {};
   const reason = String(pedido?.reason ?? '').trim();

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { montarPropostasOT, injetarPonteOperacao, rotuloCurto } from '../src/sgm_operacao_ponte.mjs';
-import { conferirPropostas, gerarOtsLote, moverOtParaDia, reabrirRoteiro, periodoOperacao, mensagemDoBanco } from '../src/sgm_operacao_ot.mjs';
+import { conferirPropostas, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, mensagemDoBanco } from '../src/sgm_operacao_ot.mjs';
 import { documentoV55 } from '../src/sgm_v55_boot.mjs';
 
 const C = '11111111-2222-4333-8444-555555555555';
@@ -84,4 +84,16 @@ test('V55.15: ponte operacional injetada com origem da nuvem e perfil', () => {
   assert.throws(() => injetarPonteOperacao(doc, 'https://x.app', canal, 'admin'), /perfil/);
   assert.throws(() => injetarPonteOperacao(html, 'https://x.app', canal, 'gestor'), /já foi instalada/);
   assert.equal(rotuloCurto('OT', W), 'OT-22222222');
+});
+
+test('V55.16: desfazer OT exige motivo, revisão e confere a resposta', async () => {
+  const itens = [{ work_order_id: W, revision: 2 }];
+  const c = cliente([{ data: { campaign_id: C, cancelled: 1, routes_touched: 1 } }]);
+  const r = await desfazerOts(c, C, itens, 'Agrupamento refeito pela gestão');
+  assert.equal(r.cancelled, 1);
+  assert.deepEqual(c.chamadas[0], ['sgm_desfazer_ots', { p_campaign_id: C, p_items: itens, p_reason: 'Agrupamento refeito pela gestão' }]);
+  await assert.rejects(desfazerOts(c, C, itens, 'curto'), /10 a 500/);
+  await assert.rejects(desfazerOts(c, C, [...itens, ...itens], 'Motivo suficiente aqui'), /inválido/);
+  const recusa = cliente([{ error: { code: '23514', message: 'SGM: a OT esta em roteiro aprovado; reabra o roteiro antes' } }]);
+  await assert.rejects(desfazerOts(recusa, C, itens, 'Motivo suficiente aqui'), /roteiro aprovado/);
 });
