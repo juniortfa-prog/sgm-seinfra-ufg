@@ -7,7 +7,21 @@ export const rolesV55 = Object.freeze({
   secretaria_os: 'Secretaria de OS',
 });
 
-export function documentoV55(template, base, role) {
+function integracaoInicio(inicio) {
+  if (inicio == null) return {};
+  const ok = inicio && typeof inicio === 'object' &&
+    (inicio.serviceStart === null || /^\d{4}-\d{2}-\d{2}$/.test(inicio.serviceStart ?? '')) &&
+    typeof inicio.startConfirmed === 'boolean' && typeof inicio.canEdit === 'boolean' &&
+    Number.isSafeInteger(inicio.revision) && inicio.revision >= 0;
+  if (!ok) throw Error('SGM: data de início inválida para a interface');
+  return {
+    serviceStart: inicio.serviceStart, startConfirmed: inicio.startConfirmed,
+    startRevision: inicio.revision, startEditable: inicio.canEdit,
+  };
+}
+
+// opcoes.inicio: data de início gravada no banco (V55.14), já validada.
+export function documentoV55(template, base, role, opcoes = {}) {
   const roleLabel = Object.hasOwn(rolesV55, role) && rolesV55[role];
   if (!roleLabel || !base?.rows?.length) throw Error('SGM: base autorizada indisponível');
 
@@ -20,7 +34,7 @@ export function documentoV55(template, base, role) {
   const cutoffs = Object.fromEntries(['3', '6', '12', '18', '24', '60', '120', 'all']
     .map(period => [period, inicioDoPeriodo(base.refdate, period)]));
   // Impede que conteúdo da base seja interpretado como marcação do documento.
-  const data = JSON.stringify({ ...base, integration: { role: roleLabel, cutoffs, readOnly: true } })
+  const data = JSON.stringify({ ...base, integration: { role: roleLabel, cutoffs, readOnly: true, ...integracaoInicio(opcoes.inicio) } })
     .replaceAll('<', '\\u003c');
   const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
     "img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'";
