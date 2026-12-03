@@ -56,6 +56,8 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content [data-v42-delroute],#content [data-v42-newroute],#content [data-v42-move],
     #content [data-v42-delitem],#content [data-v42-time],#content [data-v42-assign],
     #content [data-v47-sync],#content [data-v545-edit],#content [data-v545-program]{opacity:.44;cursor:not-allowed !important}
+    /* Ações locais da V55 que não gravam no banco: ocultas (use a barra "Atualizar OS selecionadas"). */
+    #content [data-ot-record],#content #sdiDelete,#content #sdiSave{display:none !important}
     #content .v545-card[data-sgm-movivel="1"]{cursor:grab !important}
     #content .v545-card[data-sgm-movivel="1"]:active{cursor:grabbing !important}
     #content .v545-column.sgm-destino-ativo{outline:2px dashed #11847f;background:#e4f7f1}

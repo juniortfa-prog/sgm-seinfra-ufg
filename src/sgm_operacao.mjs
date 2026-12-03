@@ -221,7 +221,8 @@ form.addEventListener('submit', async ev => {
     const { default: template } = await import('../referencia/SGM_V55_14_interface_sem_dados.html?raw');
     if (tentativa !== geracao) return;
     const canal = crypto.randomUUID();
-    const html = injetarPonteOperacao(conectarBotaoLoteOriginalV557(documentoV55(template, aberto.base, aberto.role, { inicio })),
+    const html = injetarPonteOperacao(conectarBotaoLoteOriginalV557(documentoV55(template, aberto.base, aberto.role, { inicio }))
+      .replace('Seleção fora do escopo autorizado para conclusão de OS.', 'Só é possível registrar OS abertas de OT em roteiro APROVADO, a partir do dia programado e dentro do seu escopo.'),
       location.origin, canal, aberto.role);
     const frame = document.createElement('iframe');
     frame.title = 'SGM V55.14 — operação com banco';
