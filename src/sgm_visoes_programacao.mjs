@@ -4,7 +4,8 @@ export function montarVisoesProgramacao(payload) {
   const programacao = validarProgramacao(payload);
   const kanban = programacao.routes.map(route => ({
     id: route.id, dia: route.planned_for, equipe: route.team,
-    oficina: route.office, revisao: route.review, ot: route.items,
+    oficina: route.office, revisao: route.review, revisaoRoteiro: route.revision,
+    ot: route.items,
   }));
   const agenda = kanban.flatMap(route => route.ot.map(item => ({
     dia: route.dia, equipe: route.equipe, oficina: route.oficina,

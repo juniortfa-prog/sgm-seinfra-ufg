@@ -44,5 +44,5 @@ test('piloto local não acessa cliente ou dados institucionais',()=>{
   assert.match(source,/VITE_SGM_HOMOLOGACAO_LOCAL_KEY/);
   assert.doesNotMatch(source,/whjvmlcdomtmmgdzdheu|VITE_SGM_SUPABASE_PUBLISHABLE_KEY|service_role|sb_secret_/);
   assert.doesNotMatch(source,/\.rpc\('sgm_criar_ot'|\.rpc\('sgm_posicionar_ot'/);
-  assert.match(source,/referencia\/SGM_V55_7_interface_sem_dados\.html\?raw/);
+  assert.match(source,/referencia\/SGM_V55_13_interface_sem_dados\.html\?raw/);
 });

@@ -7,6 +7,7 @@ import { montarVisoesProgramacao } from './sgm_visoes_programacao.mjs';
 import { CODIGO_CAMPANHA_DEMO, baseFicticiaV557 } from './sgm_piloto_base_v557.mjs';
 import { injetarPonteV557 } from './sgm_piloto_ponte_v557.mjs';
 import { gravarMovimentoLocal } from './sgm_movimentacao_local.mjs';
+import { gravarMovimentoDia, gravarReabertura } from './sgm_kanban_dia_local.mjs';
 import { validarContaPiloto, restringirBaseFicticia, CONTAS_TESTE, ETIQUETAS_PERFIS } from './sgm_piloto_escopo_local.mjs';
 import { htmlRoteirosDia } from './sgm_piloto_impressao_local.mjs';
 import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
@@ -203,7 +204,7 @@ async function autenticar() {
     const inicio=$('inicio').value, fim=$('fim').value;
     const data=await consultarProgramacao(client,campanha.data.id,inicio,fim);
     model=montarVisoesProgramacao(data);
-    const { default: referencia }=await import('../referencia/SGM_V55_7_interface_sem_dados.html?raw');
+    const { default: referencia }=await import('../referencia/SGM_V55_13_interface_sem_dados.html?raw');
     const base=restringirBaseFicticia(baseFicticiaV557(),model,perfilAtivo);
     const html=conectarBotaoLoteOriginalV557(documentoV55(referencia,base,perfilAtivo));
     canal=crypto.randomUUID();
@@ -346,6 +347,43 @@ async function receberMovimento(event) {
     aviso(mensagem,true);
   } finally {movendo=false;atualizarAprovacao();}
 }
+// 3D.20 — mover OT para um dia (cria roteiro se preciso) e reabrir roteiro aprovado.
+async function receberOperacaoKanban(event, tipo) {
+  if (movendo || !model || !campanhaId || !frame || event.source!==frame.contentWindow) return;
+  movendo=true;atualizarAprovacao();
+  const reabrir=tipo==='reabrir';
+  aviso(reabrir?'Reabertura solicitada. Conferindo autorização no PostgreSQL LOCAL…':
+    'Movimentação solicitada. Conferindo autorização e gravando no PostgreSQL LOCAL…');
+  const periodo={from:$('inicio').value,to:$('fim').value};
+  try {
+    const {modelo,resultado}=reabrir
+      ? await gravarReabertura(client,campanhaId,model,event.data.reabertura,periodo)
+      : await gravarMovimentoDia(client,campanhaId,model,event.data.movimento,periodo);
+    model=modelo;
+    frame.contentWindow.postMessage({type:'SGM_PILOTO_PROGRAMACAO_ATUALIZADA_V557',
+      canal,programacao:model},'*');
+    const mensagem=reabrir
+      ? 'Roteiro reaberto para ajuste. Mova as OT necessárias e aprove novamente.'
+      : resultado.changed===false ? 'A OT já estava neste dia.'
+      : resultado.route_created ? 'OT movida. O roteiro do dia foi criado e aguarda aprovação.'
+      : 'OT movida para o roteiro do dia.';
+    frame.contentWindow.postMessage({type:'SGM_PILOTO_MOVIMENTO_RESULTADO_V557',
+      canal,ok:true,mensagem},'*');
+    aviso(`${mensagem} · ${model.rotaTotal} roteiros · ${model.otTotal} OT. Somente dados fictícios locais.`);
+  } catch(error) {
+    let mensagem=error.message;
+    if(error.code==='SGM_CONFLITO_REVISAO') {
+      try {
+        model=montarVisoesProgramacao(await consultarProgramacao(client,campanhaId,periodo.from,periodo.to));
+        frame.contentWindow.postMessage({type:'SGM_PILOTO_PROGRAMACAO_ATUALIZADA_V557',
+          canal,programacao:model},'*');
+      } catch {mensagem+=' A consulta de atualização falhou.';}
+    }
+    frame?.contentWindow?.postMessage({type:'SGM_PILOTO_MOVIMENTO_RESULTADO_V557',
+      canal,ok:false,mensagem},'*');
+    aviso(mensagem,true);
+  } finally {movendo=false;atualizarAprovacao();}
+}
 async function receberLoteOS(lote){
   if(loteEmAndamento||!client||!campanhaId||!model||!lote?.requestId)return;
   const versao=sessao, frameAtual=frame, campanha=campanhaId;
@@ -387,6 +425,8 @@ window.addEventListener('message', event => {
       event.data?.canal!==canal) return;
   if(event.data.type==='SGM_PILOTO_FRAME_PRONTO_V557')enviar();
   else if(event.data.type==='SGM_PILOTO_MOVER_OT_V557')void receberMovimento(event);
+  else if(event.data.type==='SGM_PILOTO_MOVER_OT_DIA_V557')void receberOperacaoKanban(event,'mover');
+  else if(event.data.type==='SGM_PILOTO_REABRIR_ROTEIRO_V557')void receberOperacaoKanban(event,'reabrir');
   else if(event.data.type==='SGM_PILOTO_LOTE_OS_V557')void receberLoteOS(event.data.lote);
   else if(event.data.type==='SGM_PILOTO_TRANSICAO_OT_V557')void receberTransicaoOT(event.data.transicao);
   else if(event.data.type==='SGM_PILOTO_ABRIR_ADMIN_V557' && perfilAtivo==='gestor')
