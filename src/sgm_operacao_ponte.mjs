@@ -54,8 +54,7 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
   const style = `<style id="sgm-operacao-visual">
     #content [data-move-date],#content [data-reset-move],#content [data-v42-addot],
     #content [data-v42-delroute],#content [data-v42-newroute],#content [data-v42-move],
-    #content [data-v42-delitem],#content [data-v42-time],#content [data-v42-share],
-    #content [data-v42-pdf],#content [data-v42-print],#content [data-v42-assign],
+    #content [data-v42-delitem],#content [data-v42-time],#content [data-v42-assign],
     #content [data-v47-sync],#content [data-v545-edit],#content [data-v545-program]{opacity:.44;cursor:not-allowed !important}
     #content .v545-card[data-sgm-movivel="1"]{cursor:grab !important}
     #content .v545-card[data-sgm-movivel="1"]:active{cursor:grabbing !important}
@@ -80,6 +79,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
   let rotasVisiveis = [];
   const itens = new Map();
   const rotulos = new Map();
+  let estados = new Map();          // os_id -> estado de execução vindo do banco
+  let lotePendente = null, ultimoLote = null, transicaoPendente = null, ultimaTransicao = null;
   let aviso = 'Arraste a OT para um dia útil a partir do início. Sem roteiro no dia, ele é criado (gestor ou supervisor). Roteiro aprovado: use “Reabrir para ajuste”. Tudo é gravado no banco.';
   const canonical = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const asDay = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso ?? '');
@@ -143,7 +144,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
         revisaoRoteiro: route.revisaoRoteiro });
     }
     for (const ot of pacote.semRoteiro) registrar(ot, '', null);
-    return { records, routes };
+    const exec = new Map();
+    for (const a of pacote.execucao || []) {
+      if (!a || typeof a.os_id !== 'string' || !itens.has(a.work_order_id)) continue;
+      exec.set(a.os_id, a);
+    }
+    return { records, routes, exec };
   }
 
   function informar(mensagem, { erro = false, processando = false } = {}) {
@@ -268,10 +274,47 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
     return { dia };
   }
 
+  // Situação de cada OS conforme o banco (roteiros aprovados na janela de execução).
+  function aplicarExecucao() {
+    if (typeof execution !== 'object') return;
+    const impedimentos = { nao_localizada: 'Não localizada', cancelamento_solicitado: 'Cancelamento solicitado' };
+    for (const os of estados.values()) {
+      const status = os.os_state === 'concluida' ? 'Concluída'
+        : os.os_state === 'nao_executada' ? (impedimentos[os.last_situation] ?? 'Impedida')
+          : os.last_outcome ? 'Em execução' : 'Programada';
+      execution[os.os_id] = { ...execution[os.os_id], status, date: os.last_work_day ?? '',
+        notes: os.last_note ?? '', hours: os.last_hours ?? 0, responsible: os.last_responsible ?? '' };
+    }
+  }
+  const podeRegistrar = () => ['Gestor','Supervisor','Encarregado'].includes(papelRotulo);
+  window.sgmPodeSolicitarLoteOperacional = (otId, ids) => podeRegistrar() && Array.isArray(ids) && ids.length > 0 &&
+    ids.every(id => estados.get(id)?.work_order_id === otId && estados.get(id).os_state !== 'concluida');
+  window.sgmEnviarLoteOperacional = ({ workOrderId, ids, status, date, hours, responsible, notes }) => {
+    const erro = document.getElementById('v35BulkErr');
+    if (lotePendente) return;
+    if (!window.sgmPodeSolicitarLoteOperacional(workOrderId, ids)) {
+      if (erro) erro.textContent = 'Só é possível registrar OS abertas de OT em roteiro APROVADO, a partir do dia programado.';
+      return;
+    }
+    const itensOS = [...ids].sort().map(id => estados.get(id));
+    const assinatura = JSON.stringify([workOrderId, ids.slice().sort(), status, date, hours, responsible, notes]);
+    if (ultimoLote?.assinatura !== assinatura) {
+      ultimoLote = { assinatura, requestId: crypto.randomUUID(), workOrderId, status, day: date || hoje(),
+        hours, responsible: responsible || '', note: notes || '', revision: itensOS[0].revision,
+        items: itensOS.map(x => ({ os_id: x.os_id, os_revision: x.os_revision })) };
+    }
+    lotePendente = ultimoLote.requestId;
+    if (erro) erro.textContent = 'Gravando no banco…';
+    const b = document.getElementById('v35BulkApply'); if (b) b.disabled = true;
+    enviar({ type: 'SGM_OP_LOTE_OS', lote: { ...ultimoLote, assinatura: undefined } });
+  };
+
   function instalar(pacote, atualizacao = false) {
     if (instalado && !atualizacao) return;
     const x = dados(pacote);
     sdiRecords = x.records;
+    estados = x.exec;
+    aplicarExecucao();
     rotasVisiveis = x.routes;
     v42State.routes = x.routes;
     v42State.assignments = {};
@@ -339,6 +382,36 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
     informar(`Desfazendo ${lista.length} OT no banco…`, { processando: true });
     decorarKanban();
     enviar({ type: 'SGM_OP_DESFAZER', itens: lista, motivo });
+  }, true);
+
+  // ---- Conferência e finalização administrativa da OT ----
+  document.addEventListener('click', async ev => {
+    const b = ev.target.closest?.('[data-ot-validate],[data-ot-remove-validation],[data-v557-final],[data-v557-undo]');
+    if (!b) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (transicaoPendente) return;
+    const { otValidate, otRemoveValidation, v557Final, v557Undo } = b.dataset;
+    const id = otValidate || otRemoveValidation || v557Final || v557Undo;
+    const ot = sdiRecords[id];
+    if (!ot) return;
+    const action = otValidate ? 'conferir_ot' : otRemoveValidation ? 'desfazer_conferencia_ot' : v557Final ? 'finalizar_ot' : 'desfazer_finalizacao_ot';
+    const label = (otValidate || v557Final) ? (document.getElementById(otValidate ? 'otReviewer' : 'v557By')?.value.trim() ?? '') : '';
+    const reference = v557Final ? (document.getElementById('v557Ref')?.value.trim() ?? '') : '';
+    if ((otValidate || v557Final) && !label) { uiAlert('Informe o responsável por esta etapa.'); return; }
+    if (v557Final && !reference) { uiAlert('Informe a referência da baixa no sistema da UFG.'); return; }
+    if (otRemoveValidation && ot.finalizedAt) { uiAlert('Desfaça a finalização antes de desfazer a conferência.'); return; }
+    if (otRemoveValidation || v557Undo) {
+      transicaoPendente = 'confirmando';
+      const ok = await uiConfirm(otRemoveValidation ? 'Desfazer a conferência desta Ordem de Trabalho?' : 'Desfazer a finalização? A OT volta para “Conferida”.');
+      transicaoPendente = null;
+      if (!ok) return;
+    }
+    const assinatura = JSON.stringify([id, action, label, reference, ot.revision]);
+    if (ultimaTransicao?.assinatura !== assinatura)
+      ultimaTransicao = { assinatura, workOrderId: id, action, label, reference, revision: ot.revision, requestId: crypto.randomUUID() };
+    transicaoPendente = ultimaTransicao.requestId;
+    b.disabled = true;
+    enviar({ type: 'SGM_OP_TRANSICAO', transicao: { ...ultimaTransicao, assinatura: undefined } });
   }, true);
 
   // ---- Reabrir roteiro aprovado ----
@@ -425,6 +498,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
     !!el.closest('[data-month-day],#monthPrev,#monthNext,#monthToday,#monthStart,#agendaPrev,#agendaNext') ||
     !!el.closest('[data-v42-goto],[data-v545-week],[data-v545-search],[data-v545-more],[data-v545-open-daily]') ||
     !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],.v33-modal [data-v]') ||
+    !!el.closest('#v35BulkApply,#v35SelPend,[data-v42-print],[data-v42-pdf],[data-v42-share],[data-v42-day],[data-v42-docmenu],.v510-doc,.v510-doc-menu') ||
     !!el.closest('#sgmInicio,[data-sgm-inicio-abrir],[data-sgm-inicio-fechar],[data-sgm-inicio-aplicar],#sgmInicioPop') ||
     !!el.closest('.v53-toast,[data-ui-ok],[data-ui-cancel],.ui-modal,.v52-user,[data-v59-orient],.nav-secondary,.sgm-motivos,#sgmMotivos,#sgmMapa,details,summary')
   );
@@ -437,6 +511,22 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
   window.addEventListener('message', ev => {
     if (ev.source !== window.parent || ev.origin !== origemConfiavel || ev.data?.canal !== canalEsperado) return;
     const m = ev.data;
+    if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'lote') {
+      lotePendente = null;
+      if (m.ok || m.conflito) ultimoLote = null;
+      const erro = document.getElementById('v35BulkErr'); if (erro) erro.textContent = m.ok ? '' : String(m.mensagem || '');
+      if (typeof v35BulkCount === 'function') v35BulkCount();
+      if (typeof v53Toast === 'function') v53Toast(String(m.mensagem || ''), m.ok ? { type: 'success' } : {});
+      return;
+    }
+    if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'transicao') {
+      transicaoPendente = null;
+      if (m.ok || m.conflito) ultimaTransicao = null;
+      document.querySelectorAll('[data-ot-validate],[data-ot-remove-validation],[data-v557-final],[data-v557-undo]').forEach(x => { x.disabled = false; });
+      if (typeof v53Toast === 'function') v53Toast(String(m.mensagem || ''), m.ok ? { type: 'success' } : {});
+      else uiAlert(String(m.mensagem || ''));
+      return;
+    }
     if (m.type === 'SGM_OP_RESULTADO') {
       pendente = false;
       informar(String(m.mensagem || 'Operação concluída.'), { erro: !m.ok });

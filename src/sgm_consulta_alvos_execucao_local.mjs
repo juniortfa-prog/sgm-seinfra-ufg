@@ -2,7 +2,7 @@
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const dia=/^\d{4}-\d{2}-\d{2}$/;
 export function validarAlvosExecucao(dados) {
-  if(!Array.isArray(dados) || dados.length>500) throw Error('Consulta de execucao retornou formato inesperado.');
+  if(!Array.isArray(dados) || dados.length>5000) throw Error('Consulta de execucao retornou formato inesperado.');
   const identificadores=new Set();
   for(const item of dados){
     if(!uuid.test(item?.route_id??'') || !uuid.test(item?.work_order_id??'') ||
