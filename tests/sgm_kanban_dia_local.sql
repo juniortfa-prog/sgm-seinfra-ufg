@@ -93,9 +93,9 @@ BEGIN
      OR resultado->>'revision' IS DISTINCT FROM '2' OR resultado->>'planned_for' IS DISTINCT FROM d3::text THEN
     RAISE EXCEPTION 'Movimento para dia vazio inesperado: %', resultado;
   END IF;
-  IF (SELECT count(*) FROM public.sgm_routes r JOIN public.sgm_route_items i
-        ON i.campaign_id=r.campaign_id AND i.route_id=r.id
-      WHERE r.campaign_id=campanha AND r.planned_for=d3 AND i.work_order_id=ot1) <> 1 THEN
+  -- Conferência pela consulta oficial (o perfil web não lê tabelas diretamente).
+  IF public.sgm_consultar_programacao(campanha,d3,d3)#>>'{routes,0,items,0,work_order_id}'
+     IS DISTINCT FROM ot1::text THEN
     RAISE EXCEPTION 'OT não ficou no roteiro do dia criado';
   END IF;
 
