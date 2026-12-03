@@ -108,3 +108,47 @@ try {
 Para uma carga posteriormente autorizada, acrescente `--session-pooler`
 ao comando do importador junto de `--aplicar --confirmar-ref whjvmlcdomtmmgdzdheu`.
 O importador também exige a verificação do destino pela API de gerenciamento.
+
+## Homologação local da conferência e finalização da V55.7
+
+Use exclusivamente o Supabase local com a campanha
+`sgm-homologacao-ficticia-v557`. Se a conta ainda não existir, crie o usuário
+`sgm-secretaria@example.test` em **Authentication → Users** no Studio local
+(`http://127.0.0.1:54323`), com senha fictícia escolhida no próprio Studio.
+Depois, no SQL Editor **local**, habilite a conta para o cenário da Equipe 1.
+
+```sql
+BEGIN;
+INSERT INTO public.sgm_profiles(user_id, role, active)
+SELECT id, 'secretaria_os', true FROM auth.users
+WHERE email='sgm-secretaria@example.test'
+ON CONFLICT (user_id) DO NOTHING;
+
+INSERT INTO public.sgm_operational_scopes
+  (campaign_id,user_id,team,office,valid_from,assigned_by)
+SELECT c.id,u.id,'Equipe 1','Eletrica',least(current_date,DATE '2026-12-01'),g.id
+FROM public.sgm_campaigns c
+JOIN auth.users u ON u.email='sgm-secretaria@example.test'
+JOIN public.sgm_profiles p ON p.user_id=u.id AND p.role='secretaria_os' AND p.active
+JOIN auth.users g ON g.email='sgm-piloto@example.test'
+WHERE c.code='sgm-homologacao-ficticia-v557'
+ON CONFLICT (campaign_id,user_id,team,office) DO NOTHING;
+COMMIT;
+```
+
+1. Inicie `npm run dev -- --mode homologacao --host 127.0.0.1` e abra
+   `http://127.0.0.1:5173/homologacao-v557/`. Selecione o período
+   de 01/12/2026 a 02/12/2026 para a carga fictícia atual.
+2. Como Encarregado, conclua todas as OS de uma OT fictícia da Equipe 1
+   em roteiro aprovado, ou use uma OT cujas OS já estejam concluídas.
+3. Em outra sessão, entre como Supervisor. Em **Execução → Ordens de trabalho**,
+   abra a mesma OT, preencha o responsável pela conferência e use o botão original
+   para conferir. Uma OT com OS pendentes ou impedidas não deve ser conferida.
+4. Como Secretaria de OS, abra **Execução → Ordens de trabalho →
+   OT conferidas aguardando finalização**. Use **Abrir e finalizar**,
+   informe um responsável e uma referência fictícia como `BAIXA-QA-001`,
+   e clique em **Finalizar OT**.
+5. Confirme que a OT saiu da fila, exibe a referência fictícia e continua
+   no mesmo roteiro. Em outra sessão ativa, a programação é reconsultada
+   a cada dez segundos. O botão original **Desfazer finalização** devolve
+   a OT à fila sem apagar o histórico.

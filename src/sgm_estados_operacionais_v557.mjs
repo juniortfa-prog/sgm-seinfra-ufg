@@ -25,18 +25,58 @@ export function prepararEstadosOperacionaisV557(alvos, modelo){
     vistos.add(al.os_id);
     contagem.get(al.work_order_id).atual++;
     estados.push({os_id:al.os_id,work_order_id:al.work_order_id,route_id:al.route_id,
-      day:al.day,os_state:al.os_state,
-      last_outcome:typeof al.last_outcome==='string'?al.last_outcome:null});
+      day:al.day,os_state:al.os_state,revision:al.revision,os_revision:al.os_revision,
+      last_outcome:typeof al.last_outcome==='string'?al.last_outcome:null,
+      last_work_day:al.last_work_day,last_situation:al.last_situation,last_note:al.last_note,
+      last_hours:al.last_hours,last_responsible:al.last_responsible});
   }
   for(const x of contagem.values())if(x.atual!==x.esperado)throw Error('Vinculo OS/OT incompleto.');
   return estados;
 }
 
+// O perfil e os alvos vêm da sessão no pai. A RPC revalida ambos a cada gravação.
+function podeSolicitarLoteOperacional(perfil,estados,workOrderId,ids){
+  if(!['gestor','supervisor','encarregado'].includes(perfil)||
+     !Array.isArray(estados)||!Array.isArray(ids)||!ids.length)return false;
+  const permitidas=new Set(estados.filter(os=>os.work_order_id===workOrderId).map(os=>os.os_id));
+  return ids.every(id=>permitidas.has(id));
+}
+
 // Executado somente dentro do iframe opaco (sandbox allow-scripts, sem allow-same-origin).
-function dentroDoIframe(origem,canalEsperado){
+function dentroDoIframe(origem,canalEsperado,perfil,podeSolicitarLote){
   'use strict';
   let estados=null,totais=null,periodo=null,observador=null,agendado=false;
   let aprovacoes=null;
+  let lotePendente=null,ultimaSolicitacao=null;
+  window.sgmPodeSolicitarLoteOperacional=(workOrderId,ids)=>
+    podeSolicitarLote(perfil,estados,workOrderId,ids);
+  window.sgmEnviarLoteOperacional = ({workOrderId,ids,status,date,hours,responsible,notes})=>{
+    const erro=document.getElementById('v35BulkErr');
+    if(lotePendente)return;
+    if(!window.sgmPodeSolicitarLoteOperacional(workOrderId,ids)){
+      if(erro)erro.textContent='Seleção fora do escopo autorizado para conclusão de OS.';
+      return;
+    }
+    const assinatura=JSON.stringify([workOrderId,[...ids].sort(),status,date,hours,responsible,notes]);
+    if(ultimaSolicitacao?.assinatura!==assinatura){
+      const alvos=porOT().get(workOrderId)??[];
+      const itens=[...ids].sort().map(id=>alvos.find(x=>x.os_id===id));
+      if(itens.some(x=>!x||x.os_state==='concluida'||!Number.isSafeInteger(x.os_revision)||
+         !Number.isSafeInteger(x.revision)||x.revision!==itens[0]?.revision)){
+        if(erro)erro.textContent='Confira o roteiro aprovado e selecione somente OS abertas.';
+        return;
+      }
+      ultimaSolicitacao={assinatura,requestId:crypto.randomUUID(),workOrderId,status,day:date,hours,
+        responsible,note:notes,revision:itens[0].revision,
+        items:itens.map(({os_id,os_revision})=>({os_id,os_revision}))};
+    }
+    lotePendente=ultimaSolicitacao.requestId;
+    if(erro)erro.textContent='Registrando no PostgreSQL LOCAL…';
+    const botao=document.getElementById('v35BulkApply');
+    if(botao)botao.disabled=true;
+    window.parent.postMessage({type:'SGM_PILOTO_LOTE_OS_V557',canal:canalEsperado,
+      lote:ultimaSolicitacao},origem);
+  };
   const cssStatus='sgm-etapa-3d14d';
   const H=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const porOT=()=>{
@@ -63,11 +103,12 @@ function dentroDoIframe(origem,canalEsperado){
     const ids=new Set(D.rows.map(x=>x.id));
     for(const os of estados){
       if(!ids.has(os.os_id))continue; // nunca cria OS que nao pertence a base ficticia.
+      const impedimentos={nao_localizada:'Não localizada',cancelamento_solicitado:'Cancelamento solicitado'};
       const state=os.os_state==='concluida'?'Concluída':
+        os.os_state==='nao_executada'?(impedimentos[os.last_situation]??'Impedida'):
         (os.last_outcome?'Em execução':'Programada');
-      if(execution[os.os_id]?.status!==state){
-        execution[os.os_id]={...execution[os.os_id],status:state};
-      }
+      execution[os.os_id]={...execution[os.os_id],status:state,date:os.last_work_day??'',
+        notes:os.last_note??'',hours:os.last_hours??0,responsible:os.last_responsible??''};
     }
     // Re-renderiza os componentes nativos para recontar v53OTActiveCount.
     if(typeof render==='function')render();
@@ -138,6 +179,18 @@ function dentroDoIframe(origem,canalEsperado){
   function agendarVisual(){if(agendado)return;agendado=true;queueMicrotask(aplicarVisual);}
   window.addEventListener('message',event=>{
     if(event.source!==window.parent||event.origin!==origem||event.data?.canal!==canalEsperado)return;
+    if(event.data.type==='SGM_PILOTO_BALANCO_INDISPONIVEL_V557'){
+      estados=null;
+      return;
+    }
+    if(event.data.type==='SGM_PILOTO_LOTE_OS_RESULTADO_V557'&&lotePendente===event.data.requestId){
+      lotePendente=null;
+      if(event.data.ok||event.data.conflito)ultimaSolicitacao=null;
+      if(typeof v35BulkCount==='function')v35BulkCount();
+      const erro=document.getElementById('v35BulkErr');
+      if(erro&&!event.data.ok)erro.textContent=event.data.mensagem;
+      return;
+    }
     if(event.data.type==='SGM_PILOTO_APROVACOES_V557'){
       const recebidas=event.data.aprovacoes;
       if(!Array.isArray(recebidas)||recebidas.length>500)return;
@@ -165,7 +218,24 @@ function dentroDoIframe(origem,canalEsperado){
     }
   });
 }
-export function injetarEstadoNativoV557(documento,origem,canal){
+
+export function conectarBotaoLoteOriginalV557(documento){
+  const guarda="if(!v42Allowed('exec','edit')||!v42InScope(o.team,o.office)){err.textContent='Seu perfil não pode alterar OS de outra equipe ou oficina.';return;}";
+  const inicio=' const now=new Date().toISOString();for(const id of ids){const prev=execution[id]||{};';
+  const fim='new MutationObserver(()=>v35BulkCount())';
+  const botao=documento.indexOf("if(t.id!=='v35BulkApply')");
+  const bloqueio=documento.indexOf(guarda,botao),de=documento.indexOf(inicio,botao);
+  const ate=documento.indexOf(fim,de);
+  if(botao<0||bloqueio<0||de<=bloqueio||ate<0||
+     !documento.slice(de,ate).includes("backupMessage='Registros atualizados em lote.'"))
+    throw Error('Manipulador original de lote da V55.7 não encontrado.');
+  return documento.slice(0,bloqueio)+
+    "if(!window.sgmPodeSolicitarLoteOperacional?.(o.id,ids)){err.textContent='Seleção fora do escopo autorizado para conclusão de OS.';return;}"+
+    documento.slice(bloqueio+guarda.length,de)+
+    ' window.sgmEnviarLoteOperacional({workOrderId:o.id,ids,status,date,hours,responsible,notes});});\n'+
+    documento.slice(ate);
+}
+export function injetarEstadoNativoV557(documento,origem,canal,perfil=null){
   if(typeof documento!=='string'||!documento.includes('id="sgm-metricas-nativas-v557"')||
      !/<\/body>\s*<\/html>\s*$/i.test(documento)) throw Error('HTML original V55.7 não compatível com o lote de estados.');
   if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(origem)||!/^[0-9a-f-]{36}$/i.test(canal))
@@ -179,6 +249,6 @@ export function injetarEstadoNativoV557(documento,origem,canal){
      border-left:4px solid #246d93;border-radius:8px;background:#f5fbff;color:#17394c;font-size:12px}
   #sgmPainelHistorico p{margin:7px 0;font-size:12px}
   </style>`;
-  const js=`<script id="sgm-operacao-local-v557">(${dentroDoIframe.toString()})(${JSON.stringify(origem)},${JSON.stringify(canal)});<\/script>`;
+  const js=`<script id="sgm-operacao-local-v557">(${dentroDoIframe.toString()})(${JSON.stringify(origem)},${JSON.stringify(canal)},${JSON.stringify(perfil)},${podeSolicitarLoteOperacional.toString()});<\/script>`;
   return documento.replace(/(<\/body>)(\s*<\/html>\s*)$/i,(_m,a,b)=>css+js+a+b);
 }

@@ -175,7 +175,9 @@ function ponteDentroDoIframe(origemConfiavel, canalEsperado) {
           office,building:ot.location_label, rows:rows.map(r=>r.id),
           title:ot.title, official:'', date:route.dia,foreman:'',
           notes:'Homologacao ficticia. A referencia de horarios nao consta da consulta.',
-          created:'', updated:'', validatedAt:'', validatedBy:'', autoPlan:false,
+          created:'', updated:'', validatedAt:ot.checked_at??'', validatedBy:ot.checked_label??'',
+          finalizedAt:ot.finalized_at??'', finalizedBy:ot.finalized_label??'',
+          finalRef:ot.final_reference??'', revision:ot.revision, autoPlan:false,
         };
         // O contrato de consulta ainda nao contem horarios de inicio/fim.
         // Mantemos campos em branco em vez de inventar horarios de execucao.
@@ -455,11 +457,50 @@ function ponteDentroDoIframe(origemConfiavel, canalEsperado) {
     solicitarMovimento(ot,route);
   },true);
 
+  let transicaoPendente=null,ultimaTransicao=null;
+  document.addEventListener('click',async event=>{
+    const b=event.target.closest?.('[data-ot-validate],[data-ot-remove-validation],[data-v557-final],[data-v557-undo]');
+    if(!b)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(transicaoPendente)return;
+    const {otValidate,otRemoveValidation,v557Final,v557Undo}=b.dataset;
+    const id=otValidate||otRemoveValidation||v557Final||v557Undo;
+    const ot=sdiRecords[id];
+    if(!ot)return;
+    const action=otValidate?'conferir_ot':otRemoveValidation?'desfazer_conferencia_ot':
+      v557Final?'finalizar_ot':'desfazer_finalizacao_ot';
+    const podeConferir=['Gestor','Supervisor'].includes(v42Role())&&v42Allowed('orders','edit');
+    if(!v42InScope(ot.team,ot.office)||
+       ((otValidate||otRemoveValidation)?!podeConferir:!v557CanFinalize()))return;
+    const campoNome=document.getElementById(otValidate?'otReviewer':'v557By');
+    const campoRef=document.getElementById('v557Ref');
+    const label=(otValidate||v557Final)?campoNome?.value.trim()??'':'';
+    const reference=v557Final?campoRef?.value.trim()??'':'';
+    if((otValidate||v557Final)&&!label){uiAlert('Informe o responsável por esta etapa.');campoNome?.focus();return;}
+    if(v557Final&&!reference){uiAlert('Informe a referência da baixa no sistema da UFG.');campoRef?.focus();return;}
+    if(otRemoveValidation&&ot.finalizedAt){uiAlert('Desfaça a finalização antes de desfazer a conferência.');return;}
+    if(otRemoveValidation||v557Undo){
+      transicaoPendente='confirmando';
+      const ok=await uiConfirm(otRemoveValidation?'Desfazer a conferência desta Ordem de Trabalho?':
+        `Desfazer a finalização da ${id}? A OT volta para “Conferida”.`);
+      transicaoPendente=null;
+      if(!ok)return;
+    }
+    const assinatura=JSON.stringify([id,action,label,reference,ot.revision]);
+    if(ultimaTransicao?.assinatura!==assinatura)
+      ultimaTransicao={assinatura,workOrderId:id,action,label,reference,revision:ot.revision,requestId:crypto.randomUUID()};
+    transicaoPendente=ultimaTransicao.requestId;
+    b.disabled=true;
+    window.parent.postMessage({type:'SGM_PILOTO_TRANSICAO_OT_V557',canal:canalEsperado,
+      transicao:ultimaTransicao},origemConfiavel);
+  },true);
+
   // Bloqueia demais comandos operacionais, permite apenas navegacao original.
   const allowedClick = el => (
     !!el.closest('#nav') && !!el.closest('[data-tab]') ||
     !!el.closest('[data-month-day],#monthPrev,#monthNext,#monthToday,#monthStart,#agendaPrev,#agendaNext') ||
     !!el.closest('[data-v42-goto]') ||
+    !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],#v35BulkApply,#v35SelPend,.v33-modal [data-v]') ||
     !!el.closest('[data-tab]')
   );
   document.addEventListener('click', event => {
@@ -470,12 +511,22 @@ function ponteDentroDoIframe(origemConfiavel, canalEsperado) {
   // A protecao acima intercepta os gestos e impede que os handlers legados os executem.
   document.addEventListener('change',event=>{
     const c=event.target.closest?.('input,select,textarea');
-    if (!c || ['v42Day','v42Team','v42Office'].includes(c.id)) return;
+    if (!c || ['v42Day','v42Team','v42Office','v35BulkAll'].includes(c.id) ||
+        c.closest('.v35-bulk-bar') || c.matches('.v35-bulk')) return;
     event.preventDefault();event.stopImmediatePropagation();
   },true);
   window.addEventListener('message', event => {
     if (event.source!==window.parent || event.origin!==origemConfiavel ||
         event.data?.canal!==canalEsperado) return;
+    if(event.data.type==='SGM_PILOTO_TRANSICAO_OT_RESULTADO_V557'&&transicaoPendente===event.data.requestId){
+      transicaoPendente=null;
+      if(event.data.ok||event.data.conflito)ultimaTransicao=null;
+      document.querySelectorAll('[data-ot-validate],[data-ot-remove-validation],[data-v557-final],[data-v557-undo]')
+        .forEach(button=>{button.disabled=false;});
+      if(typeof v53Toast==='function')v53Toast(event.data.mensagem,event.data.ok?{type:'success'}:{});
+      else uiAlert(event.data.mensagem);
+      return;
+    }
     if(event.data.type==='SGM_PILOTO_MOVIMENTO_RESULTADO_V557'){
       pendente=false;
       informarNoKanban(String(event.data.mensagem||'Operação concluída'),

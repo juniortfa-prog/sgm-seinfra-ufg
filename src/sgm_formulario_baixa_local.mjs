@@ -66,7 +66,6 @@ export function prepararFormularioBaixa({obterContexto,avisar,atualizarAposSalva
     const ctx=obterContexto(),item=obterSelecionado();
     if(!ctx?.client || !ctx.campaignId || !item){informar('Sessão ou OS indisponível.',true);return;}
     if(!conf.checked){informar('Confirme expressamente a baixa definitiva da OS.',true);return;}
-    if(!nota.value.trim()){informar('Informe justificativa da conclusão.',true);return;}
     const entrada={campaignId:ctx.campaignId,workOrderId:item.work_order_id,
       osId:item.os_id,note:nota.value.trim(),expectedOTRevision:item.revision,
       expectedOSRevision:item.os_revision};

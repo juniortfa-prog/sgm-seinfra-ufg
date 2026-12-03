@@ -42,12 +42,12 @@ body.sgm-balanco-ativo #area{flex:1 1 auto;min-height:0;height:auto}
 @media(max-width:1140px){#balancoLocal .sgm-balanco-grade{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:610px){#balancoLocal .sgm-balanco-grade{grid-template-columns:repeat(2,minmax(0,1fr))}#balancoLocal{padding:5px 8px}}
 </style></head><body>
-<header id="faixa"><strong>SEINFRA/UFG · SGM V55.7 original</strong><small>HOMOLOGAÇÃO LOCAL · OT FICTÍCIAS · GRAVAÇÃO CONTROLADA</small><span id="estado" role="status">Carregando…</span><span id="perfilAtivo" hidden></span><select id="roteiroAprovar" aria-label="Roteiro fictício pendente para aprovar" hidden></select><button type="button" id="aprovar" hidden>Aprovar roteiro (teste)</button><label for="diaImpressao" style="margin:0;color:#fff">Roteiro:</label><input type="date" id="diaImpressao" value="2026-12-01" title="Dia para imprimir (somente dados fictícios)"><button id="imprimir" type="button" hidden>Imprimir roteiro fictício</button><button id="abrirBaixa" type="button" hidden>Concluir OS (teste)</button><button id="abrirExecucao" type="button" hidden>Registrar atendimento (teste)</button><button id="sair" hidden>Sair</button></header><section id="balancoLocal" hidden aria-label="BalanÃ§o operacional da homologaÃ§Ã£o PostgreSQL local">
-<div id="balancoAcoes"><span id="balancoEstado" role="status"></span><button id="recarregarBalanco" type="button">Atualizar balanÃ§o</button></div>
+<header id="faixa"><strong>SEINFRA/UFG · SGM V55.7 original</strong><small>HOMOLOGAÇÃO LOCAL · OT FICTÍCIAS · GRAVAÇÃO CONTROLADA</small><span id="estado" role="status">Carregando…</span><span id="perfilAtivo" hidden></span><select id="roteiroAprovar" aria-label="Roteiro fictício pendente para aprovar" hidden></select><button type="button" id="aprovar" hidden>Aprovar roteiro (teste)</button><label for="diaImpressao" style="margin:0;color:#fff">Roteiro:</label><input type="date" id="diaImpressao" value="2026-12-01" title="Dia para imprimir (somente dados fictícios)"><button id="imprimir" type="button" hidden>Imprimir roteiro fictício</button><button id="abrirBaixa" type="button" hidden>Concluir OS (teste)</button><button id="abrirExecucao" type="button" hidden>Registrar atendimento (teste)</button><button id="sair" hidden>Sair</button></header><section id="balancoLocal" hidden aria-label="Balanço operacional da homologação PostgreSQL local">
+<div id="balancoAcoes"><span id="balancoEstado" role="status"></span><button id="recarregarBalanco" type="button">Atualizar balanço</button></div>
 <div id="balancoConteudo"></div>
 </section>
 <section id="login"><h2>Conferência na interface original V55.7</h2><p>Este piloto usa a identidade visual e os menus do sistema original. Utiliza somente programação fictícia no PostgreSQL LOCAL. A consulta e a movimentação de OT são limitadas ao perfil autenticado, conforme os escopos no PostgreSQL LOCAL. A impressão destina-se apenas à demonstração. Nenhuma OS real da UFG é utilizada.</p>
-<label for="email">Conta fictícia</label><select id="email" required style="max-width:100%;width:340px;padding:8px;border:1px solid #b4c7d5;border-radius:5px"><option value="sgm-piloto@example.test">Gestor · sgm-piloto@example.test</option><option value="sgm-supervisor@example.test">Supervisor · sgm-supervisor@example.test</option><option value="sgm-encarregado@example.test">Encarregado · sgm-encarregado@example.test</option></select>
+<label for="email">Conta fictícia</label><select id="email" required style="max-width:100%;width:340px;padding:8px;border:1px solid #b4c7d5;border-radius:5px"><option value="sgm-piloto@example.test">Gestor · sgm-piloto@example.test</option><option value="sgm-supervisor@example.test">Supervisor · sgm-supervisor@example.test</option><option value="sgm-encarregado@example.test">Encarregado · sgm-encarregado@example.test</option><option value="sgm-secretaria@example.test">Secretaria de OS · sgm-secretaria@example.test</option></select>
 <label for="senha">Senha local</label><input type="password" id="senha" autocomplete="current-password" placeholder="Senha da conta fictícia">
 <div style="display:flex;gap:10px;flex-wrap:wrap"><div><label for="inicio">Data inicial</label><input id="inicio" type="date" required></div><div><label for="fim">Data final</label><input id="fim" type="date" required></div></div>
 <p><button id="entrar" type="button">Entrar e abrir V55.7 original</button></p>
@@ -71,9 +71,9 @@ body.sgm-balanco-ativo #area{flex:1 1 auto;min-height:0;height:auto}
 @media(max-width:570px){#formExecucao .duas-colunas{grid-template-columns:1fr}#dialogoExecucao{padding:12px}}
 </style>
 <dialog id="dialogoExecucao" aria-labelledby="tituloExecucao">
- <h2 id="tituloExecucao">Registrar atendimento â€” homologaÃ§Ã£o local</h2>
- <p><b>Somente dados fictÃ­cios.</b> O registro de atendimento nÃ£o conclui automaticamente a OS.
- A operaÃ§Ã£o Ã© auditada no PostgreSQL LOCAL.</p>
+ <h2 id="tituloExecucao">Registrar atendimento — homologação local</h2>
+ <p><b>Somente dados fictícios.</b> O registro de atendimento não conclui automaticamente a OS.
+ A operação é auditada no PostgreSQL LOCAL.</p>
  <form id="formExecucao" novalidate>
   <label>OS vinculada a uma OT em roteiro aprovado
     <select id="alvoExecucao" required></select>
@@ -86,8 +86,8 @@ body.sgm-balanco-ativo #area{flex:1 1 auto;min-height:0;height:auto}
    <label>Hora inicial (opcional)<input id="inicioExecucao" type="time"></label>
    <label>Hora final (opcional)<input id="fimExecucao" type="time"></label>
   </div>
-  <label>ObservaÃ§Ãµes e justificativa (obrigatÃ³rio para parcial ou nÃ£o executado)
-   <textarea id="notaExecucao" maxlength="2000" placeholder="Descreva as atividades, pendÃªncias e materiais necessÃ¡rios"></textarea>
+  <label>Observações e justificativa (obrigatório para parcial ou não executado)
+   <textarea id="notaExecucao" maxlength="2000" placeholder="Descreva as atividades, pendências e materiais necessários"></textarea>
   </label>
   <div id="statusExecucao" role="status"></div>
   <div class="acoes">
@@ -113,19 +113,19 @@ body.sgm-balanco-ativo #area{flex:1 1 auto;min-height:0;height:auto}
 @media(max-width:570px){#dialogoBaixa{padding:12px}}
 </style>
 <dialog id="dialogoBaixa" aria-labelledby="tituloBaixa">
- <h2 id="tituloBaixa">ConclusÃ£o de OS â€” homologaÃ§Ã£o local</h2>
- <p><b>Dados fictÃ­cios.</b> A baixa Ã© definitiva para a OS selecionada no PostgreSQL LOCAL.
- Somente OS com Ãºltimo apontamento <b>Atendimento realizado</b> podem ser concluÃ­das.
- Uma OT com outras OS pendentes continuarÃ¡ em execuÃ§Ã£o.</p>
+ <h2 id="tituloBaixa">Conclusão de OS — homologação local</h2>
+ <p><b>Dados fictícios.</b> A baixa é definitiva para a OS selecionada no PostgreSQL LOCAL.
+ Somente OS com último apontamento <b>Atendimento realizado</b> podem ser concluídas.
+ Uma OT com outras OS pendentes continuará em execução.</p>
  <form id="formBaixa" novalidate>
-  <label>OS em roteiro aprovado e execuÃ§Ã£o concluÃ­da
+  <label>OS em roteiro aprovado e execução concluída
    <select id="alvoBaixa" required></select>
   </label>
-  <label>Justificativa da conclusÃ£o (obrigatÃ³ria)
-   <textarea id="notaBaixa" maxlength="2000" placeholder="Descreva a conferÃªncia e o motivo do encerramento" required></textarea>
+  <label>Observação da conclusão (opcional)
+   <textarea id="notaBaixa" maxlength="2000" placeholder="Observação opcional sobre a conclusão"></textarea>
   </label>
   <label class="confirmacao"><input id="confirmarBaixa" type="checkbox" required>
-   Confirmo que esta OS fictÃ­cia foi executada e autorizo a baixa definitiva.</label>
+   Confirmo que esta OS fictícia foi executada e autorizo a baixa definitiva.</label>
   <div id="statusBaixa" role="status"></div>
   <div class="acoes">
    <button type="button" id="cancelarBaixa">Cancelar</button>

@@ -5,9 +5,10 @@ export const CONTAS_TESTE = Object.freeze({
   'sgm-piloto@example.test':'gestor',
   'sgm-supervisor@example.test':'supervisor',
   'sgm-encarregado@example.test':'encarregado',
+  'sgm-secretaria@example.test':'secretaria_os',
 });
 export const ETIQUETAS_PERFIS = Object.freeze({
-  gestor:'Gestor',supervisor:'Supervisor',encarregado:'Encarregado',
+  gestor:'Gestor',supervisor:'Supervisor',encarregado:'Encarregado',secretaria_os:'Secretaria de OS',
 });
 const canon = x => String(x ?? '').normalize('NFD')
   .replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
@@ -18,7 +19,7 @@ export function validarContaPiloto(email, papel) {
   return normalizado;
 }
 export function restringirBaseFicticia(base, modelo, papel) {
-  if (!['gestor','supervisor','encarregado'].includes(papel)
+  if (!Object.hasOwn(ETIQUETAS_PERFIS,papel)
       || !base || !Array.isArray(base.rows)
       || !modelo || !Array.isArray(modelo.kanban)) throw Error('Dados de homologação inválidos.');
   if (!modelo.kanban.length) throw Error('Nenhum roteiro autorizado neste período. Ajuste as datas de consulta.');
@@ -29,7 +30,8 @@ export function restringirBaseFicticia(base, modelo, papel) {
   }
   const usados=new Set(),retidos=[];
   for (const rota of modelo.kanban) {
-    if (papel!=='gestor' && (rota.equipe!=='Equipe 1'||canon(rota.oficina)!=='eletrica')) {
+    if (['supervisor','encarregado'].includes(papel) &&
+        (rota.equipe!=='Equipe 1'||canon(rota.oficina)!=='eletrica')) {
       throw Error('Consulta retornou roteiro incompatível com o perfil fictício.');
     }
     for (const ot of rota.ot) {

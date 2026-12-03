@@ -18,8 +18,9 @@ const e1=[
 ];
 const e2={id:uuid(9),dia:'2026-12-01',equipe:'Equipe 2',oficina:'Hidraulica',revisao:'rascunho',ot:[{work_order_id:uuid(300),title:'Bloco',os_count:1,team:'Equipe 2',office:'Hidraulica',location_label:rows[3].building,revision:1}]};
 const m=kanban=>({kanban,agenda:[],calendario:[],periodo:['2026-11-30','2026-12-07'],rotaTotal:kanban.length,otTotal:kanban.reduce((n,r)=>n+r.ot.length,0)});
-test('3D9B: tres emails fixos e perfil obrigatoriamente obtido do banco',()=>{
- assert.deepEqual(Object.keys(CONTAS_TESTE).sort(),['sgm-encarregado@example.test','sgm-piloto@example.test','sgm-supervisor@example.test']);
+test('somente contas fictícias autorizadas e com o perfil obtido do banco',()=>{
+ assert.deepEqual(Object.keys(CONTAS_TESTE).sort(),['sgm-encarregado@example.test','sgm-piloto@example.test',
+   'sgm-secretaria@example.test','sgm-supervisor@example.test']);
  assert.equal(validarContaPiloto('SGM-SUPERVISOR@example.test','supervisor'),'sgm-supervisor@example.test');
  assert.throws(()=>validarContaPiloto('sgm-supervisor@example.test','gestor'),/perfil/);
  assert.throws(()=>validarContaPiloto('real@ufg.br','gestor'),/perfil/);

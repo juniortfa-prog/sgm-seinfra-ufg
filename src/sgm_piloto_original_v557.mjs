@@ -7,7 +7,7 @@ import { montarVisoesProgramacao } from './sgm_visoes_programacao.mjs';
 import { CODIGO_CAMPANHA_DEMO, baseFicticiaV557 } from './sgm_piloto_base_v557.mjs';
 import { injetarPonteV557 } from './sgm_piloto_ponte_v557.mjs';
 import { gravarMovimentoLocal } from './sgm_movimentacao_local.mjs';
-import { validarContaPiloto, restringirBaseFicticia, ETIQUETAS_PERFIS } from './sgm_piloto_escopo_local.mjs';
+import { validarContaPiloto, restringirBaseFicticia, CONTAS_TESTE, ETIQUETAS_PERFIS } from './sgm_piloto_escopo_local.mjs';
 import { htmlRoteirosDia } from './sgm_piloto_impressao_local.mjs';
 import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
 import { prepararFormularioExecucao } from './sgm_formulario_execucao_local.mjs';
@@ -17,7 +17,9 @@ import { consultarAlvosExecucaoLocal } from './sgm_consulta_alvos_execucao_local
 import { consultarAprovacoesLocais } from './sgm_consulta_aprovacoes_local.mjs';
 import { prepararPainelAdminLocal, injetarAdministracaoProtegidaV557 } from './sgm_admin_operacional_local.mjs';
 import { criarAtalhoAdminLocal } from './sgm_admin_atalho_local.mjs';
-import { prepararEstadosOperacionaisV557, injetarEstadoNativoV557 } from './sgm_estados_operacionais_v557.mjs';
+import { prepararEstadosOperacionaisV557, injetarEstadoNativoV557, conectarBotaoLoteOriginalV557 } from './sgm_estados_operacionais_v557.mjs';
+import { registrarLoteOSLocal } from './sgm_baixa_os_local.mjs';
+import { transicionarOTLocal } from './sgm_fluxo_institucional_local.mjs';
 import { injetarMetricasNativasV557, validarIndicadoresNativos } from './sgm_metricas_nativas_v557.mjs';
 
 const ENDPOINT = 'http://127.0.0.1:54321';
@@ -26,6 +28,8 @@ const $ = id => document.getElementById(id);
 const estado = $('estado');
 let client, frame, model, canal, campanhaId, perfilAtivo, loading=false, movendo=false, aprovando=false, sessao=0;
 let formularioExecucao,formularioBaixa,painelAdmin,atalhoAdmin;
+let loteEmAndamento=null;
+let transicaoEmAndamento=null,observandoProgramacao=false,temporizadorProgramacao=null;
 let temporizadorBalanco=null,numeroConsultaBalanco=0,ultimoBalancoNativo=null,ultimoAlvosOperacionais=null,ultimasAprovacoes=null;
 const aviso = (texto, erro=false) => { estado.textContent=texto;estado.dataset.error=String(erro); };
 
@@ -176,7 +180,7 @@ async function autenticar() {
   loading=true;$('entrar').disabled=true;
   aviso('Autenticando somente no Supabase local…');
   try {
-    if (!['sgm-piloto@example.test','sgm-supervisor@example.test','sgm-encarregado@example.test'].includes(email))
+    if (!Object.hasOwn(CONTAS_TESTE,email))
       throw Error('Somente contas fictícias homologadas são aceitas.');
     const result=await client.auth.signInWithPassword({email,password:senha});
     if (result.error || !result.data?.user || !result.data?.session || result.data.user.is_anonymous) {
@@ -201,12 +205,12 @@ async function autenticar() {
     model=montarVisoesProgramacao(data);
     const { default: referencia }=await import('../referencia/SGM_V55_7_interface_sem_dados.html?raw');
     const base=restringirBaseFicticia(baseFicticiaV557(),model,perfilAtivo);
-    const html=documentoV55(referencia,base,perfilAtivo);
+    const html=conectarBotaoLoteOriginalV557(documentoV55(referencia,base,perfilAtivo));
     canal=crypto.randomUUID();
     const documento=injetarAdministracaoProtegidaV557(
       injetarEstadoNativoV557(
         injetarMetricasNativasV557(injetarPonteV557(html,location.origin,canal),location.origin,canal),
-        location.origin,canal),
+        location.origin,canal,perfilAtivo),
       location.origin,canal,perfilAtivo);
     const iframe=document.createElement('iframe');
     iframe.title='Interface original SGM V55.7 — homologação fictícia';
@@ -223,9 +227,10 @@ async function autenticar() {
     $('perfilAtivo').textContent=`Perfil: ${ETIQUETAS_PERFIS[perfilAtivo]}`;
     $('perfilAtivo').hidden=false;
     $('imprimir').hidden=false;
-    $('abrirExecucao').hidden=false;
-    $('abrirBaixa').hidden=false;
+    $('abrirExecucao').hidden=perfilAtivo==='secretaria_os';
+    $('abrirBaixa').hidden=perfilAtivo==='secretaria_os';
     atualizarAprovacao();
+    temporizadorProgramacao=setInterval(()=>void observarProgramacao(),10000);
     aviso(`${ETIQUETAS_PERFIS[perfilAtivo]} · ${model.rotaTotal} roteiros autorizados · ${model.otTotal} OT · somente dados fictícios locais.`);
   } catch(e) {
     model=null;frame=null;canal=null;campanhaId=null;perfilAtivo=null;
@@ -239,6 +244,9 @@ async function autenticar() {
 }
 async function sair() {
   sessao++;
+  loteEmAndamento=null;
+  transicaoEmAndamento=null;
+  clearInterval(temporizadorProgramacao);
   $('area').hidden=true;
   $('area').replaceChildren();
   $('login').hidden=false;
@@ -253,6 +261,60 @@ async function sair() {
   atualizarAprovacao();
   await client?.auth.signOut({scope:'local'});
   aviso('Sessão local encerrada.');
+}
+
+function publicarProgramacao(dados) {
+  model=montarVisoesProgramacao(dados);
+  frame.contentWindow.postMessage({type:'SGM_PILOTO_PROGRAMACAO_ATUALIZADA_V557',canal,programacao:model},'*');
+  atualizarAprovacao();
+}
+
+async function observarProgramacao(){
+  if(observandoProgramacao||document.hidden||!frame||!model||
+     transicaoEmAndamento||loteEmAndamento||movendo||aprovando)return;
+  observandoProgramacao=true;
+  const anterior=model,versao=sessao;
+  try{
+    const dados=await consultarProgramacao(client,campanhaId,model.periodo[0],model.periodo[1]);
+    if(versao===sessao&&anterior===model&&!transicaoEmAndamento&&!loteEmAndamento&&!movendo&&!aprovando&&
+       JSON.stringify(dados.routes.map(r=>r.items))!==JSON.stringify(anterior.kanban.map(r=>r.ot)))
+      publicarProgramacao(dados);
+  }catch{/* Mantém o último estado confirmado até a próxima leitura. */}
+  finally{observandoProgramacao=false;}
+}
+
+async function receberTransicaoOT(transicao){
+  if(!frame||!model||!client||!campanhaId||!transicao?.requestId)return;
+  const versao=sessao,alvo=frame,campanha=campanhaId;
+  const vigente=()=>sessao===versao&&frame===alvo&&campanhaId===campanha;
+  const responder=(ok,mensagem,conflito=false)=>{
+    if(!vigente())return;
+    aviso(mensagem,!ok);
+    alvo.contentWindow.postMessage({type:'SGM_PILOTO_TRANSICAO_OT_RESULTADO_V557',
+      canal,requestId:transicao.requestId,ok,mensagem,conflito},'*');
+  };
+  if(transicaoEmAndamento){responder(false,'Aguarde a operação anterior.');return;}
+  const token=Symbol();
+  transicaoEmAndamento=token;
+  const atualizar=async()=>{
+    if(!vigente())return;
+    const dados=await consultarProgramacao(client,campanha,model.periodo[0],model.periodo[1]);
+    if(vigente())publicarProgramacao(dados);
+  };
+  try{
+    const resultado=await transicionarOTLocal(client,campanha,transicao);
+    const titulos={conferir_ot:'Conferência registrada.',finalizar_ot:'Finalização administrativa registrada.',
+      desfazer_conferencia_ot:'Conferência desfeita.',desfazer_finalizacao_ot:'Finalização desfeita.'};
+    const mensagem=resultado.changed?titulos[resultado.action]:'Operação já registrada, sem duplicidade.';
+    try{await atualizar();}
+    catch{responder(true,`${mensagem} Recarregue para consultar o estado persistido.`);return;}
+    responder(true,mensagem);
+  }catch(error){
+    if(error.code==='40001')try{await atualizar();}catch{/* Mantém o aviso da revisão. */}
+    responder(false,error.message,error.code==='40001');
+  }finally{
+    if(transicaoEmAndamento===token)transicaoEmAndamento=null;
+  }
 }
 async function receberMovimento(event) {
   if (movendo || !model || !campanhaId || !frame || event.source!==frame.contentWindow) return;
@@ -284,11 +346,49 @@ async function receberMovimento(event) {
     aviso(mensagem,true);
   } finally {movendo=false;atualizarAprovacao();}
 }
+async function receberLoteOS(lote){
+  if(loteEmAndamento||!client||!campanhaId||!model||!lote?.requestId)return;
+  const versao=sessao, frameAtual=frame, campanha=campanhaId;
+  const token=Symbol();
+  loteEmAndamento=token;
+  const vigente=()=>versao===sessao&&frameAtual===frame&&campanha===campanhaId;
+  const responder=(ok,mensagem,conflito=false)=>{
+    if(!vigente())return;
+    aviso(mensagem,!ok);
+    frameAtual.contentWindow.postMessage({type:'SGM_PILOTO_LOTE_OS_RESULTADO_V557',
+      canal,requestId:lote.requestId,ok,mensagem,conflito},'*');
+  };
+  const atualizar=async()=>{
+    const dados=await consultarProgramacao(client,campanha,$('inicio').value,$('fim').value);
+    if(!vigente())return;
+    model=montarVisoesProgramacao(dados);
+    frameAtual.contentWindow.postMessage({type:'SGM_PILOTO_PROGRAMACAO_ATUALIZADA_V557',
+      canal,programacao:model},'*');
+    atualizarAprovacao();
+  };
+  try {
+    const result=await registrarLoteOSLocal(client,{...lote,campaignId:campanha});
+    if(!vigente())return;
+    const mensagem=result.changed?`${result.count} OS atualizadas no PostgreSQL LOCAL.`:
+      'Lote já registrado. Nenhuma duplicidade criada.';
+    try{await atualizar();}
+    catch{responder(true,`${mensagem} Recarregue a página para consultar o estado persistido.`);return;}
+    responder(true,mensagem);
+  } catch(error){
+    if(error.code==='40001'&&vigente())try{await atualizar();}catch{/* Mantém a mensagem de conflito. */}
+    responder(false,error.message,error.code==='40001');
+  } finally{
+    if(loteEmAndamento===token)loteEmAndamento=null;
+  }
+}
+
 window.addEventListener('message', event => {
   if (event.origin!=='null' || !frame || event.source!==frame.contentWindow ||
       event.data?.canal!==canal) return;
   if(event.data.type==='SGM_PILOTO_FRAME_PRONTO_V557')enviar();
   else if(event.data.type==='SGM_PILOTO_MOVER_OT_V557')void receberMovimento(event);
+  else if(event.data.type==='SGM_PILOTO_LOTE_OS_V557')void receberLoteOS(event.data.lote);
+  else if(event.data.type==='SGM_PILOTO_TRANSICAO_OT_V557')void receberTransicaoOT(event.data.transicao);
   else if(event.data.type==='SGM_PILOTO_ABRIR_ADMIN_V557' && perfilAtivo==='gestor')
     void painelAdmin?.abrir();
 });
