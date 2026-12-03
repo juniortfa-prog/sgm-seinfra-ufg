@@ -4,6 +4,11 @@ const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const positive = (n) => Number.isSafeInteger(n) && n > 0;
 const nonempty = (x) => typeof x === 'string' && x.trim().length > 0;
 
+function osIdsValidos(lista, total) {
+  return Array.isArray(lista) && lista.length === total && lista.every(nonempty) &&
+    new Set(lista).size === lista.length;
+}
+
 export function validarProgramacao(payload) {
   if (!payload || typeof payload !== 'object' || !Array.isArray(payload.routes)
     || !Number.isInteger(payload.route_count) || !Number.isInteger(payload.item_count)
@@ -36,6 +41,10 @@ export function validarProgramacao(payload) {
         || !['rascunho', 'programada', 'em_execucao', 'concluida', 'cancelada'].includes(item.state)) {
         throw Error('SGM: OT duplicada ou dado de programação inconsistente');
       }
+      // V55.14: vínculo oficial OT -> OS (quando a consulta o informa).
+      if ('os_ids' in item && !osIdsValidos(item.os_ids, item.os_count)) {
+        throw Error('SGM: vínculo de OS da OT inválido');
+      }
       previous = item.sequence;
       cards.add(item.work_order_id);
       counted++;
@@ -59,4 +68,34 @@ export async function consultarProgramacao(client, campaignId, from, to) {
     throw Error('SGM: a programação retornada não corresponde à solicitação');
   }
   return validarProgramacao(data);
+}
+
+// V55.14: OT criadas e ainda sem roteiro (coluna "A programar"), por escopo.
+export function validarOtSemRoteiro(payload, campaignId) {
+  if (!payload || payload.campaign_id !== campaignId || !Array.isArray(payload.items) ||
+      payload.count !== payload.items.length) {
+    throw Error('SGM: resposta de OT sem roteiro inválida');
+  }
+  const vistos = new Set();
+  for (const item of payload.items) {
+    if (!item || !nonempty(item.work_order_id) || vistos.has(item.work_order_id) ||
+        !nonempty(item.title) || !nonempty(item.location_label) ||
+        !nonempty(item.team) || !nonempty(item.office) || !positive(item.revision) ||
+        !['rascunho', 'programada', 'em_execucao'].includes(item.state) ||
+        !Array.isArray(item.os_ids) || !item.os_ids.length ||
+        !osIdsValidos(item.os_ids, item.os_ids.length)) {
+      throw Error('SGM: OT sem roteiro inconsistente');
+    }
+    vistos.add(item.work_order_id);
+  }
+  return payload.items;
+}
+
+export async function consultarOtSemRoteiro(client, campaignId) {
+  if (!client || typeof client.rpc !== 'function' || !nonempty(campaignId)) {
+    throw Error('SGM: parâmetros de consulta inválidos');
+  }
+  const { data, error } = await client.rpc('sgm_consultar_ot_sem_roteiro', { p_campaign_id: campaignId });
+  if (error) throw Error('SGM: consulta de OT sem roteiro recusada; verifique acesso e sessão');
+  return validarOtSemRoteiro(data, campaignId);
 }

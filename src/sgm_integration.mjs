@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { abrirConsulta, configurarSupabase } from './sgm_auth.mjs';
 import { documentoV55 } from './sgm_v55_boot.mjs';
+import { consultarParametros, definirInicioServico } from './sgm_parametros.mjs';
 
 const $ = (id) => document.getElementById(id);
 const form = $('entrar');
@@ -8,9 +9,13 @@ const logout = $('sair');
 const workspace = $('workspace');
 const status = $('status');
 let generation = 0;
+// Sessão aberta: usada somente para a gravação da data de início (gestor).
+let ativa = null;
+let gravandoInicio = false;
 
 function clearConsulta(message) {
   generation++;
+  ativa = null;
   workspace.replaceChildren();
   logout.hidden = true;
   form.hidden = false;
@@ -18,7 +23,48 @@ function clearConsulta(message) {
   status.textContent = message;
 }
 
+// A interface (iframe isolado) só PEDE a gravação; quem grava é esta página,
+// com a sessão do usuário. O servidor confere se é gestor ativo.
+async function receberInicio(event) {
+  const sessao = ativa;
+  if (!sessao || event.source !== sessao.frame.contentWindow || event.origin !== 'null') return;
+  const responder = (tipo, extra) => {
+    if (ativa === sessao) sessao.frame.contentWindow.postMessage({ type: tipo, ...extra }, '*');
+  };
+  if (sessao.role !== 'gestor') {
+    responder('SGM_INICIO_ERRO_V5514', { mensagem: 'Somente o gestor pode alterar a data de início.' });
+    return;
+  }
+  if (gravandoInicio) {
+    responder('SGM_INICIO_ERRO_V5514', { mensagem: 'Aguarde a gravação anterior.' });
+    return;
+  }
+  gravandoInicio = true;
+  try {
+    const { data, confirmado, revisao } = event.data;
+    const inicio = await definirInicioServico(sessao.client, sessao.campaignId, { data, confirmado, revisao });
+    responder('SGM_INICIO_ATUALIZADO_V5514', { inicio });
+    if (ativa === sessao) status.textContent = `Data de início gravada no banco: ${data.split('-').reverse().join('/')}${confirmado ? ' (confirmada)' : ' (prevista)'}.`;
+  } catch (error) {
+    let inicio;
+    if (error.code === 'SGM_CONFLITO_REVISAO') {
+      try { inicio = await consultarParametros(sessao.client, sessao.campaignId); } catch { /* mantém o aviso */ }
+    }
+    responder('SGM_INICIO_ERRO_V5514', {
+      mensagem: error.code === 'SGM_CONFLITO_REVISAO'
+        ? 'Outra pessoa alterou a data enquanto você editava. A data atual foi recarregada; confira e tente de novo.'
+        : error.message,
+      ...(inicio ? { inicio } : {}),
+    });
+  } finally {
+    gravandoInicio = false;
+  }
+}
+
 function initialize(client) {
+  window.addEventListener('message', (event) => {
+    if (event.data?.type === 'SGM_INICIO_SOLICITAR_V5514') void receberInicio(event);
+  });
   client.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') clearConsulta('Sessão encerrada.');
   });
@@ -45,16 +91,19 @@ function initialize(client) {
     try {
       const opened = await abrirConsulta(client, $('email').value.trim(), password);
       if (attempt !== generation) return;
-      const { default: templateV55 } = await import('../referencia/SGM_V55_13_interface_sem_dados.html?raw');
+      const inicio = await consultarParametros(client, opened.campaign.id);
+      if (attempt !== generation) return;
+      const { default: templateV55 } = await import('../referencia/SGM_V55_14_interface_sem_dados.html?raw');
       if (attempt !== generation) return;
 
       const frame = document.createElement('iframe');
-      frame.title = 'SGM V55.7 - pre-visualizacao de acesso institucional';
+      frame.title = 'SGM V55.14 - consulta da base institucional';
       frame.setAttribute('sandbox', 'allow-scripts allow-modals');
-      frame.srcdoc = documentoV55(templateV55, opened.base, opened.role);
+      frame.srcdoc = documentoV55(templateV55, opened.base, opened.role, { inicio });
       workspace.replaceChildren(frame);
+      ativa = { client, frame, campaignId: opened.campaign.id, role: opened.role, attempt };
       document.body.classList.add('autenticado');
-      status.textContent = 'V55.7 em conferencia. Alteracoes feitas na tela nao sao salvas no PostgreSQL.';
+      status.textContent = 'SGM V55.14 · consulta da base. A data de início é gravada no banco (somente o gestor altera); as demais alterações desta tela ainda não são salvas.';
       form.hidden = true;
       logout.hidden = false;
     } catch (error) {

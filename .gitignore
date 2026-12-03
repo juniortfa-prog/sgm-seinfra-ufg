@@ -26,7 +26,7 @@ dados/
 # HTML legado inclui OS reais — proibido no GitHub público
 *V[0-9]*.html
 # Interface sem dados (somente codigo, base vazia) usada pela versao com banco.
-!referencia/SGM_V55_13_interface_sem_dados.html
+!referencia/SGM_V55_14_interface_sem_dados.html
 
 node_modules/
 __pycache__/
