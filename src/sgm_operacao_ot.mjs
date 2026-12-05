@@ -21,8 +21,11 @@ export function mensagemDoBanco(error, padrao) {
   return erro;
 }
 
-// Janela de execução: atendimentos valem do dia programado até 30 dias depois,
-// e nunca no futuro. Por isso a consulta vai de hoje-30 até hoje (limite da RPC).
+// Janela de execução: atendimentos valem do dia programado até 30 dias depois e
+// nunca no futuro. Desde a V55.21 o banco também aceita baixa ANTECIPADA (data real,
+// antes do dia programado) quando a campanha tem liberação antecipada. Por isso a
+// consulta cobre hoje-30..hoje e, em outra chamada, os roteiros aprovados dos próximos
+// 30 dias (limite de 31 dias por chamada na RPC).
 export function janelaExecucao(hoje) {
   if (!DIA.test(hoje ?? '')) throw Error('Data atual inválida.');
   const d = new Date(hoje + 'T00:00:00Z');
@@ -30,13 +33,23 @@ export function janelaExecucao(hoje) {
   return { from: d.toISOString().slice(0, 10), to: hoje };
 }
 
+export function janelaAntecipada(hoje) {
+  if (!DIA.test(hoje ?? '')) throw Error('Data atual inválida.');
+  const a = new Date(hoje + 'T00:00:00Z'), b = new Date(hoje + 'T00:00:00Z');
+  a.setUTCDate(a.getUTCDate() + 1); b.setUTCDate(b.getUTCDate() + 30);
+  return { from: a.toISOString().slice(0, 10), to: b.toISOString().slice(0, 10) };
+}
+
 export async function carregarOperacao(client, campaignId, from, to, hoje) {
-  const janela = janelaExecucao(hoje);
-  const [programacao, semRoteiro, execucao] = await Promise.all([
+  const janela = janelaExecucao(hoje), futura = janelaAntecipada(hoje);
+  const [programacao, semRoteiro, passado, adiante] = await Promise.all([
     consultarProgramacao(client, campaignId, from, to),
     consultarOtSemRoteiro(client, campaignId),
     consultarAlvosExecucaoLocal(client, campaignId, janela.from, janela.to),
+    consultarAlvosExecucaoLocal(client, campaignId, futura.from, futura.to),
   ]);
+  const vistos = new Set(passado.map(e => `${e.work_order_id}|${e.os_id}`));
+  const execucao = [...passado, ...adiante.filter(e => !vistos.has(`${e.work_order_id}|${e.os_id}`))];
   return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje };
 }
 

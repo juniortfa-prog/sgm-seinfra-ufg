@@ -297,7 +297,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const erro = document.getElementById('v35BulkErr');
     if (lotePendente) return;
     if (!window.sgmPodeSolicitarLoteOperacional(workOrderId, ids)) {
-      if (erro) erro.textContent = 'Só é possível registrar OS abertas de OT em roteiro APROVADO, a partir do dia programado.';
+      if (erro) erro.textContent = 'Só é possível registrar OS abertas de OT em roteiro APROVADO. A data do registro não pode ser futura.';
       return;
     }
     const itensOS = [...ids].sort().map(id => estados.get(id));
