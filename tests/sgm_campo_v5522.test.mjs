@@ -71,3 +71,10 @@ test('telas: textos só por textContent; elementos presentes; vite publica /camp
   assert.match(op, /value="colaborador"/);
   assert.match(readFileSync(new URL('../vite.config.mjs', import.meta.url), 'utf8'), /campo\/index\.html/);
 });
+
+test('olho de senha instalado nas duas telas (login, cadastro e campo)', () => {
+  for (const f of ['../src/sgm_operacao.mjs', '../src/sgm_campo.mjs']) assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /instalarOlhoSenha\(\)/);
+  const olho = readFileSync(new URL('../src/sgm_olho_senha.mjs', import.meta.url), 'utf8');
+  assert.match(olho, /input\[type="password"\]/);
+  assert.match(olho, /addEventListener\('submit'/);
+});

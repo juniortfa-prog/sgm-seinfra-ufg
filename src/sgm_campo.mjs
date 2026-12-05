@@ -5,6 +5,9 @@ import { createClient } from '@supabase/supabase-js';
 import { configurarSupabase } from './sgm_auth.mjs';
 import { CAMPAIGN_CODE } from './sgm_data_adapter.mjs';
 import { semanaDe, hojeLocal, montarVisao, listarCampo, relatarCampo } from './sgm_campo_dados.mjs';
+import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
+
+instalarOlhoSenha();
 
 const $ = id => document.getElementById(id);
 function el(tag, props = {}, ...filhos) {
