@@ -4,7 +4,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { configurarSupabase } from './sgm_auth.mjs';
 import { CAMPAIGN_CODE } from './sgm_data_adapter.mjs';
-import { semanaDe, hojeLocal, montarVisao, listarCampo, relatarCampo } from './sgm_campo_dados.mjs';
+import { semanaDe, hojeLocal, montarVisao, listarCampo, relatarCampo, textoPrioridade } from './sgm_campo_dados.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 
 instalarOlhoSenha();
@@ -63,7 +63,7 @@ function botoes(i) {
 
 function cartao(i) {
   return el('div', { class: 'os' },
-    el('div', { class: 'topo' }, el('span', { text: `OS ${i.req ?? i.os_id}` }), el('span', { class: 'pri', text: `${i.priority ?? ''}${i.gut != null ? ` · GUT ${i.gut}` : ''}` })),
+    el('div', { class: 'topo' }, el('span', { text: `OS ${i.req ?? i.os_id}` }), el('span', { class: 'pri', text: textoPrioridade(i) })),
     el('div', { class: 'serv', text: [i.service, i.local].filter(Boolean).join(' · ') }),
     i.os_state === 'nao_executada' && el('span', { class: 'selo imp', text: `Impedida antes${i.last_note ? `: ${i.last_note}` : ''}` }),
     i.returned && el('span', { class: 'selo dev', text: `Devolvida pelo encarregado: ${i.returned}` }),
@@ -72,14 +72,15 @@ function cartao(i) {
 }
 
 function desenhar() {
-  const v = montarVisao(dados.items, { modo, hoje: dados.today, equipe: $('fEquipe').value, oficina: $('fOficina').value });
+  const v = montarVisao(dados.items, { modo, hoje: dados.today, equipe: $('fEquipe').value, oficina: $('fOficina').value, semana: dados.semana });
+  $('resumo').replaceChildren(...v.resumo.map(d => el('span', { class: 'dia-chip' + (d.hoje ? ' hoje' : '') + (d.n ? '' : ' zero'), text: `${d.sigla} ${d.n}` })));
   const lista = $('lista');
   if (!v.dias.length) {
     lista.replaceChildren(el('div', { class: 'caixa vazio', text: modo === 'hoje' ? 'Nenhuma OS aberta para hoje nesta equipe/oficina. Veja "OS da semana".' : 'Nenhuma OS aberta nesta semana.' }));
   } else {
     lista.replaceChildren(...v.dias.flatMap(d => [
       el('div', { class: 'dia' }, `${d.nome} · ${d.locais.reduce((n, l) => n + l.os.length, 0)} OS`, d.hoje ? el('small', { text: 'hoje' }) : d.atrasado ? el('small', { text: 'dia já passou' }) : null),
-      ...d.locais.flatMap(l => [el('div', { class: 'local' }, `${l.local} · ${l.os.length} OS`, l.mesmoLocalHoje ? el('span', { class: 'perto', text: 'no mesmo local de hoje' }) : null), ...l.os.map(cartao)]),
+      ...d.locais.flatMap(l => [el('div', { class: 'local' }, `${l.local}${l.ots.length ? ` · ${l.ots.join(', ')}` : ''} · ${l.os.length} OS`, l.mesmoLocalHoje ? el('span', { class: 'perto', text: 'no mesmo local de hoje' }) : null), ...l.os.map(cartao)]),
     ]));
   }
   $('caixaAguardando').hidden = !v.aguardando.length;
@@ -92,7 +93,8 @@ function desenhar() {
 async function carregar() {
   if (ocupado) return;
   try {
-    dados = await listarCampo(client, CAMPAIGN_CODE, semanaDe(hojeLocal()));
+    const semana = semanaDe(hojeLocal());
+    dados = { ...(await listarCampo(client, CAMPAIGN_CODE, semana)), semana };
     // A semana mostra também o dia de hoje quando for fim de semana com roteiro.
     $('quem').textContent = dados.name ?? '';
     preencherFiltros(); desenhar();

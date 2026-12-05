@@ -78,3 +78,17 @@ test('olho de senha instalado nas duas telas (login, cadastro e campo)', () => {
   assert.match(olho, /input\[type="password"\]/);
   assert.match(olho, /addEventListener\('submit'/);
 });
+
+test('V55.25: prioridade legível, resumo da semana e número da OT', async () => {
+  const { textoPrioridade, rotuloOT } = await import('../src/sgm_campo_dados.mjs');
+  assert.equal(textoPrioridade({ priority: 'Sem nota', gut: null }), 'Prioridade a definir');
+  assert.equal(textoPrioridade({ priority: 'Alta', gut: 48 }), 'Alta · GUT 48');
+  assert.equal(rotuloOT('4da50d26-1111-4111-8111-111111111111'), 'OT-4DA50D26');
+  const items = [it({ day: '2026-12-11', location: 'EECA', os_id: 'A', work_order_id: '4da50d26-1111-4111-8111-111111111111' }),
+    it({ day: '2026-12-11', location: 'EECA', os_id: 'B', work_order_id: '4da50d26-1111-4111-8111-111111111111' }),
+    it({ day: '2026-12-09', location: 'FF', os_id: 'C', pending: { kind: 'executada', at: 'x' } })];
+  const v = montarVisao(items, { modo: 'semana', hoje: '2026-12-09', semana: { from: '2026-12-07', to: '2026-12-11' } });
+  assert.deepEqual(v.resumo.map(d => `${d.sigla} ${d.n}`), ['Seg 0', 'Ter 0', 'Qua 0', 'Qui 0', 'Sex 2']);
+  assert.equal(v.resumo[2].hoje, true);
+  assert.deepEqual(v.dias[0].locais[0].ots, ['OT-4DA50D26']);
+});
