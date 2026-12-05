@@ -11,6 +11,7 @@ import { conectarBotaoLoteOriginalV557 } from './sgm_estados_operacionais_v557.m
 import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
 import { situacaoAcesso } from './sgm_acesso.mjs';
 import { montarSolicitacao, montarPainelAcessos } from './sgm_acesso_ui.mjs';
+import { montarRelatorioSemana } from './sgm_relatorio_ui.mjs';
 
 const $ = id => document.getElementById(id);
 const form = $('entrar');
@@ -21,6 +22,7 @@ let geracao = 0;
 let ocupado = false;
 let temporizador = null;
 let solicitacao = null;
+const relatorio = montarRelatorioSemana({ getSessao: () => sessao, hoje: () => hojeISO() });
 const painel = montarPainelAcessos({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t) });
 
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -183,6 +185,7 @@ function encerrar(msg) {
   document.body.classList.remove('ativo');
   form.hidden = false;
   painel.fechar();
+  relatorio.fechar();
   solicitacao?.mostrarLink(true);
   status.textContent = msg;
 }
@@ -236,7 +239,8 @@ form.addEventListener('submit', async ev => {
     frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups allow-downloads');
     frame.referrerPolicy = 'no-referrer';
     frame.srcdoc = html;
-    sessao = { geracao: tentativa, campaignId, role: aberto.role, frame, canal, periodo, pacote, inicio };
+    sessao = { geracao: tentativa, campaignId, role: aberto.role, frame, canal, periodo, pacote, inicio,
+      rows: new Map(aberto.base.rows.map(r => [r.id, r])) };
     $('area').replaceChildren(frame);
     document.body.classList.add('ativo');
     form.hidden = true;

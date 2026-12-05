@@ -52,6 +52,15 @@
     #msgPainel{font-size:.9rem;margin:.3rem 0}
     #msgPainel[data-erro="true"]{color:#a1321b}
     .inativo{opacity:.6}
+    #relatorio{background:#dceeff;color:#0b3f66;border-color:#9cc6ea;font-size:12px}
+    #painelRelatorio{width:min(520px,94vw);border:1px solid #b4c7d5;border-radius:10px;padding:0}
+    #painelRelatorio::backdrop{background:rgba(10,30,45,.45)}
+    #painelRelatorio header{display:flex;justify-content:space-between;align-items:center;padding:.7rem 1rem;background:#17354f;color:#fff}
+    #painelRelatorio .corpo{padding:.4rem 1rem 1rem}
+    #painelRelatorio select{width:100%}
+    #painelRelatorio .marca{display:flex;gap:.4rem;align-items:center;font-weight:400;margin-top:.8rem}
+    #painelRelatorio .marca input{width:auto}
+    #msgRelatorio[data-erro="true"]{color:#a1321b}
     [hidden]{display:none!important}
   </style>
   <script type="module" src="../src/sgm_operacao.mjs"></script>
@@ -106,11 +115,27 @@
     <span id="estado" role="status"></span>
     <select id="roteiroAprovar" aria-label="Roteiro pendente para aprovar" hidden></select>
     <button type="button" id="aprovar" hidden>Aprovar roteiro</button>
+    <button type="button" id="relatorio">Relatório da semana</button>
     <button type="button" id="acessos" hidden>Acessos</button>
     <button type="button" id="atualizar">Atualizar</button>
     <button type="button" id="sair">Sair</button>
   </header>
   <main id="area"></main>
+  <dialog id="painelRelatorio" aria-labelledby="tituloRelatorio">
+    <header><strong id="tituloRelatorio">Relatório da semana</strong><button type="button" id="fecharRelatorio">Fechar</button></header>
+    <form class="corpo" id="formRelatorio" method="dialog">
+      <p class="dica">Lista da semana por equipe e oficina, com as OS de cada dia, para imprimir ou salvar em PDF e distribuir ao pessoal.</p>
+      <label for="rSemana">Semana</label>
+      <select id="rSemana"></select>
+      <label for="rEquipe">Equipe</label>
+      <select id="rEquipe"><option value="">Todas (uma página por equipe/oficina)</option><option>Equipe 1</option><option>Equipe 2</option></select>
+      <label for="rOficina">Oficina</label>
+      <select id="rOficina"></select>
+      <label class="marca"><input type="checkbox" id="rOcultar"> Ocultar as OS já concluídas</label>
+      <p id="msgRelatorio" role="status"></p>
+      <p><button id="rGerar">Abrir relatório</button></p>
+    </form>
+  </dialog>
   <dialog id="painelAcessos" aria-labelledby="tituloAcessos">
     <header><strong id="tituloAcessos">Acessos ao SGM</strong><button type="button" id="fecharAcessos">Fechar</button></header>
     <div class="corpo">
