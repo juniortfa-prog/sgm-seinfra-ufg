@@ -74,3 +74,16 @@ test('telas: textos de terceiros só por textContent; botão e diálogo presente
   assert.ok(mig.includes("@ufg\\.br$"));
   assert.doesNotMatch(mig, /GRANT\s+(SELECT|INSERT|UPDATE|DELETE|ALL)\s+ON\s+(TABLE\s+)?public\.sgm_access/i);
 });
+
+test('V55.26: senha com 8+ caracteres, letra e número; ajuda e critérios na tela', async () => {
+  const { regrasSenha } = await import('../src/sgm_acesso.mjs');
+  assert.deepEqual(regrasSenha('Manut2026', 'Manut2026'), { tamanho: true, letra: true, numero: true, igual: true });
+  assert.equal(regrasSenha('12345678', '').letra, false);
+  assert.equal(regrasSenha('abcdefgh', '').numero, false);
+  assert.throws(() => validarSolicitacao({ ...base, senha: '12345678', senha2: '12345678' }), /letra e um número/);
+  assert.throws(() => validarSolicitacao({ ...base, senha: 'abcdefghi', senha2: 'abcdefghi' }), /letra e um número/);
+  const html = readFileSync(new URL('../operacao/index.html', import.meta.url), 'utf8');
+  for (const id of ['sAjuda', 'sAjudaTexto', 'sRegras', 'sRegras2']) assert.match(html, new RegExp(`id="${id}"`));
+  const home = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(home, /\/marca\/seinfra\.png/); assert.match(home, /\/marca\/ufg\.png/); assert.match(home, /\/operacao\/#solicitar/);
+});

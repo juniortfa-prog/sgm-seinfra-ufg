@@ -9,6 +9,12 @@ export const PERFIS_PEDIDO = { colaborador: 'Colaborador (equipe de campo)', enc
 export const PERFIS_FINAIS = { gestor: 'Gestor', ...PERFIS_PEDIDO };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Critério da senha (V55.26): 8+ caracteres, ao menos uma letra e um número.
+export function regrasSenha(senha, senha2) {
+  const s = String(senha ?? '');
+  return { tamanho: s.length >= 8, letra: /\p{L}/u.test(s), numero: /\d/.test(s), igual: s.length > 0 && s === String(senha2 ?? '') };
+}
+
 export const emailUfg = e => /^[^@\s]+@ufg\.br$/i.test(String(e ?? '').trim());
 export const emailValido = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e ?? '').trim());
 
@@ -20,8 +26,9 @@ export function validarSolicitacao(d) {
   if (d.perfil === 'colaborador' ? !emailValido(email) : !emailUfg(email)) {
     erros.push(d.perfil === 'colaborador' ? 'Informe um e-mail válido.' : 'Use o seu e-mail institucional @ufg.br (só o perfil Colaborador pode usar e-mail pessoal).');
   }
-  if (String(d.senha ?? '').length < 8) erros.push('A senha precisa ter pelo menos 8 caracteres.');
-  else if (d.senha !== d.senha2) erros.push('As duas senhas não conferem.');
+  const regras = regrasSenha(d.senha, d.senha2);
+  if (!regras.tamanho || !regras.letra || !regras.numero) erros.push('A senha precisa ter pelo menos 8 caracteres, com pelo menos uma letra e um número.');
+  else if (!regras.igual) erros.push('As duas senhas não conferem.');
   if (!PERFIS_PEDIDO[d.perfil]) erros.push('Escolha o perfil pretendido.');
   if (d.equipe && !EQUIPES.includes(d.equipe)) erros.push('Equipe inválida.');
   const oficinas = [...new Set(d.oficinas ?? [])];

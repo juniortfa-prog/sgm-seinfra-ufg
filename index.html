@@ -4,28 +4,148 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>SGM · SEINFRA/UFG — Sistema de Gestão da Manutenção</title>
+  <meta name="theme-color" content="#0b2f4f">
+  <title>SGM · Sistema de Gestão da Manutenção · SEINFRA/UFG</title>
+  <meta name="description" content="Sistema de Gestão da Manutenção da Secretaria de Infraestrutura da Universidade Federal de Goiás. Acesso restrito a contas autorizadas.">
+  <link rel="icon" href="/marca/ufg.png" type="image/png">
   <style>
-    :root{color-scheme:light;--azul:#123653;--linha:#dbe4e9}
+    /* Identidade: marca UFG (Pantone 300 ≈ #0067AC; manual de uso da marca UFG) e assinatura SEINFRA.
+       Ordem das assinaturas pelo manual: a marca da UFG à direita, a unidade à esquerda. */
+    :root{--ufg:#0067ac;--azul:#0b2f4f;--azul2:#123b5e;--tinta:#1d2b38;--cinza:#5b6b78;--linha:#d9e2e9;--fundo:#f3f6f9;--verde:#0b6f78}
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f7fa;color:#20394b;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-    main{max-width:620px;width:100%;padding:34px 36px;background:#fff;border:1px solid var(--linha);border-radius:14px;border-top:5px solid #0067ac}
-    small{font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#0067ac}
-    h1{color:var(--azul);font-size:clamp(24px,4vw,32px);margin:10px 0 6px}
-    p{margin:8px 0;color:#4f6474}
-    a.botao{display:inline-block;margin-top:18px;padding:12px 22px;border-radius:8px;background:#0b6f78;color:#fff;font-weight:700;text-decoration:none}
-    a.botao:hover{background:#095a62}
-    .nota{margin-top:22px;font-size:13px;color:#6a7f8e}
+    body{margin:0;background:#fff;color:var(--tinta);font:16px/1.55 "Myriad Pro","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+    a{color:inherit}
+    .wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+    /* Cabeçalho institucional */
+    .topo{background:#fff;border-bottom:1px solid var(--linha)}
+    .topo .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:84px}
+    .marcas{display:flex;align-items:center;gap:22px;text-decoration:none}
+    .marcas img{display:block;height:44px;width:auto}
+    .marcas .seinfra{height:38px}
+    .marcas .div{width:1px;height:44px;background:var(--linha)}
+    .topo .entrar{display:inline-flex;align-items:center;height:42px;padding:0 18px;border-radius:6px;background:var(--ufg);color:#fff;font-weight:600;text-decoration:none}
+    .topo .entrar:hover{background:#00558f}
+    /* Faixa principal */
+    .faixa{background:linear-gradient(180deg,var(--azul) 0%,var(--azul2) 100%);color:#fff}
+    .faixa .wrap{padding-top:56px;padding-bottom:64px}
+    .sobre{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#a9c6dd;font-weight:600;margin:0}
+    h1{font-size:clamp(30px,4.2vw,46px);line-height:1.1;margin:10px 0 12px;font-weight:700;letter-spacing:-.01em}
+    .faixa .lead{max-width:640px;font-size:18px;color:#dbe7f1;margin:0}
+    .orgao{margin-top:22px;font-size:14px;color:#a9c6dd}
+    /* Acessos */
+    .acessos{background:var(--fundo);padding:0 0 56px}
+    .cartoes{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;transform:translateY(-32px)}
+    .cartao{background:#fff;border:1px solid var(--linha);border-top:4px solid var(--ufg);border-radius:8px;padding:22px 22px 20px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 28px -20px rgb(11 47 79 / .45)}
+    .cartao.campo{border-top-color:var(--verde)}
+    .cartao.novo{border-top-color:#8a9aa8}
+    .cartao h2{margin:0;font-size:19px;color:var(--azul)}
+    .cartao .quem{margin:0;font-size:13px;color:var(--cinza);font-weight:600}
+    .cartao p{margin:0;color:#3a4a57;font-size:15px}
+    .cartao .acao{margin-top:auto;padding-top:10px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:6px;font-weight:600;text-decoration:none;border:1px solid transparent}
+    .btn.prim{background:var(--ufg);color:#fff}.btn.prim:hover{background:#00558f}
+    .btn.campo{background:var(--verde);color:#fff}.btn.campo:hover{background:#095a62}
+    .btn.sec{background:#fff;color:var(--azul);border-color:#b8c7d3}.btn.sec:hover{border-color:var(--azul)}
+    /* Fluxo */
+    .fluxo{padding:8px 0 64px;background:var(--fundo)}
+    .fluxo h2{font-size:22px;color:var(--azul);margin:0 0 6px}
+    .fluxo .sub{margin:0 0 20px;color:var(--cinza)}
+    .etapas{display:grid;grid-template-columns:repeat(6,1fr);gap:0;list-style:none;margin:0;padding:0;counter-reset:e}
+    .etapas li{position:relative;padding:14px 14px 14px 0;counter-increment:e}
+    .etapas li::before{content:counter(e);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;border:2px solid var(--ufg);color:var(--ufg);font-weight:700;font-size:14px;margin-bottom:10px;position:relative;z-index:1}
+    .etapas li::after{content:"";position:absolute;left:30px;right:0;top:28px;height:2px;background:#c7d6e2}
+    .etapas li:last-child::after{display:none}
+    .etapas b{display:block;color:var(--azul);font-size:15px}
+    .etapas span{font-size:13.5px;color:var(--cinza)}
+    /* Rodapé */
+    footer{background:var(--azul);color:#c9d8e5;font-size:14px}
+    footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-top:26px;padding-bottom:26px}
+    footer strong{color:#fff}
+    @media (max-width:900px){
+      .cartoes{grid-template-columns:1fr;transform:translateY(-24px)}
+      .etapas{grid-template-columns:1fr 1fr 1fr}
+      .etapas li:nth-child(3)::after{display:none}
+    }
+    @media (max-width:560px){
+      .topo .wrap{min-height:72px}
+      .marcas{gap:12px}.marcas img{height:34px}.marcas .seinfra{height:28px}.marcas .div{height:32px}
+      .topo .entrar{display:none}
+      .faixa .wrap{padding-top:36px;padding-bottom:52px}
+      .etapas{grid-template-columns:1fr 1fr}
+      .etapas li:nth-child(3)::after{display:block}.etapas li:nth-child(2n)::after{display:none}
+      .btn{width:100%}
+    }
   </style>
 </head>
 <body>
+  <header class="topo">
+    <div class="wrap">
+      <a class="marcas" href="/" aria-label="SEINFRA e UFG — página inicial do SGM">
+        <img class="seinfra" src="/marca/seinfra.png" alt="SEINFRA — Secretaria de Infraestrutura">
+        <span class="div" aria-hidden="true"></span>
+        <img src="/marca/ufg.png" alt="UFG — Universidade Federal de Goiás">
+      </a>
+      <a class="entrar" href="/operacao/">Entrar no SGM</a>
+    </div>
+  </header>
+
   <main>
-    <small>SEINFRA / UFG</small>
-    <h1>Sistema de Gestão da Manutenção</h1>
-    <p>Programação das Ordens de Trabalho, roteiros e execução das equipes de manutenção.</p>
-    <p>O acesso é individual. Cada perfil vê e altera somente o que lhe cabe.</p>
-    <a class="botao" href="/operacao/">Entrar no SGM</a>
-    <p class="nota">Acesso restrito a contas institucionais habilitadas pela gestão da SEINFRA.</p>
+    <section class="faixa">
+      <div class="wrap">
+        <p class="sobre">Secretaria de Infraestrutura · UFG</p>
+        <h1>Sistema de Gestão da Manutenção</h1>
+        <p class="lead">Planejamento, programação e execução da manutenção predial da Universidade Federal de Goiás: ordens de serviço priorizadas, roteiros semanais aprovados e baixa registrada por quem executou.</p>
+        <p class="orgao">Diretoria de Manutenção e Obras Elétricas — DMOE</p>
+      </div>
+    </section>
+
+    <section class="acessos" aria-label="Acessos ao sistema">
+      <div class="wrap">
+        <div class="cartoes">
+          <article class="cartao">
+            <h2>Gestão e operação</h2>
+            <p class="quem">Gestor · Supervisor · Encarregado · Secretaria de OS</p>
+            <p>Planejamento, Kanban semanal, aprovação de roteiros, conferência e baixa das ordens de serviço.</p>
+            <div class="acao"><a class="btn prim" href="/operacao/">Entrar no SGM</a></div>
+          </article>
+          <article class="cartao campo">
+            <h2>Equipe de campo</h2>
+            <p class="quem">Colaborador</p>
+            <p>As OS do dia e da semana da sua equipe no celular. Marque o que executou; o encarregado confere.</p>
+            <div class="acao"><a class="btn campo" href="/campo/">Abrir a tela de campo</a></div>
+          </article>
+          <article class="cartao novo">
+            <h2>Primeiro acesso</h2>
+            <p class="quem">Servidores e colaboradores</p>
+            <p>Peça seu acesso com nome, e-mail e equipe. A gestão da SEINFRA aprova e define o seu perfil.</p>
+            <div class="acao"><a class="btn sec" href="/operacao/#solicitar">Solicitar acesso</a></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="fluxo" aria-labelledby="fluxo-h">
+      <div class="wrap">
+        <h2 id="fluxo-h">Como o trabalho flui no SGM</h2>
+        <p class="sub">Cada etapa fica registrada no banco de dados, com responsável, data e horário.</p>
+        <ol class="etapas">
+          <li><b>Demanda</b><span>OS recebida e classificada</span></li>
+          <li><b>Priorização</b><span>Hierarquia e Matriz GUT</span></li>
+          <li><b>Programação</b><span>OT por prédio no Kanban</span></li>
+          <li><b>Aprovação</b><span>Roteiro conferido</span></li>
+          <li><b>Execução</b><span>Equipe marca no celular</span></li>
+          <li><b>Conclusão</b><span>Baixa e indicadores</span></li>
+        </ol>
+      </div>
+    </section>
+
   </main>
+
+  <footer>
+    <div class="wrap">
+      <span><strong>SGM · SEINFRA/UFG</strong> — Secretaria de Infraestrutura da Universidade Federal de Goiás</span>
+      <span>Uso interno. Acesso restrito a contas autorizadas pela gestão.</span>
+    </div>
+  </footer>
 </body>
 </html>

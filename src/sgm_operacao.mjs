@@ -275,6 +275,8 @@ try {
   client = configurarSupabase(createClient, import.meta.env.VITE_SGM_SUPABASE_URL, import.meta.env.VITE_SGM_SUPABASE_PUBLISHABLE_KEY);
   solicitacao = montarSolicitacao(() => client, form);
   encerrar('Entre com sua conta institucional habilitada.');
+  // Link "Solicitar acesso" da página inicial (/operacao/#solicitar) já abre o formulário.
+  if (location.hash === '#solicitar') { solicitacao.abrir(); history.replaceState(null, '', location.pathname); }
 } catch (error) {
   status.textContent = error.message;
 }
