@@ -9,6 +9,8 @@ import { injetarPonteOperacao } from './sgm_operacao_ponte.mjs';
 import { carregarOperacao, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
 import { conectarBotaoLoteOriginalV557 } from './sgm_estados_operacionais_v557.mjs';
 import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
+import { situacaoAcesso } from './sgm_acesso.mjs';
+import { montarSolicitacao, montarPainelAcessos } from './sgm_acesso_ui.mjs';
 
 const $ = id => document.getElementById(id);
 const form = $('entrar');
@@ -18,6 +20,8 @@ let sessao = null;          // { geracao, campaignId, role, frame, canal, period
 let geracao = 0;
 let ocupado = false;
 let temporizador = null;
+let solicitacao = null;
+const painel = montarPainelAcessos({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t) });
 
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const br = iso => iso ? iso.split('-').reverse().join('/') : '';
@@ -178,6 +182,8 @@ function encerrar(msg) {
   $('area').replaceChildren();
   document.body.classList.remove('ativo');
   form.hidden = false;
+  painel.fechar();
+  solicitacao?.mostrarLink(true);
   status.textContent = msg;
 }
 
@@ -191,6 +197,7 @@ $('sair').addEventListener('click', async () => {
 // interromper uma operação em andamento.
 async function observar() {
   if (!sessao || ocupado || document.hidden) return;
+  void painel.contar();
   const s = sessao, antes = JSON.stringify(s.pacote);
   try {
     const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO());
@@ -235,13 +242,17 @@ form.addEventListener('submit', async ev => {
     form.hidden = true;
     $('perfil').textContent = `Perfil: ${rolesV55[aberto.role]}`;
     avisar(`Abrindo a interface · ${resumo()}`);
+    solicitacao?.mostrarLink(false);
+    void painel.contar();
     atualizarAprovacao();
     clearInterval(temporizador);
     temporizador = setInterval(() => void observar(), 20000);
   } catch (error) {
     if (tentativa !== geracao) return;
+    let texto = limpar(error.message);
+    if (/perfil institucional/.test(texto)) { try { texto = await situacaoAcesso(client); } catch { /* mantém o texto */ } }
     try { await client.auth.signOut({ scope: 'local' }); } catch { /* nada a desfazer */ }
-    encerrar(limpar(error.message));
+    encerrar(texto);
   } finally {
     for (const el of form.querySelectorAll('input,button')) el.disabled = false;
   }
@@ -249,6 +260,7 @@ form.addEventListener('submit', async ev => {
 
 try {
   client = configurarSupabase(createClient, import.meta.env.VITE_SGM_SUPABASE_URL, import.meta.env.VITE_SGM_SUPABASE_PUBLISHABLE_KEY);
+  solicitacao = montarSolicitacao(() => client, form);
   encerrar('Entre com sua conta institucional habilitada.');
 } catch (error) {
   status.textContent = error.message;

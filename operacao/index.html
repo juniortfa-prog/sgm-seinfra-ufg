@@ -28,6 +28,30 @@
     body.ativo #faixa{display:flex}
     #area{flex:1 1 auto;min-height:0}
     #area iframe{display:block;width:100%;height:100%;border:0;background:#fff}
+    #solicitar fieldset{border:1px solid #d4e1eb;border-radius:6px;margin:.7rem 0 0;padding:.4rem .7rem}
+    #solicitar legend{font-weight:600;font-size:.9rem}
+    .marcas{display:flex;flex-wrap:wrap;gap:.3rem 1rem}
+    .marcas label{display:inline-flex;align-items:center;gap:.3rem;font-weight:400;margin:.2rem 0}
+    .marcas input{width:auto}
+    .link{background:none;border:0;color:#0b6f78;text-decoration:underline;padding:0;cursor:pointer}
+    .dica{font-size:.82rem;color:#4a6378;margin:.2rem 0}
+    #msgSolicitar[data-erro="true"],#status[data-erro="true"]{color:#a1321b}
+    #acessos{background:#fff3cf;color:#5b4300;border-color:#f0d27a;font-size:12px}
+    #painelAcessos{width:min(980px,96vw);max-height:90vh;border:1px solid #b4c7d5;border-radius:10px;padding:0}
+    #painelAcessos::backdrop{background:rgba(10,30,45,.45)}
+    #painelAcessos header{display:flex;justify-content:space-between;align-items:center;padding:.7rem 1rem;background:#17354f;color:#fff}
+    #painelAcessos .corpo{padding:.6rem 1rem 1rem;overflow:auto;max-height:calc(90vh - 52px)}
+    #painelAcessos h3{margin:1rem 0 .4rem;font-size:1rem}
+    .cartao{border:1px solid #d4e1eb;border-radius:8px;padding:.6rem .8rem;margin:.5rem 0}
+    .cartao .linha{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center}
+    .cartao textarea,.cartao input[type=text]{width:100%;font:inherit;padding:.35rem .5rem;border:1px solid #b4c7d5;border-radius:6px}
+    .grade{border-collapse:collapse;margin:.4rem 0;font-size:.85rem}
+    .grade th,.grade td{border:1px solid #d4e1eb;padding:.15rem .4rem;text-align:center}
+    .grade th:first-child{text-align:left}
+    .recusar{background:#fff;color:#a1321b;border-color:#e3a99b}
+    #msgPainel{font-size:.9rem;margin:.3rem 0}
+    #msgPainel[data-erro="true"]{color:#a1321b}
+    .inativo{opacity:.6}
     [hidden]{display:none!important}
   </style>
   <script type="module" src="../src/sgm_operacao.mjs"></script>
@@ -44,6 +68,37 @@
       <input id="senha" type="password" autocomplete="current-password" required>
       <p><button>Entrar</button></p>
     </form>
+    <p id="abrirSolicitar" hidden>Ainda não tem acesso? <button type="button" class="link" id="btSolicitar">Solicitar acesso</button></p>
+    <form id="solicitar" method="post" hidden novalidate>
+      <h2 style="font-size:1.15rem;margin:.6rem 0 0">Solicitar acesso ao SGM</h2>
+      <p class="dica">Somente e-mail institucional <strong>@ufg.br</strong>. Depois de enviar, aguarde a aprovação da gestão; você entrará com este e-mail e esta senha.</p>
+      <label for="sNome">Nome completo</label>
+      <input id="sNome" autocomplete="name" maxlength="120" required>
+      <label for="sEmail">E-mail institucional (@ufg.br)</label>
+      <input id="sEmail" type="email" autocomplete="username" required>
+      <label for="sSenha">Senha (mínimo 10 caracteres)</label>
+      <input id="sSenha" type="password" autocomplete="new-password" minlength="10" required>
+      <label for="sSenha2">Repita a senha</label>
+      <input id="sSenha2" type="password" autocomplete="new-password" minlength="10" required>
+      <label for="sPerfil">Perfil pretendido</label>
+      <select id="sPerfil" required>
+        <option value="">Escolha…</option>
+        <option value="encarregado">Encarregado</option>
+        <option value="supervisor">Supervisor</option>
+        <option value="secretaria_os">Secretaria de OS</option>
+      </select>
+      <label for="sEquipe">Equipe</label>
+      <select id="sEquipe">
+        <option value="">Não sei / as duas</option>
+        <option>Equipe 1</option>
+        <option>Equipe 2</option>
+      </select>
+      <fieldset><legend>Oficinas em que atua</legend><div class="marcas" id="sOficinas"></div></fieldset>
+      <label for="sObs">Observação para a gestão (opcional)</label>
+      <input id="sObs" maxlength="500">
+      <p id="msgSolicitar" role="status"></p>
+      <p><button id="sEnviar">Enviar solicitação</button> <button type="button" class="link" id="sVoltar">Voltar para entrar</button></p>
+    </form>
   </section>
   <header id="faixa">
     <strong>SEINFRA/UFG · SGM</strong><span class="selo">OPERAÇÃO · BANCO</span>
@@ -51,9 +106,20 @@
     <span id="estado" role="status"></span>
     <select id="roteiroAprovar" aria-label="Roteiro pendente para aprovar" hidden></select>
     <button type="button" id="aprovar" hidden>Aprovar roteiro</button>
+    <button type="button" id="acessos" hidden>Acessos</button>
     <button type="button" id="atualizar">Atualizar</button>
     <button type="button" id="sair">Sair</button>
   </header>
   <main id="area"></main>
+  <dialog id="painelAcessos" aria-labelledby="tituloAcessos">
+    <header><strong id="tituloAcessos">Acessos ao SGM</strong><button type="button" id="fecharAcessos">Fechar</button></header>
+    <div class="corpo">
+      <p id="msgPainel" role="status"></p>
+      <h3>Solicitações pendentes</h3>
+      <div id="listaPendentes"></div>
+      <h3>Usuários com perfil</h3>
+      <div id="listaUsuarios"></div>
+    </div>
+  </dialog>
 </body>
 </html>

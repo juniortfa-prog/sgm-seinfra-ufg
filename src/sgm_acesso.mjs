@@ -1,0 +1,105 @@
+// SGM V55.19 — Solicitação de acesso (autocadastro @ufg.br) e aprovação pelo gestor.
+// A conta é criada pelo Supabase Auth; o PERFIL só existe depois que o gestor aprova.
+// O banco repete todas as conferências (e-mail @ufg.br, perfil, equipe, oficinas).
+import { mensagemDoBanco } from './sgm_operacao_ot.mjs';
+
+export const OFICINAS = ['Elétrica', 'Hidráulica', 'Alvenaria', 'Marcenaria', 'Serralheria', 'Pintura/Gesso', 'Refrigeração', 'Vidraçaria'];
+export const EQUIPES = ['Equipe 1', 'Equipe 2'];
+export const PERFIS_PEDIDO = { encarregado: 'Encarregado', supervisor: 'Supervisor', secretaria_os: 'Secretaria de OS' };
+export const PERFIS_FINAIS = { gestor: 'Gestor', ...PERFIS_PEDIDO };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const emailUfg = e => /^[^@\s]+@ufg\.br$/i.test(String(e ?? '').trim());
+
+export function validarSolicitacao(d) {
+  const erros = [];
+  const nome = String(d.nome ?? '').trim();
+  const email = String(d.email ?? '').trim().toLowerCase();
+  if (nome.length < 3 || nome.length > 120) erros.push('Informe o nome completo.');
+  if (!emailUfg(email)) erros.push('Use o seu e-mail institucional @ufg.br.');
+  if (String(d.senha ?? '').length < 10) erros.push('A senha precisa ter pelo menos 10 caracteres.');
+  else if (d.senha !== d.senha2) erros.push('As duas senhas não conferem.');
+  if (!PERFIS_PEDIDO[d.perfil]) erros.push('Escolha o perfil pretendido.');
+  if (d.equipe && !EQUIPES.includes(d.equipe)) erros.push('Equipe inválida.');
+  const oficinas = [...new Set(d.oficinas ?? [])];
+  if (oficinas.some(o => !OFICINAS.includes(o))) erros.push('Oficina inválida.');
+  if (d.perfil !== 'secretaria_os' && !oficinas.length) erros.push('Marque ao menos uma oficina.');
+  const obs = String(d.obs ?? '').trim();
+  if (obs.length > 500) erros.push('A observação pode ter até 500 caracteres.');
+  if (erros.length) throw Error(erros.join(' '));
+  return { nome, email, senha: d.senha, perfil: d.perfil, equipe: d.equipe || null, oficinas, obs: obs || null };
+}
+
+// Cria a conta, registra o pedido e encerra a sessão. Se a conta já existir
+// (pedido recusado antes, por exemplo), entra com a mesma senha e reenvia.
+export async function solicitarAcesso(client, dados) {
+  const d = validarSolicitacao(dados);
+  let { data, error } = await client.auth.signUp({ email: d.email, password: d.senha, options: { data: { full_name: d.nome } } });
+  const jaExiste = error && /already|registered|exists/i.test(error.message ?? '');
+  if (jaExiste || (data?.user && !data.session)) {
+    ({ data, error } = await client.auth.signInWithPassword({ email: d.email, password: d.senha }));
+    if (error) throw Error(jaExiste
+      ? 'Este e-mail já tem conta. Use a mesma senha cadastrada antes (ou peça ao gestor para redefinir).'
+      : 'Conta criada, mas o projeto ainda exige confirmação de e-mail. Avise o gestor.');
+  } else if (error) {
+    throw Error(/password/i.test(error.message ?? '') ? 'Senha fraca: use letras, números e símbolos.' : 'Não foi possível criar a conta agora. Tente novamente.');
+  }
+  if (!data?.session) throw Error('Não foi possível abrir a sessão para enviar o pedido.');
+  try {
+    const r = await client.rpc('sgm_solicitar_acesso', {
+      p_full_name: d.nome, p_role: d.perfil, p_team: d.equipe, p_offices: d.oficinas, p_note: d.obs });
+    if (r.error) throw mensagemDoBanco(r.error, 'Não foi possível registrar a solicitação.');
+    return r.data;
+  } finally {
+    try { await client.auth.signOut({ scope: 'local' }); } catch { /* sessão local apenas */ }
+  }
+}
+
+// Situação de quem entrou mas ainda não tem perfil ativo (texto para a tela de login).
+export async function situacaoAcesso(client) {
+  const r = await client.rpc('sgm_meu_acesso');
+  if (r.error || !r.data) return 'O acesso ao SGM depende de um perfil institucional ativo.';
+  const s = r.data;
+  if (s.request_status === 'pendente') return 'Sua solicitação de acesso está aguardando a aprovação da gestão.';
+  if (s.request_status === 'recusado') return `Sua solicitação foi recusada${s.decision_note ? `: ${s.decision_note}` : ''}. Você pode enviar nova solicitação em "Solicitar acesso".`;
+  if (s.role && !s.profile_active) return 'Seu acesso ao SGM está desativado. Procure a gestão.';
+  return 'Esta conta ainda não pediu acesso. Use "Solicitar acesso" abaixo do formulário.';
+}
+
+export async function listarAcessos(client, campaignId) {
+  if (!UUID.test(campaignId ?? '')) throw Error('Campanha inválida.');
+  const r = await client.rpc('sgm_listar_acessos', { p_campaign_id: campaignId });
+  if (r.error) throw mensagemDoBanco(r.error, 'Não foi possível consultar as solicitações.');
+  return { pendentes: r.data?.pending ?? [], usuarios: r.data?.users ?? [] };
+}
+
+export function validarDecisao({ decisao, perfil, escopos = [], obs }) {
+  if (decisao === 'recusar') {
+    if (String(obs ?? '').trim().length < 5) throw Error('Escreva o motivo da recusa (mínimo 5 caracteres).');
+    return { p_decision: 'recusar', p_role: null, p_scopes: null, p_note: String(obs).trim() };
+  }
+  if (decisao !== 'aprovar' || !PERFIS_FINAIS[perfil]) throw Error('Escolha o perfil para aprovar.');
+  const vistos = new Set(), lista = [];
+  for (const s of escopos) {
+    if (!EQUIPES.includes(s.team) || !OFICINAS.includes(s.office)) throw Error('Equipe ou oficina inválida.');
+    const k = s.team + '|' + s.office;
+    if (!vistos.has(k)) { vistos.add(k); lista.push({ team: s.team, office: s.office }); }
+  }
+  if (perfil !== 'gestor' && !lista.length) throw Error('Marque ao menos uma equipe e uma oficina.');
+  return { p_decision: 'aprovar', p_role: perfil, p_scopes: lista, p_note: String(obs ?? '').trim() || null };
+}
+
+export async function decidirAcesso(client, campaignId, requestId, decisao) {
+  if (!UUID.test(campaignId ?? '') || !UUID.test(requestId ?? '')) throw Error('Solicitação inválida.');
+  const r = await client.rpc('sgm_decidir_acesso', { p_campaign_id: campaignId, p_request_id: requestId, ...validarDecisao(decisao) });
+  if (r.error) throw mensagemDoBanco(r.error, 'Não foi possível gravar a decisão.');
+  return r.data;
+}
+
+export async function alterarUsuarioAtivo(client, userId, ativo, motivo) {
+  if (!UUID.test(userId ?? '')) throw Error('Usuário inválido.');
+  if (String(motivo ?? '').trim().length < 5) throw Error('Escreva o motivo (mínimo 5 caracteres).');
+  const r = await client.rpc('sgm_alterar_usuario_ativo', { p_user_id: userId, p_active: !!ativo, p_note: String(motivo).trim() });
+  if (r.error) throw mensagemDoBanco(r.error, 'Não foi possível alterar o usuário.');
+  return r.data;
+}
