@@ -18,6 +18,8 @@
     #workspace:not(:empty) { display: flex; flex: 1; min-height: 0; }
     .autenticado { display: flex; flex-direction: column; height: 100dvh; }
     iframe { width: 100%; border: 0; }
+    .aviso-antigo { padding: .6rem .8rem; border-radius: 6px; background: #fff4d6; color: #5a450b; font-size: .9rem; }
+    .autenticado .aviso-antigo { display: none; }
   </style>
   <script type="module" src="../src/sgm_integration.mjs"></script>
 </head>
@@ -25,6 +27,7 @@
   <main>
     <h1>SGM SEINFRA/UFG</h1>
     <p id="introducao">Acesso institucional</p>
+    <p class="aviso-antigo"><strong>Consulta antiga.</strong> Esta página só consulta a base e calcula uma pré-programação no navegador. A programação oficial (OT, roteiros e execução) está em <a href="/operacao/">/operacao/</a>.</p>
     <p id="status" role="status">Carregando configuração…</p>
     <form method="post" id="entrar" hidden>
       <fieldset>
