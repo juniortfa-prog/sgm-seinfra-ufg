@@ -12,6 +12,7 @@ import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
 import { situacaoAcesso } from './sgm_acesso.mjs';
 import { montarSolicitacao, montarPainelAcessos } from './sgm_acesso_ui.mjs';
 import { montarRelatorioSemana } from './sgm_relatorio_ui.mjs';
+import { montarConferenciaCampo } from './sgm_conferencia_ui.mjs';
 
 const $ = id => document.getElementById(id);
 const form = $('entrar');
@@ -23,6 +24,8 @@ let ocupado = false;
 let temporizador = null;
 let solicitacao = null;
 const relatorio = montarRelatorioSemana({ getSessao: () => sessao, hoje: () => hojeISO() });
+const campo = montarConferenciaCampo({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t),
+  aoMudar: () => recarregar() });
 const painel = montarPainelAcessos({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t) });
 
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -186,6 +189,7 @@ function encerrar(msg) {
   form.hidden = false;
   painel.fechar();
   relatorio.fechar();
+  campo.fechar();
   solicitacao?.mostrarLink(true);
   status.textContent = msg;
 }
@@ -201,6 +205,7 @@ $('sair').addEventListener('click', async () => {
 async function observar() {
   if (!sessao || ocupado || document.hidden) return;
   void painel.contar();
+  void campo.contar();
   const s = sessao, antes = JSON.stringify(s.pacote);
   try {
     const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO());
@@ -248,6 +253,7 @@ form.addEventListener('submit', async ev => {
     avisar(`Abrindo a interface · ${resumo()}`);
     solicitacao?.mostrarLink(false);
     void painel.contar();
+    void campo.contar();
     atualizarAprovacao();
     clearInterval(temporizador);
     temporizador = setInterval(() => void observar(), 20000);

@@ -1,0 +1,153 @@
+// SGM V55.22 — Tela de campo (/campo/) do Colaborador. Só mostra as OS dos roteiros
+// aprovados da equipe/oficina liberada e registra "Executei"/"Não consegui", que vão
+// para conferência do encarregado. Quem e quando: gravados pelo banco.
+import { createClient } from '@supabase/supabase-js';
+import { configurarSupabase } from './sgm_auth.mjs';
+import { CAMPAIGN_CODE } from './sgm_data_adapter.mjs';
+import { semanaDe, hojeLocal, montarVisao, listarCampo, relatarCampo } from './sgm_campo_dados.mjs';
+
+const $ = id => document.getElementById(id);
+function el(tag, props = {}, ...filhos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'text') e.textContent = v; else if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  e.append(...filhos.filter(f => f != null && f !== false));
+  return e;
+}
+const marcar = (alvo, t, erro = false) => { alvo.textContent = t; alvo.dataset.erro = String(erro); };
+const hora = ts => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const dm = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+
+let client = null, dados = null, modo = 'hoje', ocupado = false, timer = null;
+
+function preencherFiltros() {
+  const sc = dados.scopes;
+  const equipes = [...new Set(sc.map(s => s.team))].sort(), oficinas = [...new Set(sc.map(s => s.office))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  for (const [id, lista] of [['fEquipe', equipes], ['fOficina', oficinas]]) {
+    const sel = $(id), atual = sel.value || localStorage.getItem('sgm-campo-' + id) || '';
+    sel.replaceChildren(...(lista.length > 1 ? [el('option', { value: '', text: 'Todas' })] : []), ...lista.map(v => el('option', { value: v, text: v })));
+    if (lista.includes(atual)) sel.value = atual;
+  }
+}
+
+function botoes(i) {
+  if (!i.can_report) return el('span', { class: 'selo lib', text: 'Ainda não liberada para execução' });
+  const caixa = el('div', { class: 'acoes' });
+  const exec = el('button', { type: 'button', text: 'Executei' });
+  const nao = el('button', { type: 'button', class: 'nao', text: 'Não consegui' });
+  let armado = null;
+  exec.addEventListener('click', () => {
+    if (!armado) {   // 1º toque arma; 2º toque confirma (evita toque sem querer).
+      exec.textContent = `Confirmar: executei a OS ${i.req ?? ''}`; exec.classList.add('confirma');
+      armado = setTimeout(() => { armado = null; exec.textContent = 'Executei'; exec.classList.remove('confirma'); }, 5000);
+      return;
+    }
+    clearTimeout(armado); armado = null;
+    void enviar(i, 'executada', '');
+  });
+  nao.addEventListener('click', () => {
+    if (caixa.querySelector('.motivo')) return;
+    const campo = el('input', { type: 'text', maxlength: '500', placeholder: 'Motivo: sem acesso, falta de material…', 'aria-label': 'Motivo' });
+    caixa.append(el('div', { class: 'motivo' }, campo,
+      el('button', { type: 'button', class: 'nao', text: 'Enviar motivo', onclick: () => void enviar(i, 'nao_executada', campo.value) })));
+    campo.focus();
+  });
+  caixa.append(exec, nao);
+  return caixa;
+}
+
+function cartao(i) {
+  return el('div', { class: 'os' },
+    el('div', { class: 'topo' }, el('span', { text: `OS ${i.req ?? i.os_id}` }), el('span', { class: 'pri', text: `${i.priority ?? ''}${i.gut != null ? ` · GUT ${i.gut}` : ''}` })),
+    el('div', { class: 'serv', text: [i.service, i.local].filter(Boolean).join(' · ') }),
+    i.os_state === 'nao_executada' && el('span', { class: 'selo imp', text: `Impedida antes${i.last_note ? `: ${i.last_note}` : ''}` }),
+    i.returned && el('span', { class: 'selo dev', text: `Devolvida pelo encarregado: ${i.returned}` }),
+    el('div', { class: 'desc', text: i.desc ?? '' }),
+    botoes(i));
+}
+
+function desenhar() {
+  const v = montarVisao(dados.items, { modo, hoje: dados.today, equipe: $('fEquipe').value, oficina: $('fOficina').value });
+  const lista = $('lista');
+  if (!v.dias.length) {
+    lista.replaceChildren(el('div', { class: 'caixa vazio', text: modo === 'hoje' ? 'Nenhuma OS aberta para hoje nesta equipe/oficina. Veja "OS da semana".' : 'Nenhuma OS aberta nesta semana.' }));
+  } else {
+    lista.replaceChildren(...v.dias.flatMap(d => [
+      el('div', { class: 'dia' }, `${d.nome} · ${d.locais.reduce((n, l) => n + l.os.length, 0)} OS`, d.hoje ? el('small', { text: 'hoje' }) : d.atrasado ? el('small', { text: 'dia já passou' }) : null),
+      ...d.locais.flatMap(l => [el('div', { class: 'local' }, `${l.local} · ${l.os.length} OS`, l.mesmoLocalHoje ? el('span', { class: 'perto', text: 'no mesmo local de hoje' }) : null), ...l.os.map(cartao)]),
+    ]));
+  }
+  $('caixaAguardando').hidden = !v.aguardando.length;
+  $('tituloAguardando').textContent = `Aguardando conferência (${v.aguardando.length})`;
+  $('listaAguardando').replaceChildren(...v.aguardando.map(i => el('div', { class: 'aguarda',
+    text: `OS ${i.req ?? i.os_id} · ${i.location} · ${i.pending.kind === 'executada' ? 'executada' : 'não executada'} por ${i.pending.mine ? 'você' : i.pending.by} às ${hora(i.pending.at)}${i.day !== dados.today ? ` (roteiro de ${dm(i.day)})` : ''}` })));
+  marcar($('msg'), `${v.total} OS ${modo === 'hoje' ? 'para hoje' : 'abertas na semana'} · atualizado às ${hora(Date.now())}`);
+}
+
+async function carregar() {
+  if (ocupado) return;
+  try {
+    dados = await listarCampo(client, CAMPAIGN_CODE, semanaDe(hojeLocal()));
+    // A semana mostra também o dia de hoje quando for fim de semana com roteiro.
+    $('quem').textContent = dados.name ?? '';
+    preencherFiltros(); desenhar();
+  } catch (e) { marcar($('msg'), e.message, true); }
+}
+
+async function enviar(i, tipo, motivo) {
+  if (ocupado) return;
+  ocupado = true;
+  marcar($('msg'), 'Registrando…');
+  try {
+    await relatarCampo(client, CAMPAIGN_CODE, { workOrderId: i.work_order_id, osId: i.os_id, tipo, motivo });
+    ocupado = false; await carregar();
+    marcar($('msg'), `OS ${i.req ?? i.os_id} enviada para conferência às ${hora(Date.now())}.`);
+  } catch (e) { ocupado = false; marcar($('msg'), e.message, true); }
+}
+
+function abrir() {
+  $('entrada').hidden = true; $('painel').hidden = false; $('sair').hidden = false;
+  void carregar();
+  clearInterval(timer);
+  timer = setInterval(() => { if (!document.hidden) void carregar(); }, 60000);
+}
+
+function fechar(texto = '') {
+  clearInterval(timer); dados = null;
+  $('entrada').hidden = false; $('painel').hidden = true; $('sair').hidden = true; $('quem').textContent = '';
+  marcar($('msgLogin'), texto, !!texto);
+}
+
+for (const id of ['fEquipe', 'fOficina']) $(id).addEventListener('change', () => { localStorage.setItem('sgm-campo-' + id, $(id).value); if (dados) desenhar(); });
+for (const [id, m] of [['abaHoje', 'hoje'], ['abaSemana', 'semana']]) $(id).addEventListener('click', () => {
+  modo = m; $('abaHoje').setAttribute('aria-pressed', String(m === 'hoje')); $('abaSemana').setAttribute('aria-pressed', String(m === 'semana'));
+  if (dados) desenhar();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && dados) void carregar(); });
+
+$('entrar').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const senha = $('senha').value; $('senha').value = '';
+  marcar($('msgLogin'), 'Entrando…');
+  const { data, error } = await client.auth.signInWithPassword({ email: $('email').value.trim(), password: senha });
+  if (error || !data?.session) { marcar($('msgLogin'), 'Não foi possível entrar. Confira o e-mail e a senha.', true); return; }
+  const r = await client.rpc('sgm_meu_acesso');
+  const s = r.data ?? {};
+  if (!s.profile_active || !['colaborador', 'encarregado', 'supervisor', 'gestor'].includes(s.role)) {
+    await client.auth.signOut({ scope: 'local' });
+    fechar(s.request_status === 'pendente' ? 'Seu acesso ainda aguarda a aprovação da gestão.'
+      : s.request_status === 'recusado' ? `Seu pedido foi recusado${s.decision_note ? `: ${s.decision_note}` : ''}.`
+        : 'Sua conta não tem acesso à tela de campo.');
+    return;
+  }
+  abrir();
+});
+$('sair').addEventListener('click', async () => { try { await client.auth.signOut({ scope: 'local' }); } finally { fechar(); } });
+
+try {
+  client = configurarSupabase(createClient, import.meta.env.VITE_SGM_SUPABASE_URL, import.meta.env.VITE_SGM_SUPABASE_PUBLISHABLE_KEY, true);
+  const { data } = await client.auth.getSession();
+  if (data?.session) abrir(); else fechar();
+} catch (e) { marcar($('msgLogin'), e.message, true); }

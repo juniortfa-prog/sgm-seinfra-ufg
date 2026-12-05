@@ -1,6 +1,6 @@
 // SGM V55.19 — Telas de solicitação de acesso (login) e painel "Acessos" do gestor.
 // Todo texto vindo do banco entra por textContent (nome e observação são digitados por terceiros).
-import { OFICINAS, EQUIPES, PERFIS_FINAIS, solicitarAcesso, listarAcessos, decidirAcesso, alterarUsuarioAtivo } from './sgm_acesso.mjs';
+import { OFICINAS, EQUIPES, PERFIS_FINAIS, emailUfg, solicitarAcesso, listarAcessos, decidirAcesso, alterarUsuarioAtivo } from './sgm_acesso.mjs';
 
 const $ = id => document.getElementById(id);
 function el(tag, props = {}, ...filhos) {
@@ -38,7 +38,9 @@ export function montarSolicitacao(getClient, formEntrar) {
       form.reset();
       mostrar(false);
       $('email').value = dados.email.trim().toLowerCase();
-      marcar($('status'), 'Solicitação enviada. Aguarde a aprovação da gestão; depois entre aqui com o seu e-mail e senha.');
+      marcar($('status'), dados.perfil === 'colaborador'
+        ? 'Solicitação enviada. Depois da aprovação da gestão, entre na tela de campo (/campo/) com o seu e-mail e senha.'
+        : 'Solicitação enviada. Aguarde a aprovação da gestão; depois entre aqui com o seu e-mail e senha.');
     } catch (error) {
       marcar(msg, error.message, true);
     } finally {
@@ -95,8 +97,10 @@ export function montarPainelAcessos({ getClient, getSessao, avisar }) {
   function cartaoPendente(p) {
     const s = getSessao();
     const pedido = new Set((p.requested_offices ?? []).flatMap(o => (p.requested_team ? [p.requested_team] : EQUIPES).map(e => e + '|' + o)));
-    const perfil = el('select', { 'aria-label': 'Perfil a conceder' }, ...Object.entries(PERFIS_FINAIS).map(([v, t]) => el('option', { value: v, text: t })));
-    perfil.value = p.requested_role;
+    // E-mail fora da UFG só pode ser Colaborador (o banco também confere).
+    const opcoes = Object.entries(PERFIS_FINAIS).filter(([v]) => emailUfg(p.email) || v === 'colaborador');
+    const perfil = el('select', { 'aria-label': 'Perfil a conceder' }, ...opcoes.map(([v, t]) => el('option', { value: v, text: t })));
+    perfil.value = opcoes.some(([v]) => v === p.requested_role) ? p.requested_role : 'colaborador';
     const tabela = grade(pedido);
     const obs = el('input', { type: 'text', maxlength: '500', placeholder: 'Observação (obrigatória para recusar)' });
     const escopos = () => [...tabela.querySelectorAll('input:checked')].map(c => ({ team: c.dataset.team, office: c.dataset.office }));

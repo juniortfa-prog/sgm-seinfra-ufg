@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#17354f">
+  <title>SGM · Campo</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:#eef3f7;color:#142d46}
+    header{position:sticky;top:0;z-index:5;background:#17354f;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+    header strong{font-size:16px}header .quem{flex:1;font-size:13px;color:#c8edf3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    header button{background:#fff;color:#17354f;border:0;border-radius:6px;padding:6px 10px;font:inherit;font-size:13px}
+    main{max-width:760px;margin:0 auto;padding:12px}
+    .caixa{background:#fff;border:1px solid #d4e1eb;border-radius:10px;padding:14px;margin-bottom:12px}
+    label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+    input,select{width:100%;font:inherit;padding:10px;border:1px solid #b4c7d5;border-radius:8px;background:#fff}
+    button{font:inherit;cursor:pointer}
+    .principal{width:100%;margin-top:14px;padding:12px;border:0;border-radius:8px;background:#0b6f78;color:#fff;font-weight:700}
+    .filtros{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .abas{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+    .abas button{padding:10px;border:1px solid #0b6f78;border-radius:8px;background:#fff;color:#0b6f78;font-weight:700}
+    .abas button[aria-pressed="true"]{background:#0b6f78;color:#fff}
+    .dia{margin:16px 0 6px;font-weight:800;color:#0b2f4f}.dia small{font-weight:600;color:#8a4b00;margin-left:6px}
+    .local{background:#17354f;color:#fff;border-radius:8px 8px 0 0;padding:7px 10px;font-weight:700;font-size:15px;margin-top:8px}
+    .local .perto{background:#ffe08a;color:#5b4300;border-radius:4px;padding:1px 6px;font-size:11.5px;margin-left:6px}
+    .os{background:#fff;border:1px solid #d4e1eb;border-top:0;padding:10px}.os:last-child{border-radius:0 0 8px 8px}
+    .os .topo{display:flex;justify-content:space-between;gap:8px;font-weight:700}.os .pri{font-size:12.5px;color:#4a6378;font-weight:600}
+    .os .serv{font-size:13.5px;color:#33506a;margin:2px 0}.os .desc{font-size:14px;margin:4px 0 8px}
+    .selo{display:inline-block;font-size:12px;border-radius:4px;padding:2px 6px;margin:2px 0 6px}
+    .selo.imp{background:#fde6df;color:#8a2d14}.selo.dev{background:#fff3cf;color:#5b4300}.selo.lib{background:#e8eef3;color:#4a6378}
+    .acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .acoes button{padding:11px;border-radius:8px;border:1px solid #0b6f78;background:#e0f6ed;color:#114f45;font-weight:700}
+    .acoes button.nao{background:#fff;color:#a1321b;border-color:#e3a99b}
+    .acoes button.confirma{background:#0b6f78;color:#fff}
+    .motivo{grid-column:1/-1}.motivo input{margin-bottom:6px}
+    .aguarda{font-size:14px;padding:6px 0;border-bottom:1px solid #eef3f7}
+    .vazio{text-align:center;color:#4a6378;padding:24px 8px}
+    #msg{font-size:14px;min-height:1.2em}#msg[data-erro="true"],#msgLogin[data-erro="true"]{color:#a1321b}
+    .dica{font-size:13px;color:#4a6378}
+    [hidden]{display:none!important}
+  </style>
+  <script type="module" src="../src/sgm_campo.mjs"></script>
+</head>
+<body>
+  <header><strong>SGM · Campo</strong><span class="quem" id="quem"></span><button type="button" id="sair" hidden>Sair</button></header>
+  <main>
+    <section class="caixa" id="entrada">
+      <p style="margin-top:0">OS do dia e da semana da sua equipe. Entre com o e-mail e a senha cadastrados.</p>
+      <form id="entrar" novalidate>
+        <label for="email">E-mail</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" autocomplete="current-password" required>
+        <button class="principal">Entrar</button>
+      </form>
+      <p id="msgLogin" role="status"></p>
+      <p class="dica">Ainda não tem acesso? Peça em <a href="/operacao/">Solicitar acesso</a>, escolhendo o perfil <strong>Colaborador</strong>.</p>
+    </section>
+    <section id="painel" hidden>
+      <div class="caixa">
+        <div class="filtros">
+          <div><label for="fEquipe">Equipe</label><select id="fEquipe"></select></div>
+          <div><label for="fOficina">Oficina</label><select id="fOficina"></select></div>
+        </div>
+        <div class="abas" role="group" aria-label="Período">
+          <button type="button" id="abaHoje" aria-pressed="true">OS do dia</button>
+          <button type="button" id="abaSemana" aria-pressed="false">OS da semana</button>
+        </div>
+        <p id="msg" role="status"></p>
+      </div>
+      <div id="lista"></div>
+      <div class="caixa" id="caixaAguardando" hidden>
+        <strong id="tituloAguardando"></strong>
+        <p class="dica" style="margin:4px 0">Você já marcou. O encarregado confere e dá a baixa.</p>
+        <div id="listaAguardando"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -61,6 +61,14 @@
     #painelRelatorio .marca{display:flex;gap:.4rem;align-items:center;font-weight:400;margin-top:.8rem}
     #painelRelatorio .marca input{width:auto}
     #msgRelatorio[data-erro="true"]{color:#a1321b}
+    #conferencia{background:#fff;color:#123653;border-color:#fff;font-size:12px}
+    #conferencia.alerta{background:#ffe08a;color:#5b4300;border-color:#f0d27a;font-weight:700}
+    #painelCampo{width:min(760px,96vw);max-height:90vh;border:1px solid #b4c7d5;border-radius:10px;padding:0}
+    #painelCampo::backdrop{background:rgba(10,30,45,.45)}
+    #painelCampo header{display:flex;justify-content:space-between;align-items:center;padding:.7rem 1rem;background:#17354f;color:#fff}
+    #painelCampo .corpo{padding:.6rem 1rem 1rem;overflow:auto;max-height:calc(90vh - 52px)}
+    #painelCampo input{width:100%}
+    #msgCampo[data-erro="true"]{color:#a1321b}
     [hidden]{display:none!important}
   </style>
   <script type="module" src="../src/sgm_operacao.mjs"></script>
@@ -80,10 +88,10 @@
     <p id="abrirSolicitar" hidden>Ainda não tem acesso? <button type="button" class="link" id="btSolicitar">Solicitar acesso</button></p>
     <form id="solicitar" method="post" hidden novalidate>
       <h2 style="font-size:1.15rem;margin:.6rem 0 0">Solicitar acesso ao SGM</h2>
-      <p class="dica">Somente e-mail institucional <strong>@ufg.br</strong>. Depois de enviar, aguarde a aprovação da gestão; você entrará com este e-mail e esta senha.</p>
+      <p class="dica">Use o e-mail institucional <strong>@ufg.br</strong>. Somente o perfil <strong>Colaborador</strong> (equipe de campo) pode usar e-mail pessoal. Depois de enviar, aguarde a aprovação da gestão; você entrará com este e-mail e esta senha.</p>
       <label for="sNome">Nome completo</label>
       <input id="sNome" autocomplete="name" maxlength="120" required>
-      <label for="sEmail">E-mail institucional (@ufg.br)</label>
+      <label for="sEmail">E-mail (@ufg.br; Colaborador pode usar e-mail pessoal)</label>
       <input id="sEmail" type="email" autocomplete="username" required>
       <label for="sSenha">Senha (mínimo 8 caracteres)</label>
       <input id="sSenha" type="password" autocomplete="new-password" minlength="8" required>
@@ -92,6 +100,7 @@
       <label for="sPerfil">Perfil pretendido</label>
       <select id="sPerfil" required>
         <option value="">Escolha…</option>
+        <option value="colaborador">Colaborador (equipe de campo)</option>
         <option value="encarregado">Encarregado</option>
         <option value="supervisor">Supervisor</option>
         <option value="secretaria_os">Secretaria de OS</option>
@@ -116,6 +125,7 @@
     <select id="roteiroAprovar" aria-label="Roteiro pendente para aprovar" hidden></select>
     <button type="button" id="aprovar" hidden>Aprovar roteiro</button>
     <button type="button" id="relatorio">Relatório da semana</button>
+    <button type="button" id="conferencia" hidden>Conferência de campo</button>
     <button type="button" id="acessos" hidden>Acessos</button>
     <button type="button" id="atualizar">Atualizar</button>
     <button type="button" id="sair">Sair</button>
@@ -135,6 +145,14 @@
       <p id="msgRelatorio" role="status"></p>
       <p><button id="rGerar">Abrir relatório</button></p>
     </form>
+  </dialog>
+  <dialog id="painelCampo" aria-labelledby="tituloCampo">
+    <header><strong id="tituloCampo">Conferência de campo</strong><button type="button" id="fecharCampo">Fechar</button></header>
+    <div class="corpo">
+      <p class="dica">O que os colaboradores marcaram no celular (/campo/). <strong>Confirmar</strong> dá a baixa com a data e o nome de quem marcou; <strong>Devolver</strong> volta a OS para a lista dele, com o seu motivo.</p>
+      <p id="msgCampo" role="status"></p>
+      <div id="listaCampo"></div>
+    </div>
   </dialog>
   <dialog id="painelAcessos" aria-labelledby="tituloAcessos">
     <header><strong id="tituloAcessos">Acessos ao SGM</strong><button type="button" id="fecharAcessos">Fechar</button></header>
