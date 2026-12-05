@@ -102,8 +102,9 @@ export async function decidirAcesso(client, campaignId, requestId, decisao) {
 
 export async function alterarUsuarioAtivo(client, userId, ativo, motivo) {
   if (!UUID.test(userId ?? '')) throw Error('Usuário inválido.');
-  if (String(motivo ?? '').trim().length < 5) throw Error('Escreva o motivo (mínimo 5 caracteres).');
-  const r = await client.rpc('sgm_alterar_usuario_ativo', { p_user_id: userId, p_active: !!ativo, p_note: String(motivo).trim() });
+  const nota = String(motivo ?? '').trim();   // opcional desde a V55.23
+  if (nota.length > 500) throw Error('A observação pode ter até 500 caracteres.');
+  const r = await client.rpc('sgm_alterar_usuario_ativo', { p_user_id: userId, p_active: !!ativo, p_note: nota || null });
   if (r.error) throw mensagemDoBanco(r.error, 'Não foi possível alterar o usuário.');
   return r.data;
 }

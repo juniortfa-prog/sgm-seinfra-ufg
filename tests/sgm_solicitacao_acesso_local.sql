@@ -99,7 +99,7 @@ BEGIN
     RAISE EXCEPTION 'Desativada ainda lê programação';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.g'))::text,true);
-  PERFORM public.sgm_alterar_usuario_ativo(current_setting('qa.a')::uuid,true,'Voltou para a equipe');
+  PERFORM public.sgm_alterar_usuario_ativo(current_setting('qa.a')::uuid,true,null);
 END $checks$;
 
 RESET ROLE;
