@@ -20,7 +20,7 @@ test('só aceita e-mail @ufg.br e confere os campos', () => {
   assert.equal(validarSolicitacao(base).email, 'ana@ufg.br');
   assert.throws(() => validarSolicitacao({ ...base, email: 'ana@gmail.com' }), /@ufg\.br/);
   assert.throws(() => validarSolicitacao({ ...base, senha2: 'outra' }), /não conferem/);
-  assert.throws(() => validarSolicitacao({ ...base, senha: 'curta', senha2: 'curta' }), /10 caracteres/);
+  assert.throws(() => validarSolicitacao({ ...base, senha: 'curta12', senha2: 'curta12' }), /8 caracteres/);
   assert.throws(() => validarSolicitacao({ ...base, perfil: 'gestor' }), /perfil/);
   assert.throws(() => validarSolicitacao({ ...base, oficinas: [] }), /oficina/);
   assert.equal(validarSolicitacao({ ...base, perfil: 'secretaria_os', oficinas: [] }).oficinas.length, 0);

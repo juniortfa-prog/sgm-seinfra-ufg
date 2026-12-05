@@ -17,7 +17,7 @@ export function validarSolicitacao(d) {
   const email = String(d.email ?? '').trim().toLowerCase();
   if (nome.length < 3 || nome.length > 120) erros.push('Informe o nome completo.');
   if (!emailUfg(email)) erros.push('Use o seu e-mail institucional @ufg.br.');
-  if (String(d.senha ?? '').length < 10) erros.push('A senha precisa ter pelo menos 10 caracteres.');
+  if (String(d.senha ?? '').length < 8) erros.push('A senha precisa ter pelo menos 8 caracteres.');
   else if (d.senha !== d.senha2) erros.push('As duas senhas não conferem.');
   if (!PERFIS_PEDIDO[d.perfil]) erros.push('Escolha o perfil pretendido.');
   if (d.equipe && !EQUIPES.includes(d.equipe)) erros.push('Equipe inválida.');
