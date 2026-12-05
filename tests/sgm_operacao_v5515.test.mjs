@@ -78,7 +78,7 @@ test('V55.15: ponte operacional injetada com origem da nuvem e perfil', () => {
   const canal = '44444444-5555-4666-8777-888888888888';
   const html = injetarPonteOperacao(doc, 'https://sgm-seinfra-ufg.vercel.app', canal, 'encarregado');
   assert.match(html, /id="sgm-operacao-ponte"/);
-  assert.match(html, /"Encarregado"\);<\/script>/);
+  assert.match(html, /"Encarregado",\(function montarPropostasOT/);
   assert.ok(injetarPonteOperacao(doc, 'http://localhost:5173', canal, 'gestor'));
   assert.throws(() => injetarPonteOperacao(doc, 'http://evil.example', canal, 'gestor'), /origem/);
   assert.throws(() => injetarPonteOperacao(doc, 'https://x.app', canal, 'admin'), /perfil/);
@@ -124,4 +124,15 @@ test('V55.17: carregar operação inclui os alvos de execução da janela', asyn
   const p = await carregarOperacao(c, C, '2026-12-07', '2027-03-07', '2026-12-09');
   assert.deepEqual(p.execucao, []);
   assert.deepEqual(chamadas.find(x => x[0] === 'sgm_consultar_alvos_execucao')[1], { p_campaign_id: C, p_from: '2026-11-09', p_to: '2026-12-09' });
+});
+
+test('V55.18: ponte do iframe não depende de nomes externos (build minificado)', () => {
+  const template = readFileSync(new URL('../referencia/SGM_V55_14_interface_sem_dados.html', import.meta.url), 'utf8');
+  const doc = documentoV55(template, { refdate: '2026-11-09', rows: [{ id: 'X1' }], sites: [], staff: [] }, 'gestor');
+  const html = injetarPonteOperacao(doc, 'https://sgm-seinfra-ufg.vercel.app', '44444444-5555-4666-8777-888888888888', 'gestor');
+  const script = html.match(/<script id="sgm-operacao-ponte">([\s\S]*?)<\/script>/)[1];
+  // A função auxiliar entra como argumento, nunca como constante global solta.
+  assert.doesNotMatch(script, /^const /);
+  assert.match(script, /^\(function ponteOperacao\(origemConfiavel, canalEsperado, papelRotulo, montarPropostasOT\)/);
+  assert.match(script, /,\(function montarPropostasOT\(/);
 });
