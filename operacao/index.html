@@ -74,6 +74,14 @@
     .senha-olho{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:2.3rem;height:2.1rem;padding:0;border:0;border-radius:6px;background:transparent;color:#4a6378;font-size:1.1rem;line-height:1;cursor:pointer;opacity:.6}
     .senha-olho.ativo{opacity:1;background:#e0f6ed}
     .senha-olho:focus-visible{outline:2px solid #0b6f78}
+    .rotulo-ajuda{display:flex;align-items:center;gap:.5rem;margin:.7rem 0 .25rem}
+    .rotulo-ajuda label{margin:0}
+    .ajuda{width:1.6rem;height:1.6rem;padding:0;border-radius:50%;background:#e6eef3;color:#0b3f66;border:1px solid #b4c7d5;font-weight:700;line-height:1}
+    .ajuda[aria-expanded="true"]{background:#0b6f78;color:#fff;border-color:#0b6f78}
+    .ajuda-texto{background:#f3f8fb;border:1px solid #d4e1eb;border-radius:6px;padding:.5rem .7rem;font-size:.86rem;margin:.2rem 0 .4rem}
+    .regras{list-style:none;margin:.3rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.2rem .9rem;font-size:.82rem;color:#6a7f8e}
+    .regras li::before{content:"○ ";}
+    .regras li.ok{color:#11603f;font-weight:600}.regras li.ok::before{content:"✔ ";}
     [hidden]{display:none!important}
   </style>
   <script type="module" src="../src/sgm_operacao.mjs"></script>
@@ -98,10 +106,18 @@
       <input id="sNome" autocomplete="name" maxlength="120" required>
       <label for="sEmail">E-mail (@ufg.br; Colaborador pode usar e-mail pessoal)</label>
       <input id="sEmail" type="email" autocomplete="username" required>
-      <label for="sSenha">Senha (mínimo 8 caracteres)</label>
-      <input id="sSenha" type="password" autocomplete="new-password" minlength="8" required>
+      <div class="rotulo-ajuda"><label for="sSenha">Crie uma senha</label>
+        <button type="button" class="ajuda" id="sAjuda" aria-expanded="false" aria-controls="sAjudaTexto" title="Como deve ser a senha">?</button></div>
+      <p class="ajuda-texto" id="sAjudaTexto" hidden>A senha precisa ter <strong>pelo menos 8 caracteres</strong>, com <strong>pelo menos uma letra e um número</strong>. Pode usar símbolos (! @ # $ %) e letras maiúsculas para ficar mais forte. Exemplo de formato: <code>Manut2026!</code> (não use este exemplo). Evite datas de nascimento e o seu nome. Toque no olho 👁 para conferir o que digitou.</p>
+      <input id="sSenha" type="password" autocomplete="new-password" minlength="8" required aria-describedby="sRegras">
+      <ul class="regras" id="sRegras" aria-live="polite">
+        <li data-regra="tamanho">8 ou mais caracteres</li>
+        <li data-regra="letra">Pelo menos uma letra</li>
+        <li data-regra="numero">Pelo menos um número</li>
+      </ul>
       <label for="sSenha2">Repita a senha</label>
       <input id="sSenha2" type="password" autocomplete="new-password" minlength="8" required>
+      <ul class="regras" id="sRegras2" aria-live="polite"><li data-regra="igual">As duas senhas são iguais</li></ul>
       <label for="sPerfil">Perfil pretendido</label>
       <select id="sPerfil" required>
         <option value="">Escolha…</option>

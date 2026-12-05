@@ -1,6 +1,6 @@
 // SGM V55.19 — Telas de solicitação de acesso (login) e painel "Acessos" do gestor.
 // Todo texto vindo do banco entra por textContent (nome e observação são digitados por terceiros).
-import { OFICINAS, EQUIPES, PERFIS_FINAIS, emailUfg, solicitarAcesso, listarAcessos, decidirAcesso, alterarUsuarioAtivo } from './sgm_acesso.mjs';
+import { OFICINAS, EQUIPES, PERFIS_FINAIS, emailUfg, regrasSenha, solicitarAcesso, listarAcessos, decidirAcesso, alterarUsuarioAtivo } from './sgm_acesso.mjs';
 
 const $ = id => document.getElementById(id);
 function el(tag, props = {}, ...filhos) {
@@ -21,6 +21,19 @@ export function montarSolicitacao(getClient, formEntrar) {
   for (const o of OFICINAS) caixa.append(el('label', {}, el('input', { type: 'checkbox', value: o }), o));
   const mostrar = sim => { form.hidden = !sim; formEntrar.hidden = sim; $('abrirSolicitar').hidden = sim; if (sim) $('sNome').focus(); };
   $('btSolicitar').addEventListener('click', () => { marcar(msg, ''); mostrar(true); });
+  // Ajuda e critérios da senha, atualizados enquanto a pessoa digita.
+  $('sAjuda').addEventListener('click', () => {
+    const abrir = $('sAjudaTexto').hidden;
+    $('sAjudaTexto').hidden = !abrir; $('sAjuda').setAttribute('aria-expanded', String(abrir));
+  });
+  const conferirRegras = () => {
+    const r = regrasSenha($('sSenha').value, $('sSenha2').value);
+    for (const li of form.querySelectorAll('.regras li')) li.classList.toggle('ok', !!r[li.dataset.regra]);
+  };
+  $('sSenha').addEventListener('input', conferirRegras);
+  $('sSenha2').addEventListener('input', conferirRegras);
+  form.addEventListener('reset', () => setTimeout(conferirRegras));
+
   $('sVoltar').addEventListener('click', () => mostrar(false));
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
@@ -47,7 +60,7 @@ export function montarSolicitacao(getClient, formEntrar) {
       campos.forEach(c => { c.disabled = false; });
     }
   });
-  return { mostrarLink: sim => { $('abrirSolicitar').hidden = !sim || !form.hidden; } };
+  return { mostrarLink: sim => { $('abrirSolicitar').hidden = !sim || !form.hidden; }, abrir: () => mostrar(true) };
 }
 
 // ---------- Painel do gestor ----------
