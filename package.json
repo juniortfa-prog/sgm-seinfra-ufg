@@ -2,7 +2,7 @@
   "name": "sgm-seinfra-ufg",
   "private": true,
   "scripts": {
-    "dev": "vite --open /integracao/",
+    "dev": "vite --open /operacao/",
     "build": "vite build",
     "test": "node --test tests/*.mjs"
   },

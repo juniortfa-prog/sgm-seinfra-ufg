@@ -103,7 +103,7 @@ function initialize(client) {
       workspace.replaceChildren(frame);
       ativa = { client, frame, campaignId: opened.campaign.id, role: opened.role, attempt };
       document.body.classList.add('autenticado');
-      status.textContent = 'SGM V55.14 · consulta da base. A data de início é gravada no banco (somente o gestor altera); as demais alterações desta tela ainda não são salvas.';
+      status.textContent = 'Consulta antiga (somente leitura). A programação oficial está em /operacao/. A data de início é gravada no banco (somente o gestor altera).';
       form.hidden = true;
       logout.hidden = false;
     } catch (error) {
