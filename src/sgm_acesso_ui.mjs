@@ -123,17 +123,27 @@ export function montarPainelAcessos({ getClient, getSessao, avisar }) {
 
   function cartaoUsuario(u) {
     const escopos = (u.scopes ?? []).filter(x => x.active).map(x => `${x.team} · ${x.office}`);
-    const motivo = el('input', { type: 'text', maxlength: '500', placeholder: 'Motivo (obrigatório)' });
     const acao = u.active ? 'Desativar' : 'Reativar';
+    // Sem motivo obrigatório (V55.23); o 1º clique pede confirmação para evitar engano.
+    let armado = null;
+    const botao = el('button', { type: 'button', class: u.active ? 'recusar' : '', text: acao });
+    botao.addEventListener('click', () => {
+      if (!armado) {
+        botao.textContent = `Confirmar: ${acao.toLowerCase()} ${u.full_name}`;
+        armado = setTimeout(() => { armado = null; botao.textContent = acao; }, 5000);
+        return;
+      }
+      clearTimeout(armado); armado = null;
+      void agir(`${acao} usuário…`, async () => {
+        await alterarUsuarioAtivo(getClient(), u.user_id, !u.active, '');
+        return `${u.full_name} ${u.active ? 'desativado(a)' : 'reativado(a)'}.`;
+      });
+    });
     return el('div', { class: 'cartao' + (u.active ? '' : ' inativo') },
       el('div', { class: 'linha' }, el('strong', { text: u.full_name }), el('span', { text: u.email }),
         el('span', { text: `${PERFIS_FINAIS[u.role] ?? u.role} · ${u.active ? 'ativo' : 'DESATIVADO'}` })),
       el('p', { class: 'dica', text: u.role === 'gestor' ? 'Gestor: vê todas as equipes e oficinas.' : (escopos.length ? escopos.join(' | ') : 'Sem equipe/oficina nesta campanha.') }),
-      u.is_self ? el('p', { class: 'dica', text: 'Esta é a sua conta.' }) : el('div', { class: 'linha' }, motivo,
-        el('button', { type: 'button', class: u.active ? 'recusar' : '', text: acao, onclick: () => agir(`${acao} usuário…`, async () => {
-          await alterarUsuarioAtivo(getClient(), u.user_id, !u.active, motivo.value);
-          return `${u.full_name} ${u.active ? 'desativado(a)' : 'reativado(a)'}.`;
-        }) })));
+      u.is_self ? el('p', { class: 'dica', text: 'Esta é a sua conta.' }) : el('div', { class: 'linha' }, botao));
   }
 
   async function carregar() {

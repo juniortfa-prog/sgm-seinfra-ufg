@@ -24,7 +24,7 @@
     .abas button[aria-pressed="true"]{background:#0b6f78;color:#fff}
     .dia{margin:16px 0 6px;font-weight:800;color:#0b2f4f}.dia small{font-weight:600;color:#8a4b00;margin-left:6px}
     .local{background:#17354f;color:#fff;border-radius:8px 8px 0 0;padding:7px 10px;font-weight:700;font-size:15px;margin-top:8px}
-    .local .perto{background:#ffe08a;color:#5b4300;border-radius:4px;padding:1px 6px;font-size:11.5px;margin-left:6px}
+    .local .perto{display:inline-block;white-space:nowrap;background:#ffe08a;color:#5b4300;border-radius:4px;padding:1px 6px;font-size:11.5px;margin-left:6px}
     .os{background:#fff;border:1px solid #d4e1eb;border-top:0;padding:10px}.os:last-child{border-radius:0 0 8px 8px}
     .os .topo{display:flex;justify-content:space-between;gap:8px;font-weight:700}.os .pri{font-size:12.5px;color:#4a6378;font-weight:600}
     .os .serv{font-size:13.5px;color:#33506a;margin:2px 0}.os .desc{font-size:14px;margin:4px 0 8px}
@@ -39,6 +39,15 @@
     .vazio{text-align:center;color:#4a6378;padding:24px 8px}
     #msg{font-size:14px;min-height:1.2em}#msg[data-erro="true"],#msgLogin[data-erro="true"]{color:#a1321b}
     .dica{font-size:13px;color:#4a6378}
+    .senha-caixa{position:relative}
+    .senha-caixa input{padding-right:2.8rem}
+    .senha-olho{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:2.3rem;height:2.1rem;padding:0;border:0;border-radius:6px;background:transparent;color:#4a6378;font-size:1.1rem;line-height:1;cursor:pointer;opacity:.6}
+    .senha-olho.ativo{opacity:1;background:#e0f6ed}
+    .senha-olho:focus-visible{outline:2px solid #0b6f78}
+    .resumo{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:10px}
+    .dia-chip{text-align:center;font-size:13px;font-weight:700;border-radius:6px;padding:5px 0;background:#dceeff;color:#0b3f66}
+    .dia-chip.zero{background:#eef3f7;color:#8aa0b2;font-weight:600}
+    .dia-chip.hoje{outline:2px solid #0b6f78}
     [hidden]{display:none!important}
   </style>
   <script type="module" src="../src/sgm_campo.mjs"></script>
@@ -68,6 +77,7 @@
           <button type="button" id="abaHoje" aria-pressed="true">OS do dia</button>
           <button type="button" id="abaSemana" aria-pressed="false">OS da semana</button>
         </div>
+        <div class="resumo" id="resumo" aria-label="OS abertas por dia da semana"></div>
         <p id="msg" role="status"></p>
       </div>
       <div id="lista"></div>

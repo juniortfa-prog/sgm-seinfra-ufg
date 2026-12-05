@@ -13,6 +13,9 @@ import { situacaoAcesso } from './sgm_acesso.mjs';
 import { montarSolicitacao, montarPainelAcessos } from './sgm_acesso_ui.mjs';
 import { montarRelatorioSemana } from './sgm_relatorio_ui.mjs';
 import { montarConferenciaCampo } from './sgm_conferencia_ui.mjs';
+import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
+
+instalarOlhoSenha();
 
 const $ = id => document.getElementById(id);
 const form = $('entrar');

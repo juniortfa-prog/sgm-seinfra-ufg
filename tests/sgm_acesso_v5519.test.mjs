@@ -61,7 +61,8 @@ test('decisão do gestor: escopos obrigatórios, recusa com motivo', async () =>
   const c = fake({ rpc: () => ({ data: { status: 'aprovado' }, error: null }) });
   await decidirAcesso(c, UUID, UUID, { decisao: 'aprovar', perfil: 'supervisor', escopos: [{ team: 'Equipe 2', office: 'Hidráulica' }] });
   assert.equal(c.log[0][0], 'sgm_decidir_acesso');
-  await assert.rejects(alterarUsuarioAtivo(c, UUID, false, 'ok'), /motivo/);
+  await alterarUsuarioAtivo(c, UUID, false, '');
+  assert.equal(c.log.at(-1)[1].p_note, null);
 });
 
 test('telas: textos de terceiros só por textContent; botão e diálogo presentes', () => {

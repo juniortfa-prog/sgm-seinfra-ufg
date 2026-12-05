@@ -20,8 +20,16 @@ export function semanaDe(hoje) {
   return { from: segunda, to: somar(segunda, 4) };
 }
 
+export const rotuloOT = id => /^[0-9a-f]{8}-/i.test(id ?? '') ? `OT-${id.slice(0, 8).toUpperCase()}` : '';
+// "Sem nota" é termo da Matriz GUT; no campo vira "Prioridade a definir".
+export function textoPrioridade(i) {
+  const semNota = !i.priority || /sem nota|triagem/i.test(i.priority) || i.gut == null;
+  return semNota ? 'Prioridade a definir' : `${i.priority} · GUT ${i.gut}`;
+}
+const SIGLAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
 // Monta a visão: filtra equipe/oficina, separa pendentes de conferência, agrupa por dia e local.
-export function montarVisao(items, { modo = 'hoje', hoje, equipe = '', oficina = '' }) {
+export function montarVisao(items, { modo = 'hoje', hoje, equipe = '', oficina = '', semana = null }) {
   const daVez = (items ?? []).filter(i => (!equipe || i.team === equipe) && (!oficina || i.office === oficina));
   const locaisHoje = new Set(daVez.filter(i => i.day === hoje).map(i => i.location));
   const escolhidos = modo === 'hoje' ? daVez.filter(i => i.day === hoje) : daVez;
@@ -34,12 +42,18 @@ export function montarVisao(items, { modo = 'hoje', hoje, equipe = '', oficina =
     if (!locais.has(i.location)) locais.set(i.location, []);
     locais.get(i.location).push({ ...i, mesmoLocalHoje: i.day !== hoje && locaisHoje.has(i.location), atrasada: i.day < hoje });
   }
+  // Resumo da semana (sempre segunda a sexta), com o que falta fazer em cada dia.
+  const abertasSemana = daVez.filter(i => !i.pending);
+  const resumo = (semana ? (() => { const out = []; for (let d = semana.from; d <= semana.to; d = somar(d, 1)) out.push(d); return out; })() : [])
+    .map(dia => ({ dia, sigla: SIGLAS[utc(dia).getUTCDay()], n: abertasSemana.filter(i => i.day === dia).length, hoje: dia === hoje }));
   return {
+    resumo,
     total: abertas.length,
     aguardando,
     dias: [...dias.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([dia, locais]) => ({
       dia, nome: nomeDia(dia), hoje: dia === hoje, atrasado: dia < hoje,
-      locais: [...locais.entries()].map(([local, os]) => ({ local, os, mesmoLocalHoje: os.some(o => o.mesmoLocalHoje) })),
+      locais: [...locais.entries()].map(([local, os]) => ({ local, os, mesmoLocalHoje: os.some(o => o.mesmoLocalHoje),
+        ots: [...new Set(os.map(o => rotuloOT(o.work_order_id)).filter(Boolean))] })),
     })),
   };
 }
