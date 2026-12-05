@@ -5,18 +5,21 @@ import { mensagemDoBanco } from './sgm_operacao_ot.mjs';
 
 export const OFICINAS = ['Elétrica', 'Hidráulica', 'Alvenaria', 'Marcenaria', 'Serralheria', 'Pintura/Gesso', 'Refrigeração', 'Vidraçaria'];
 export const EQUIPES = ['Equipe 1', 'Equipe 2'];
-export const PERFIS_PEDIDO = { encarregado: 'Encarregado', supervisor: 'Supervisor', secretaria_os: 'Secretaria de OS' };
+export const PERFIS_PEDIDO = { colaborador: 'Colaborador (equipe de campo)', encarregado: 'Encarregado', supervisor: 'Supervisor', secretaria_os: 'Secretaria de OS' };
 export const PERFIS_FINAIS = { gestor: 'Gestor', ...PERFIS_PEDIDO };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const emailUfg = e => /^[^@\s]+@ufg\.br$/i.test(String(e ?? '').trim());
+export const emailValido = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e ?? '').trim());
 
 export function validarSolicitacao(d) {
   const erros = [];
   const nome = String(d.nome ?? '').trim();
   const email = String(d.email ?? '').trim().toLowerCase();
   if (nome.length < 3 || nome.length > 120) erros.push('Informe o nome completo.');
-  if (!emailUfg(email)) erros.push('Use o seu e-mail institucional @ufg.br.');
+  if (d.perfil === 'colaborador' ? !emailValido(email) : !emailUfg(email)) {
+    erros.push(d.perfil === 'colaborador' ? 'Informe um e-mail válido.' : 'Use o seu e-mail institucional @ufg.br (só o perfil Colaborador pode usar e-mail pessoal).');
+  }
   if (String(d.senha ?? '').length < 8) erros.push('A senha precisa ter pelo menos 8 caracteres.');
   else if (d.senha !== d.senha2) erros.push('As duas senhas não conferem.');
   if (!PERFIS_PEDIDO[d.perfil]) erros.push('Escolha o perfil pretendido.');
@@ -63,6 +66,7 @@ export async function situacaoAcesso(client) {
   if (s.request_status === 'pendente') return 'Sua solicitação de acesso está aguardando a aprovação da gestão.';
   if (s.request_status === 'recusado') return `Sua solicitação foi recusada${s.decision_note ? `: ${s.decision_note}` : ''}. Você pode enviar nova solicitação em "Solicitar acesso".`;
   if (s.role && !s.profile_active) return 'Seu acesso ao SGM está desativado. Procure a gestão.';
+  if (s.role === 'colaborador') return 'Seu perfil é Colaborador: use a tela de campo em /campo/.';
   return 'Esta conta ainda não pediu acesso. Use "Solicitar acesso" abaixo do formulário.';
 }
 

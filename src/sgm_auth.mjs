@@ -2,13 +2,16 @@ import { carregarBaseSgm } from './sgm_data_adapter.mjs';
 
 const PROJECT_URL = 'https://whjvmlcdomtmmgdzdheu.supabase.co';
 
-export function configurarSupabase(createClient, url, key) {
+// persistir=true só na tela de campo (celular): mantém o login entre aberturas.
+export function configurarSupabase(createClient, url, key, persistir = false) {
   if (![PROJECT_URL, PROJECT_URL + '/'].includes(url) ||
       !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key ?? '')) {
     throw Error('Configure a URL do projeto sgm-seinfra-ufg e sua chave publicável.');
   }
   return createClient(PROJECT_URL, key, {
-    auth: { persistSession: false, detectSessionInUrl: false },
+    auth: persistir
+      ? { persistSession: true, storageKey: 'sgm-campo', detectSessionInUrl: false }
+      : { persistSession: false, detectSessionInUrl: false },
   });
 }
 
@@ -22,6 +25,9 @@ export async function abrirConsulta(client, email, password, loadBase = carregar
     .select('role').eq('user_id', data.user.id).maybeSingle();
   if (profile.error || !profile.data) {
     throw Error('O acesso ao SGM depende de um perfil institucional ativo.');
+  }
+  if (profile.data.role === 'colaborador') {
+    throw Error('Seu perfil é Colaborador: as OS do dia ficam na tela de campo, no endereço /campo/.');
   }
   return { role: profile.data.role, ...(await loadBase(client)) };
 }
