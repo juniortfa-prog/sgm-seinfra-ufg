@@ -70,11 +70,13 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgm-reabrir-painel textarea{width:100%;font:inherit;border:1px solid #b4c7d5;border-radius:6px;padding:6px}
     #content .sgm-reabrir-acoes{display:flex;gap:6px;justify-content:flex-end}
   </style>`;
-  const script = `<script id="sgm-operacao-ponte">const montarPropostasOT=(${montarPropostasOT.toString()});(${ponteOperacao.toString()})(${JSON.stringify(origin)},${JSON.stringify(canal)},${JSON.stringify(papeis[papel])});<\/script>`;
+  // A função do iframe é serializada com toString(): ela NÃO pode depender de nomes
+  // de fora (o build de produção renomeia identificadores). Tudo entra por parâmetro.
+  const script = `<script id="sgm-operacao-ponte">(${ponteOperacao.toString()})(${JSON.stringify(origin)},${JSON.stringify(canal)},${JSON.stringify(papeis[papel])},(${montarPropostasOT.toString()}));<\/script>`;
   return documento.replace(final, (_t, body, html) => style + script + body + html);
 }
 
-function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo) {
+function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropostasOT) {
   'use strict';
   const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
   let instalado = false, pendente = false, arrastando = null;
