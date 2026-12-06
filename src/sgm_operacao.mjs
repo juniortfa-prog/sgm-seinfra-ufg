@@ -9,7 +9,8 @@ import { injetarPonteOperacao } from './sgm_operacao_ponte.mjs';
 import { carregarOperacao, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
 import { conectarBotaoLoteOriginalV557 } from './sgm_estados_operacionais_v557.mjs';
 import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
-import { situacaoAcesso } from './sgm_acesso.mjs';
+import { situacaoAcesso, precisaTrocarSenha } from './sgm_acesso.mjs';
+import { pedirNovaSenha } from './sgm_trocar_senha_ui.mjs';
 import { montarSolicitacao, montarPainelAcessos } from './sgm_acesso_ui.mjs';
 import { montarRelatorioSemana } from './sgm_relatorio_ui.mjs';
 import { montarConferenciaCampo } from './sgm_conferencia_ui.mjs';
@@ -228,7 +229,9 @@ form.addEventListener('submit', async ev => {
   for (const el of form.querySelectorAll('input,button')) el.disabled = true;
   status.textContent = 'Validando acesso e carregando a base…';
   try {
-    const aberto = await abrirConsulta(client, $('email').value.trim(), senha);
+    const aberto = await abrirConsulta(client, $('email').value.trim(), senha, undefined, async c => {
+      if (await precisaTrocarSenha(c)) throw Object.assign(Error('Crie sua nova senha.'), { code: 'SGM_TROCAR_SENHA' });
+    });
     if (tentativa !== geracao) return;
     const campaignId = aberto.campaign.id;
     const inicio = await consultarParametros(client, campaignId);
@@ -262,6 +265,16 @@ form.addEventListener('submit', async ev => {
     temporizador = setInterval(() => void observar(), 20000);
   } catch (error) {
     if (tentativa !== geracao) return;
+    if (error.code === 'SGM_TROCAR_SENHA') {
+      // Senha redefinida pela gestão: cria a nova antes de entrar (a sessão continua aberta).
+      form.hidden = true; solicitacao?.mostrarLink(false); status.textContent = '';
+      const caixa = $('trocaSenha'); caixa.hidden = false;
+      await pedirNovaSenha(caixa, client);
+      caixa.hidden = true;
+      try { await client.auth.signOut({ scope: 'local' }); } catch { /* sessão local */ }
+      encerrar('Senha nova salva. Entre com o seu e-mail e a nova senha.');
+      return;
+    }
     let texto = limpar(error.message);
     if (/perfil institucional/.test(texto)) { try { texto = await situacaoAcesso(client); } catch { /* mantém o texto */ } }
     try { await client.auth.signOut({ scope: 'local' }); } catch { /* nada a desfazer */ }

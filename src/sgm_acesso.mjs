@@ -115,3 +115,33 @@ export async function alterarUsuarioAtivo(client, userId, ativo, motivo) {
   if (r.error) throw mensagemDoBanco(r.error, 'Não foi possível alterar o usuário.');
   return r.data;
 }
+
+// V55.28 — o gestor redefine a senha (Edge Function no servidor) e recebe a provisória.
+export async function redefinirSenha(client, userId) {
+  if (!UUID.test(userId ?? '')) throw Error('Usuário inválido.');
+  const { data, error } = await client.functions.invoke('sgm-redefinir-senha', { body: { user_id: userId } });
+  if (error) {
+    let msg = 'Não foi possível redefinir a senha agora.';
+    try { const corpo = await error.context?.json?.(); if (corpo?.erro) msg = corpo.erro; } catch { /* mantém */ }
+    throw Error(msg.replace(/^./, c => c.toUpperCase()));
+  }
+  if (typeof data?.senha !== 'string' || data.senha.length < 8) throw Error('Resposta inesperada do servidor.');
+  return data;
+}
+
+// V55.28 — a própria pessoa troca a senha provisória (obrigatório no primeiro acesso).
+export async function trocarSenha(client, senha, senha2) {
+  const r = regrasSenha(senha, senha2);
+  if (!r.tamanho || !r.letra || !r.numero) throw Error('A senha precisa ter pelo menos 8 caracteres, com pelo menos uma letra e um número.');
+  if (!r.igual) throw Error('As duas senhas não conferem.');
+  const { error } = await client.auth.updateUser({ password: senha });
+  if (error) throw Error(/same|different|igual/i.test(error.message ?? '') ? 'Use uma senha diferente da provisória.' : 'Não foi possível salvar a nova senha. Tente de novo.');
+  const t = await client.rpc('sgm_senha_trocada');
+  if (t.error) throw mensagemDoBanco(t.error, 'Senha salva, mas não foi possível registrar a troca.');
+  return true;
+}
+
+export async function precisaTrocarSenha(client) {
+  const r = await client.rpc('sgm_meu_acesso');
+  return !r.error && r.data?.must_change_password === true;
+}
