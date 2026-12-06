@@ -53,7 +53,7 @@ function linhaOS(id, row, ex) {
     + `<td>${esc(row.local || row.unit)}</td><td>${esc(row.service)}</td><td>${esc(desc)}</td><td>${res}</td></tr>`;
 }
 
-export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe = null, oficina = null, ocultarConcluidas = false, geradoEm, liberadoEm }) {
+export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe = null, oficina = null, ocultarConcluidas = false, geradoEm, liberadoEm, semAprovacao = false }) {
   const exec = new Map((execucao ?? []).map(e => [`${e.work_order_id}|${e.os_id}`, e]));
   const feita = (o, id) => exec.get(`${o.work_order_id}|${id}`)?.os_state === 'concluida';
   const osDe = o => (o.os_ids ?? []).filter(id => !(ocultarConcluidas && feita(o, id)));
@@ -69,7 +69,7 @@ export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe =
       const itens = g.dias.get(dia);
       const nOS = itens.reduce((m, x) => m + x.ots.reduce((k, o) => k + osDe(o).length, 0), 0);
       if (!nOS) return '';
-      const est = [...new Set(itens.map(x => ESTADO_ROTEIRO[x.roteiro.revisao] ?? x.roteiro.revisao))].join(' · ');
+      const est = semAprovacao ? '' : [...new Set(itens.map(x => ESTADO_ROTEIRO[x.roteiro.revisao] ?? x.roteiro.revisao))].join(' · ');
       const ots = itens.flatMap(x => x.ots).filter(o => osDe(o).length).map(o => `
         <h4>${esc(o.location_label || o.title)} · ${osDe(o).length} OS${ESTADO_OT[o.state] ? ` <span class="selo">${ESTADO_OT[o.state]}</span>` : ''}</h4>
         <table><thead><tr><th class="ck">✔</th><th>Nº OS</th><th>Prioridade</th><th>Local / unidade</th><th>Serviço</th><th>Descrição da solicitação</th><th>Resultado / responsável</th></tr></thead>

@@ -44,12 +44,15 @@ function avisar(texto, erro = false) {
 }
 
 function postar(msg) {
-  if (sessao?.frame?.contentWindow) sessao.frame.contentWindow.postMessage({ ...msg, canal: sessao.canal }, '*');
+  if (!sessao?.frame?.contentWindow) return;
+  // V55.32: avisa a interface quando a campanha não tem etapa de aprovação de roteiro.
+  const pacote = msg.pacote ? { ...msg.pacote, semAprovacao: sessao.inicio?.aprovacaoObrigatoria === false } : undefined;
+  sessao.frame.contentWindow.postMessage({ ...msg, ...(pacote ? { pacote } : {}), canal: sessao.canal }, '*');
 }
 
 function atualizarAprovacao() {
   const sel = $('roteiroAprovar'), bt = $('aprovar');
-  const pode = sessao && ['gestor', 'supervisor'].includes(sessao.role);
+  const pode = sessao && ['gestor', 'supervisor'].includes(sessao.role) && sessao.inicio?.aprovacaoObrigatoria !== false;
   sel.hidden = bt.hidden = !pode;
   if (!pode) return;
   const pend = (sessao.pacote?.programacao.kanban ?? []).filter(r => r.ot.length && ['rascunho', 'revisar'].includes(r.revisao));

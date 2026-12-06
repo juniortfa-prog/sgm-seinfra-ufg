@@ -32,6 +32,7 @@ export function validarParametros(payload, campaignId) {
     startConfirmed: inicio !== null && payload.start_confirmed,
     revision: payload.revision,
     canEdit: payload.can_edit,
+    aprovacaoObrigatoria: payload.approval_required !== false,   // V55.32
   };
 }
 
