@@ -1,6 +1,6 @@
 // SGM V55.19 — Telas de solicitação de acesso (login) e painel "Acessos" do gestor.
 // Todo texto vindo do banco entra por textContent (nome e observação são digitados por terceiros).
-import { OFICINAS, EQUIPES, PERFIS_FINAIS, emailUfg, regrasSenha, solicitarAcesso, listarAcessos, decidirAcesso, alterarUsuarioAtivo } from './sgm_acesso.mjs';
+import { OFICINAS, EQUIPES, PERFIS_FINAIS, emailUfg, regrasSenha, redefinirSenha, solicitarAcesso, listarAcessos, decidirAcesso, alterarUsuarioAtivo } from './sgm_acesso.mjs';
 
 const $ = id => document.getElementById(id);
 function el(tag, props = {}, ...filhos) {
@@ -156,7 +156,35 @@ export function montarPainelAcessos({ getClient, getSessao, avisar }) {
       el('div', { class: 'linha' }, el('strong', { text: u.full_name }), el('span', { text: u.email }),
         el('span', { text: `${PERFIS_FINAIS[u.role] ?? u.role} · ${u.active ? 'ativo' : 'DESATIVADO'}` })),
       el('p', { class: 'dica', text: u.role === 'gestor' ? 'Gestor: vê todas as equipes e oficinas.' : (escopos.length ? escopos.join(' | ') : 'Sem equipe/oficina nesta campanha.') }),
-      u.is_self ? el('p', { class: 'dica', text: 'Esta é a sua conta.' }) : el('div', { class: 'linha' }, botao));
+      u.is_self ? el('p', { class: 'dica', text: 'Esta é a sua conta.' }) : el('div', { class: 'linha' }, botao, botaoSenha(u)),
+      el('div', { class: 'resultado-senha' }));
+  }
+
+  // V55.28 — senha provisória: 2 cliques; mostrada só aqui, uma vez, para o gestor repassar.
+  function botaoSenha(u) {
+    let armado = null;
+    const bt = el('button', { type: 'button', class: 'recusar', text: 'Redefinir senha' });
+    bt.addEventListener('click', async () => {
+      if (!armado) {
+        bt.textContent = `Confirmar: nova senha para ${u.full_name}`;
+        armado = setTimeout(() => { armado = null; bt.textContent = 'Redefinir senha'; }, 5000);
+        return;
+      }
+      clearTimeout(armado); armado = null;
+      const caixa = bt.closest('.cartao').querySelector('.resultado-senha');
+      bt.disabled = true; bt.textContent = 'Gerando…'; marcar(msg, 'Redefinindo a senha…');
+      try {
+        const r = await redefinirSenha(getClient(), u.user_id);
+        const copiar = el('button', { type: 'button', text: 'Copiar' });
+        copiar.addEventListener('click', async () => { try { await navigator.clipboard.writeText(r.senha); copiar.textContent = 'Copiada'; } catch { copiar.textContent = 'Copie à mão'; } });
+        caixa.replaceChildren(el('div', { class: 'senha-prov' },
+          el('span', { text: 'Senha provisória:' }), el('code', { text: r.senha }), copiar,
+          el('span', { class: 'dica', text: `Passe para ${u.full_name} (${u.email}). No primeiro acesso o SGM pede uma senha nova. Ela não aparece de novo depois que você fechar.` })));
+        marcar(msg, `Senha de ${u.full_name} redefinida.`); avisar(`Senha de ${u.full_name} redefinida.`);
+      } catch (e) { marcar(msg, e.message, true); }
+      finally { bt.disabled = false; bt.textContent = 'Redefinir senha'; }
+    });
+    return bt;
   }
 
   async function carregar() {

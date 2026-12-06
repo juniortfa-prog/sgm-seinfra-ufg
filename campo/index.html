@@ -48,6 +48,11 @@
     .dia-chip{text-align:center;font-size:13px;font-weight:700;border-radius:6px;padding:5px 0;background:#dceeff;color:#0b3f66}
     .dia-chip.zero{background:#eef3f7;color:#8aa0b2;font-weight:600}
     .dia-chip.hoje{outline:2px solid #0b6f78}
+    .troca-senha h2{font-size:18px;margin:0 0 6px}
+    .troca-dica{font-size:14px;color:#4a6378;margin:0 0 4px}
+    .troca-senha .regras{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#6a7f8e}
+    .troca-senha .regras li::before{content:"○ "}.troca-senha .regras li.ok{color:#11603f;font-weight:600}.troca-senha .regras li.ok::before{content:"✔ "}
+    .troca-msg{font-size:14px}.troca-msg[data-erro="true"]{color:#a1321b}
     [hidden]{display:none!important}
   </style>
   <script type="module" src="../src/sgm_campo.mjs"></script>
@@ -64,6 +69,7 @@
         <input id="senha" type="password" autocomplete="current-password" required>
         <button class="principal">Entrar</button>
       </form>
+      <div id="trocaSenha" hidden></div>
       <p id="msgLogin" role="status"></p>
       <p class="dica">Ainda não tem acesso? Peça em <a href="/operacao/">Solicitar acesso</a>, escolhendo o perfil <strong>Colaborador</strong>.</p>
     </section>

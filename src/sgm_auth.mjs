@@ -15,7 +15,9 @@ export function configurarSupabase(createClient, url, key, persistir = false) {
   });
 }
 
-export async function abrirConsulta(client, email, password, loadBase = carregarBaseSgm) {
+// antesDaBase (opcional): conferência feita logo após o perfil e antes de baixar a base
+// (V55.28: troca de senha obrigatória depois da redefinição pelo gestor).
+export async function abrirConsulta(client, email, password, loadBase = carregarBaseSgm, antesDaBase = null) {
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error || !data?.session || !data.user || data.user.is_anonymous) {
     throw Error('Não foi possível entrar. Confira as credenciais e tente novamente.');
@@ -29,5 +31,6 @@ export async function abrirConsulta(client, email, password, loadBase = carregar
   if (profile.data.role === 'colaborador') {
     throw Error('Seu perfil é Colaborador: as OS do dia ficam na tela de campo, no endereço /campo/.');
   }
+  if (antesDaBase) await antesDaBase(client, profile.data.role);
   return { role: profile.data.role, ...(await loadBase(client)) };
 }

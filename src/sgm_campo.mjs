@@ -6,6 +6,7 @@ import { configurarSupabase } from './sgm_auth.mjs';
 import { CAMPAIGN_CODE } from './sgm_data_adapter.mjs';
 import { semanaDe, hojeLocal, montarVisao, listarCampo, relatarCampo, textoPrioridade } from './sgm_campo_dados.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
+import { pedirNovaSenha } from './sgm_trocar_senha_ui.mjs';
 
 instalarOlhoSenha();
 
@@ -122,6 +123,7 @@ function abrir() {
 function fechar(texto = '') {
   clearInterval(timer); dados = null;
   $('entrada').hidden = false; $('painel').hidden = true; $('sair').hidden = true; $('quem').textContent = '';
+  $('trocaSenha').hidden = true; $('trocaSenha').replaceChildren(); $('entrar').hidden = false;
   marcar($('msgLogin'), texto, !!texto);
 }
 
@@ -138,6 +140,11 @@ $('entrar').addEventListener('submit', async ev => {
   marcar($('msgLogin'), 'Entrando…');
   const { data, error } = await client.auth.signInWithPassword({ email: $('email').value.trim(), password: senha });
   if (error || !data?.session) { marcar($('msgLogin'), 'Não foi possível entrar. Confira o e-mail e a senha.', true); return; }
+  await entrarComSessao();
+});
+
+// Confere o acesso; com senha redefinida pela gestão, pede a nova antes de abrir a lista.
+async function entrarComSessao() {
   const r = await client.rpc('sgm_meu_acesso');
   const s = r.data ?? {};
   if (!s.profile_active || !['colaborador', 'encarregado', 'supervisor', 'gestor'].includes(s.role)) {
@@ -147,12 +154,19 @@ $('entrar').addEventListener('submit', async ev => {
         : 'Sua conta não tem acesso à tela de campo.');
     return;
   }
+  if (s.must_change_password) {
+    $('entrar').hidden = true; marcar($('msgLogin'), '');
+    const caixa = $('trocaSenha'); caixa.hidden = false;
+    $('sair').hidden = false;
+    await pedirNovaSenha(caixa, client);
+    caixa.hidden = true; $('entrar').hidden = false;
+  }
   abrir();
-});
+}
 $('sair').addEventListener('click', async () => { try { await client.auth.signOut({ scope: 'local' }); } finally { fechar(); } });
 
 try {
   client = configurarSupabase(createClient, import.meta.env.VITE_SGM_SUPABASE_URL, import.meta.env.VITE_SGM_SUPABASE_PUBLISHABLE_KEY, true);
   const { data } = await client.auth.getSession();
-  if (data?.session) abrir(); else fechar();
+  if (data?.session) await entrarComSessao(); else fechar();
 } catch (e) { marcar($('msgLogin'), e.message, true); }
