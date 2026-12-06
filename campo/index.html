@@ -53,26 +53,76 @@
     .troca-senha .regras{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#6a7f8e}
     .troca-senha .regras li::before{content:"○ "}.troca-senha .regras li.ok{color:#11603f;font-weight:600}.troca-senha .regras li.ok::before{content:"✔ "}
     .troca-msg{font-size:14px}.troca-msg[data-erro="true"]{color:#a1321b}
+    /* Entrada (V55.29): faixa institucional + cartão; no computador, tela dividida */
+    body.na-entrada header{display:none}
+    .entrada{min-height:100dvh;display:flex;flex-direction:column;background:#eef3f7}
+    .entrada__arte{position:relative;overflow:hidden;color:#fff;padding:34px 22px 72px;background:linear-gradient(160deg,#0b2f4f 0%,#0d4572 55%,#0067ac 100%)}
+    .entrada__arte::before{content:"";position:absolute;inset:0;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='97' viewBox='0 0 112 97'%3E%3Cpath d='M28 1 55 16.5v31L28 63 1 47.5v-31z M84 34 111 49.5v31L84 96 57 80.5v-31z' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E");background-size:112px 97px}
+    .entrada__texto{position:relative;max-width:30rem}
+    .entrada__texto .sobre{margin:0 0 10px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#a9c6dd;font-weight:700}
+    .entrada__texto .marca{margin:0;font:800 44px/1 system-ui,sans-serif;letter-spacing:-.02em}
+    .entrada__texto .marca span{font-weight:600;color:#7fd3dc;font-size:.62em;letter-spacing:0;margin-left:4px}
+    .entrada__texto .frase{margin:12px 0 0;font-size:16px;color:#dbe7f1}
+    .entrada__texto ul{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:8px;color:#dbe7f1;font-size:15px}
+    .entrada__texto li::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:#7fd3dc;margin-right:10px;vertical-align:middle}
+    .so-largo{display:none!important}
+    .entrada__painel{flex:1;padding:0 14px 28px}
+    .entrada__caixa{max-width:440px;margin:-48px auto 0;position:relative;background:#fff;border:1px solid #d4e1eb;border-radius:14px;padding:20px 18px 18px;box-shadow:0 18px 40px -26px rgb(11 47 79 / .55)}
+    .orgaos{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+    .orgaos img{height:28px;width:auto;display:block}.orgaos .seinfra{height:24px}
+    .orgaos span{width:1px;height:26px;background:#d4e1eb}
+    .entrada__caixa h1{font-size:19px;margin:0 0 4px;color:#0b2f4f}
+    #entrar input{padding:12px;border-color:#c9d6e0}
+    #entrar input:focus{outline:2px solid #0067ac;outline-offset:0;border-color:#0067ac}
+    #entrar .principal{background:#0067ac;margin-top:18px;padding:14px;font-size:17px;box-shadow:0 8px 18px -12px rgb(0 103 172 / .9)}
+    .ajuda-entrada{margin-top:16px;border-top:1px solid #e3ebf1;padding-top:12px;font-size:13.5px;color:#4a6378}
+    .ajuda-entrada p{margin:6px 0}.ajuda-entrada a{color:#0067ac;font-weight:600}
+    @media (min-width:900px){
+      .entrada{display:grid;grid-template-columns:1fr 1fr;background:#fff}
+      .entrada__arte{display:flex;align-items:center;padding:8vh 7vw}
+      .entrada__texto .marca{font-size:64px}
+      .entrada__texto .frase{font-size:19px}
+      .so-largo{display:grid!important}
+      .entrada__painel{display:flex;align-items:center;justify-content:center;padding:6vh 6vw}
+      .entrada__caixa{margin:0;border:0;box-shadow:none;padding:0;max-width:400px}
+      .entrada__caixa h1{font-size:22px}
+    }
     [hidden]{display:none!important}
   </style>
   <script type="module" src="../src/sgm_campo.mjs"></script>
 </head>
-<body>
+<body class="na-entrada">
   <header><strong>SGM · Campo</strong><span class="quem" id="quem"></span><button type="button" id="sair" hidden>Sair</button></header>
+  <section id="entrada" class="entrada">
+    <div class="entrada__arte">
+      <div class="entrada__texto">
+        <p class="sobre">Secretaria de Infraestrutura · UFG</p>
+        <p class="marca">SGM <span>Campo</span></p>
+        <p class="frase">As ordens de serviço do dia e da semana da sua equipe, no celular.</p>
+        <ul class="so-largo"><li>Só roteiros aprovados pelo encarregado</li><li>Marque Executei ou Não consegui</li><li>Seu nome e o horário ficam registrados</li></ul>
+      </div>
+    </div>
+    <div class="entrada__painel">
+      <div class="entrada__caixa">
+        <div class="orgaos"><img class="seinfra" src="/marca/seinfra.png" alt="SEINFRA — Secretaria de Infraestrutura"><span aria-hidden="true"></span><img src="/marca/ufg.png" alt="UFG — Universidade Federal de Goiás"></div>
+        <h1>Entrar na tela de campo</h1>
+        <form id="entrar" novalidate>
+          <label for="email">E-mail</label>
+          <input id="email" type="email" inputmode="email" autocomplete="username" placeholder="Digite o e-mail cadastrado" required>
+          <label for="senha">Senha</label>
+          <input id="senha" type="password" autocomplete="current-password" placeholder="Digite sua senha" required>
+          <button class="principal">Entrar</button>
+        </form>
+        <div id="trocaSenha" hidden></div>
+        <p id="msgLogin" role="status"></p>
+        <div class="ajuda-entrada">
+          <p>Ainda não tem acesso? <a href="/operacao/#solicitar">Solicitar acesso</a> (perfil <strong>Colaborador</strong>).</p>
+          <p>Esqueceu a senha? Fale com o seu encarregado ou com a gestão da SEINFRA: eles geram uma senha provisória.</p>
+        </div>
+      </div>
+    </div>
+  </section>
   <main>
-    <section class="caixa" id="entrada">
-      <p style="margin-top:0">OS do dia e da semana da sua equipe. Entre com o e-mail e a senha cadastrados.</p>
-      <form id="entrar" novalidate>
-        <label for="email">E-mail</label>
-        <input id="email" type="email" autocomplete="username" required>
-        <label for="senha">Senha</label>
-        <input id="senha" type="password" autocomplete="current-password" required>
-        <button class="principal">Entrar</button>
-      </form>
-      <div id="trocaSenha" hidden></div>
-      <p id="msgLogin" role="status"></p>
-      <p class="dica">Ainda não tem acesso? Peça em <a href="/operacao/">Solicitar acesso</a>, escolhendo o perfil <strong>Colaborador</strong>.</p>
-    </section>
     <section id="painel" hidden>
       <div class="caixa">
         <div class="filtros">
