@@ -29,10 +29,11 @@ export function textoPrioridade(i) {
 const SIGLAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 // Monta a visão: filtra equipe/oficina, separa pendentes de conferência, agrupa por dia e local.
-export function montarVisao(items, { modo = 'hoje', hoje, equipe = '', oficina = '', semana = null }) {
+export function montarVisao(items, { modo = 'hoje', hoje, equipe = '', oficina = '', semana = null, dia = null }) {
+  const alvo = dia || hoje;   // dia escolhido no resumo da semana (padrão: hoje)
   const daVez = (items ?? []).filter(i => (!equipe || i.team === equipe) && (!oficina || i.office === oficina));
   const locaisHoje = new Set(daVez.filter(i => i.day === hoje).map(i => i.location));
-  const escolhidos = modo === 'hoje' ? daVez.filter(i => i.day === hoje) : daVez;
+  const escolhidos = modo === 'hoje' ? daVez.filter(i => i.day === alvo) : daVez;
   const aguardando = escolhidos.filter(i => i.pending);
   const abertas = escolhidos.filter(i => !i.pending);
   const dias = new Map();
@@ -45,9 +46,11 @@ export function montarVisao(items, { modo = 'hoje', hoje, equipe = '', oficina =
   // Resumo da semana (sempre segunda a sexta), com o que falta fazer em cada dia.
   const abertasSemana = daVez.filter(i => !i.pending);
   const resumo = (semana ? (() => { const out = []; for (let d = semana.from; d <= semana.to; d = somar(d, 1)) out.push(d); return out; })() : [])
-    .map(dia => ({ dia, sigla: SIGLAS[utc(dia).getUTCDay()], n: abertasSemana.filter(i => i.day === dia).length, hoje: dia === hoje }));
+    .map(d => ({ dia: d, sigla: SIGLAS[utc(d).getUTCDay()], num: d.slice(8, 10), n: abertasSemana.filter(i => i.day === d).length, hoje: d === hoje, sel: modo === 'hoje' && d === alvo }));
   return {
     resumo,
+    alvo,
+    impedidas: abertas.filter(i => i.os_state === 'nao_executada').length,
     total: abertas.length,
     aguardando,
     dias: [...dias.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([dia, locais]) => ({

@@ -4,7 +4,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { configurarSupabase } from './sgm_auth.mjs';
 import { CAMPAIGN_CODE } from './sgm_data_adapter.mjs';
-import { semanaDe, hojeLocal, montarVisao, listarCampo, relatarCampo, textoPrioridade } from './sgm_campo_dados.mjs';
+import { semanaDe, hojeLocal, montarVisao, listarCampo, relatarCampo, textoPrioridade, nomeDia } from './sgm_campo_dados.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 import { pedirNovaSenha } from './sgm_trocar_senha_ui.mjs';
 
@@ -24,7 +24,7 @@ const marcar = (alvo, t, erro = false) => { alvo.textContent = t; alvo.dataset.e
 const hora = ts => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const dm = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
-let client = null, dados = null, modo = 'hoje', ocupado = false, timer = null;
+let client = null, dados = null, modo = 'hoje', diaSel = null, ocupado = false, timer = null;
 
 function preencherFiltros() {
   const sc = dados.scopes;
@@ -62,33 +62,78 @@ function botoes(i) {
   return caixa;
 }
 
+const classePrioridade = i => {
+  const p = String(i.priority ?? '').toLowerCase();
+  if (i.gut == null || /sem nota|triagem/.test(p) || !p) return '';
+  return /alta|urgente|cr[ií]tica/.test(p) ? 'p-alta' : /m[eé]dia/.test(p) ? 'p-media' : /baixa/.test(p) ? 'p-baixa' : '';
+};
+
 function cartao(i) {
-  return el('div', { class: 'os' },
-    el('div', { class: 'topo' }, el('span', { text: `OS ${i.req ?? i.os_id}` }), el('span', { class: 'pri', text: textoPrioridade(i) })),
-    el('div', { class: 'serv', text: [i.service, i.local].filter(Boolean).join(' · ') }),
+  return el('div', { class: `os ${classePrioridade(i)}` },
+    el('div', { class: 'topo' }, el('span', { class: 'req', text: `OS ${i.req ?? i.os_id}` }), el('span', { class: 'pri', text: textoPrioridade(i) })),
+    el('div', { class: 'serv' }, ...[i.service, i.local].filter(Boolean).map(t => el('span', { text: t }))),
     i.os_state === 'nao_executada' && el('span', { class: 'selo imp', text: `Impedida antes${i.last_note ? `: ${i.last_note}` : ''}` }),
     i.returned && el('span', { class: 'selo dev', text: `Devolvida pelo encarregado: ${i.returned}` }),
     el('div', { class: 'desc', text: i.desc ?? '' }),
     botoes(i));
 }
 
+function predio(l) {
+  return el('div', { class: 'predio' },
+    el('div', { class: 'local' }, el('span', { class: 'pin', 'aria-hidden': 'true', text: '📍' }),
+      el('span', { class: 'nome' }, el('b', { text: l.local }), l.ots.length ? el('small', { text: l.ots.join(' · ') }) : null),
+      el('span', { class: 'qtd', text: `${l.os.length} OS` })),
+    l.mesmoLocalHoje ? el('span', { class: 'perto', text: '★ No mesmo prédio de uma OS de hoje: dá para adiantar' }) : null,
+    ...l.os.map(cartao));
+}
+
+function vazio(v) {
+  const outroDia = v.resumo.find(d => d.n && d.dia !== v.alvo);
+  return el('div', { class: 'vazio-ilu' }, el('div', { class: 'ico', 'aria-hidden': 'true', text: '✓' }),
+    el('b', { text: modo === 'hoje' ? (v.alvo === dados.today ? 'Nenhuma OS aberta para hoje' : `Nenhuma OS aberta em ${nomeDia(v.alvo)}`) : 'Nenhuma OS aberta nesta semana' }),
+    el('p', { text: 'Para esta equipe e oficina, nos roteiros aprovados.' }),
+    modo === 'hoje' && outroDia ? el('button', { type: 'button', text: 'Ver a semana', onclick: () => trocarModo('semana') }) : null);
+}
+
 function desenhar() {
-  const v = montarVisao(dados.items, { modo, hoje: dados.today, equipe: $('fEquipe').value, oficina: $('fOficina').value, semana: dados.semana });
-  $('resumo').replaceChildren(...v.resumo.map(d => el('span', { class: 'dia-chip' + (d.hoje ? ' hoje' : '') + (d.n ? '' : ' zero'), text: `${d.sigla} ${d.n}` })));
+  const v = montarVisao(dados.items, { modo, hoje: dados.today, dia: diaSel, equipe: $('fEquipe').value, oficina: $('fOficina').value, semana: dados.semana });
+  $('resumo').replaceChildren(...v.resumo.map(d => el('button', {
+    type: 'button', class: [d.hoje && 'hoje', d.sel && 'sel', !d.n && 'zero'].filter(Boolean).join(' '),
+    'aria-pressed': String(!!d.sel), 'aria-label': `${nomeDia(d.dia)}: ${d.n} OS`, onclick: () => { diaSel = d.dia; trocarModo('hoje'); } },
+    el('small', { text: d.sigla }), el('b', { text: d.num }), el('i', { text: String(d.n) }))));
+  $('numeros').replaceChildren(
+    el('div', {}, el('b', { text: String(v.total) }), el('span', { text: modo === 'hoje' ? 'abertas no dia' : 'abertas na semana' })),
+    el('div', { class: 'n-ag' }, el('b', { text: String(v.aguardando.length) }), el('span', { text: 'em conferência' })),
+    el('div', { class: 'n-imp' }, el('b', { text: String(v.impedidas) }), el('span', { text: 'impedidas' })));
   const lista = $('lista');
-  if (!v.dias.length) {
-    lista.replaceChildren(el('div', { class: 'caixa vazio', text: modo === 'hoje' ? 'Nenhuma OS aberta para hoje nesta equipe/oficina. Veja "OS da semana".' : 'Nenhuma OS aberta nesta semana.' }));
-  } else {
-    lista.replaceChildren(...v.dias.flatMap(d => [
-      el('div', { class: 'dia' }, `${d.nome} · ${d.locais.reduce((n, l) => n + l.os.length, 0)} OS`, d.hoje ? el('small', { text: 'hoje' }) : d.atrasado ? el('small', { text: 'dia já passou' }) : null),
-      ...d.locais.flatMap(l => [el('div', { class: 'local' }, `${l.local}${l.ots.length ? ` · ${l.ots.join(', ')}` : ''} · ${l.os.length} OS`, l.mesmoLocalHoje ? el('span', { class: 'perto', text: 'no mesmo local de hoje' }) : null), ...l.os.map(cartao)]),
-    ]));
-  }
+  if (!v.dias.length) lista.replaceChildren(vazio(v));
+  else lista.replaceChildren(...v.dias.flatMap(d => [
+    el('div', { class: 'dia' }, `${d.nome} · ${d.locais.reduce((n, l) => n + l.os.length, 0)} OS`,
+      d.hoje ? el('small', { class: 'hoje', text: 'hoje' }) : d.atrasado ? el('small', { text: 'dia já passou' }) : null),
+    ...d.locais.map(predio)]));
   $('caixaAguardando').hidden = !v.aguardando.length;
   $('tituloAguardando').textContent = `Aguardando conferência (${v.aguardando.length})`;
-  $('listaAguardando').replaceChildren(...v.aguardando.map(i => el('div', { class: 'aguarda',
-    text: `OS ${i.req ?? i.os_id} · ${i.location} · ${i.pending.kind === 'executada' ? 'executada' : 'não executada'} por ${i.pending.mine ? 'você' : i.pending.by} às ${hora(i.pending.at)}${i.day !== dados.today ? ` (roteiro de ${dm(i.day)})` : ''}` })));
-  marcar($('msg'), `${v.total} OS ${modo === 'hoje' ? 'para hoje' : 'abertas na semana'} · atualizado às ${hora(Date.now())}`);
+  $('listaAguardando').replaceChildren(...v.aguardando.map(i => el('div', { class: 'aguarda' },
+    el('b', { text: `OS ${i.req ?? i.os_id}` }),
+    el('span', { text: `${i.pending.kind === 'executada' ? 'executada' : 'não executada'} por ${i.pending.mine ? 'você' : i.pending.by} às ${hora(i.pending.at)}${i.day !== dados.today ? ` · roteiro de ${dm(i.day)}` : ''}` }))));
+  marcar($('msg'), `Atualizado às ${hora(Date.now())} · a lista se atualiza sozinha a cada minuto`);
+}
+
+function trocarModo(m) {
+  modo = m;
+  if (m === 'semana') diaSel = null;
+  $('abaHoje').setAttribute('aria-pressed', String(m === 'hoje')); $('abaSemana').setAttribute('aria-pressed', String(m === 'semana'));
+  if (dados) desenhar();
+}
+
+function saudar() {
+  const h = new Date().getHours();
+  const nome = String(dados?.name ?? '').trim().split(/\s+/)[0] || '';
+  $('ola').textContent = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${nome ? `, ${nome}` : ''}!`;
+  const d = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+  $('dataHoje').textContent = d.charAt(0).toUpperCase() + d.slice(1);
+  const ini = String(dados?.name ?? '').trim().split(/\s+/).filter(Boolean);
+  $('avatar').textContent = ini.length ? (ini[0][0] + (ini.length > 1 ? ini.at(-1)[0] : '')).toUpperCase() : '';
 }
 
 async function carregar() {
@@ -98,7 +143,7 @@ async function carregar() {
     dados = { ...(await listarCampo(client, CAMPAIGN_CODE, semana)), semana };
     // A semana mostra também o dia de hoje quando for fim de semana com roteiro.
     $('quem').textContent = dados.name ?? '';
-    preencherFiltros(); desenhar();
+    preencherFiltros(); saudar(); desenhar();
   } catch (e) { marcar($('msg'), e.message, true); }
 }
 
@@ -124,16 +169,15 @@ function abrir() {
 function fechar(texto = '') {
   document.body.classList.add('na-entrada');
   clearInterval(timer); dados = null;
-  $('entrada').hidden = false; $('painel').hidden = true; $('sair').hidden = true; $('quem').textContent = '';
+  $('entrada').hidden = false; $('painel').hidden = true; $('sair').hidden = true; $('quem').textContent = ''; $('avatar').textContent = '';
   $('trocaSenha').hidden = true; $('trocaSenha').replaceChildren(); $('entrar').hidden = false;
   marcar($('msgLogin'), texto, !!texto);
 }
 
 for (const id of ['fEquipe', 'fOficina']) $(id).addEventListener('change', () => { localStorage.setItem('sgm-campo-' + id, $(id).value); if (dados) desenhar(); });
-for (const [id, m] of [['abaHoje', 'hoje'], ['abaSemana', 'semana']]) $(id).addEventListener('click', () => {
-  modo = m; $('abaHoje').setAttribute('aria-pressed', String(m === 'hoje')); $('abaSemana').setAttribute('aria-pressed', String(m === 'semana'));
-  if (dados) desenhar();
-});
+$('abaHoje').addEventListener('click', () => { diaSel = null; trocarModo('hoje'); });
+$('abaSemana').addEventListener('click', () => trocarModo('semana'));
+$('atualizar').addEventListener('click', () => void carregar());
 document.addEventListener('visibilitychange', () => { if (!document.hidden && dados) void carregar(); });
 
 $('entrar').addEventListener('submit', async ev => {

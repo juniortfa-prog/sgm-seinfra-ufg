@@ -87,12 +87,73 @@
       .entrada__caixa{margin:0;border:0;box-shadow:none;padding:0;max-width:400px}
       .entrada__caixa h1{font-size:22px}
     }
+    /* Painel logado (V55.30) */
+    header{background:linear-gradient(120deg,#0b2f4f,#0d4572 60%,#0067ac);padding:10px 14px;box-shadow:0 2px 10px rgb(11 47 79 / .25)}
+    header .logo{font:800 18px/1 system-ui,sans-serif;letter-spacing:-.01em}header .logo em{font-style:normal;font-weight:600;color:#7fd3dc;font-size:.82em;margin-left:2px}
+    header .quem{text-align:right}
+    .avatar{width:32px;height:32px;border-radius:50%;background:#7fd3dc;color:#0b2f4f;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+    .avatar:empty{display:none}
+    header button{background:rgb(255 255 255 / .14);color:#fff;border:1px solid rgb(255 255 255 / .35)}
+    .saudacao{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 2px 12px}
+    .ola{margin:0;font-size:22px;font-weight:800;color:#0b2f4f}.data{margin:2px 0 0;color:#4a6378;font-size:14px}
+    @media (max-width:600px){header .quem{visibility:hidden}}
+    .atualizar{width:42px;height:42px;border-radius:50%;border:1px solid #c9d6e0;background:#fff;color:#0b4f7a;font-size:20px}
+    .cartao-topo{background:#fff;border-radius:16px;padding:14px;box-shadow:0 10px 28px -20px rgb(11 47 79 / .55);border:1px solid #e1e9ef;margin-bottom:14px}
+    .chip-sel{position:relative;display:flex;flex-direction:column;margin:0;background:#f1f6fa;border:1px solid #d6e2ea;border-radius:12px;padding:6px 10px 4px}
+    .chip-sel span{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#6a7f8e;font-weight:700}
+    .chip-sel select{border:0;background:transparent;padding:2px 0 4px;font-weight:700;color:#0b2f4f;font-size:16px}
+    .abas{background:#eef3f7;border-radius:12px;padding:4px;gap:4px}
+    .abas button{border:0;background:transparent;color:#4a6378;border-radius:9px;padding:10px}
+    .abas button[aria-pressed="true"]{background:#fff;color:#0b2f4f;box-shadow:0 2px 8px -3px rgb(11 47 79 / .35)}
+    .semana{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px}
+    .semana button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 7px;border-radius:12px;border:1px solid #d6e2ea;background:#fff;color:#0b2f4f;font:inherit}
+    .semana button small{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#6a7f8e;font-weight:700}
+    .semana button b{font-size:19px;line-height:1.1}
+    .semana button i{font-style:normal;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;background:#dceeff;color:#0b3f66}
+    .semana button.zero i{background:#eef3f7;color:#9aaab7}
+    .semana button.hoje{border-color:#0067ac}
+    .semana button.sel{background:#0067ac;border-color:#0067ac;color:#fff}.semana button.sel small{color:#cfe6f7}.semana button.sel i{background:#fff;color:#0067ac}
+    .numeros{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+    .numeros div{border-radius:12px;padding:8px 10px;background:#f7fafc;border:1px solid #e3ebf1}
+    .numeros b{display:block;font-size:22px;color:#0b2f4f;line-height:1.1}.numeros span{font-size:12px;color:#6a7f8e;font-weight:600;line-height:1.25;display:block}
+    .numeros .n-imp b{color:#a1321b}.numeros .n-ag b{color:#8a5300}
+    #msg{margin:10px 0 0;color:#6a7f8e;font-size:12.5px}
+    .dia{display:flex;align-items:center;gap:8px;margin:18px 2px 8px;font-size:16px}
+    .dia small{border-radius:999px;padding:2px 8px;font-size:11.5px;background:#fff3cf;color:#8a4b00}.dia small.hoje{background:#dceeff;color:#0b3f66}
+    .predio{background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e1e9ef;box-shadow:0 8px 22px -18px rgb(11 47 79 / .5);margin-bottom:12px}
+    .local{display:flex;align-items:center;gap:10px;border-radius:0;margin:0;padding:12px 14px;background:linear-gradient(120deg,#0b2f4f,#0d4572)}
+    .local .pin{width:30px;height:30px;border-radius:9px;background:rgb(255 255 255 / .14);display:grid;place-items:center;flex:none;font-size:15px}
+    .local .nome{flex:1;min-width:0}.local .nome b{display:block;font-size:15.5px;line-height:1.25}
+    .local .nome small{display:block;font-weight:500;color:#a9c6dd;font-size:12px;margin-top:2px}
+    .local .qtd{background:#7fd3dc;color:#0b2f4f;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800;flex:none}
+    .predio .perto{display:block;background:#fff6d6;color:#5b4300;font-size:12.5px;font-weight:600;padding:6px 14px;border-bottom:1px solid #f3e3a8}
+    .os{border:0;border-top:1px solid #edf2f6;padding:12px 14px 14px;position:relative}
+    .os:first-of-type{border-top:0}.os:last-child{border-radius:0}
+    .os::before{content:"";position:absolute;left:0;top:12px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:#b9c7d2}
+    .os.p-alta::before{background:#d2462f}.os.p-media::before{background:#e39b1c}.os.p-baixa::before{background:#2f9e6d}
+    .os .topo{align-items:center}.os .topo .req{font-size:16px}
+    .pri{border-radius:999px;padding:2px 9px;font-size:11.5px!important;background:#eef3f7}
+    .p-alta .pri{background:#fde6df;color:#8a2d14}.p-media .pri{background:#fdf0dc;color:#7a4b00}.p-baixa .pri{background:#e0f6ed;color:#11603f}
+    .os .serv{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+    .os .serv span{font-size:12px;font-weight:600;color:#33506a;background:#f1f6fa;border:1px solid #e1e9ef;border-radius:8px;padding:2px 8px}
+    .os .desc{color:#1d2b38;font-size:14.5px;margin:6px 0 10px}
+    .acoes button{border-radius:12px;padding:12px;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}
+    .acoes button::before{font-size:16px}.acoes button:not(.nao):not(.confirma)::before{content:"✓"}.acoes button.nao::before{content:"✕"}
+    .vazio-ilu{text-align:center;padding:28px 18px;background:#fff;border-radius:16px;border:1px solid #e1e9ef}
+    .vazio-ilu .ico{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;background:#e0f6ed;color:#11603f;font-size:30px}
+    .vazio-ilu b{display:block;color:#0b2f4f;font-size:16px}.vazio-ilu p{margin:6px 0 12px;color:#4a6378;font-size:14px}
+    .vazio-ilu button{border:1px solid #0067ac;background:#fff;color:#0067ac;border-radius:10px;padding:9px 14px;font-weight:700}
+    .aguardando{background:#fffaf0;border:1px solid #f3e3a8;border-radius:16px;padding:12px 14px;margin:14px 0}
+    .aguardando__topo{display:flex;gap:10px;align-items:flex-start}.aguardando__icone{font-size:20px}
+    .aguardando .dica{margin:2px 0 6px}
+    .aguarda{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;padding:8px 0;border-top:1px solid #f3e3a8}
+    .aguarda b{color:#0b2f4f}.aguarda span{color:#6a7f8e;text-align:right}
     [hidden]{display:none!important}
   </style>
   <script type="module" src="../src/sgm_campo.mjs"></script>
 </head>
 <body class="na-entrada">
-  <header><strong>SGM · Campo</strong><span class="quem" id="quem"></span><button type="button" id="sair" hidden>Sair</button></header>
+  <header><span class="logo">SGM <em>Campo</em></span><span class="quem" id="quem"></span><span class="avatar" id="avatar" aria-hidden="true"></span><button type="button" id="sair" hidden>Sair</button></header>
   <section id="entrada" class="entrada">
     <div class="entrada__arte">
       <div class="entrada__texto">
@@ -124,22 +185,27 @@
   </section>
   <main>
     <section id="painel" hidden>
-      <div class="caixa">
+      <div class="saudacao">
+        <div><p class="ola" id="ola">Olá</p><p class="data" id="dataHoje"></p></div>
+        <button type="button" class="atualizar" id="atualizar" aria-label="Atualizar a lista">↻</button>
+      </div>
+      <div class="cartao-topo">
         <div class="filtros">
-          <div><label for="fEquipe">Equipe</label><select id="fEquipe"></select></div>
-          <div><label for="fOficina">Oficina</label><select id="fOficina"></select></div>
+          <label class="chip-sel"><span>Equipe</span><select id="fEquipe" aria-label="Equipe"></select></label>
+          <label class="chip-sel"><span>Oficina</span><select id="fOficina" aria-label="Oficina"></select></label>
         </div>
         <div class="abas" role="group" aria-label="Período">
           <button type="button" id="abaHoje" aria-pressed="true">OS do dia</button>
           <button type="button" id="abaSemana" aria-pressed="false">OS da semana</button>
         </div>
-        <div class="resumo" id="resumo" aria-label="OS abertas por dia da semana"></div>
+        <div class="semana" id="resumo" role="group" aria-label="Dias da semana: toque para ver as OS do dia"></div>
+        <div class="numeros" id="numeros"></div>
         <p id="msg" role="status"></p>
       </div>
       <div id="lista"></div>
-      <div class="caixa" id="caixaAguardando" hidden>
-        <strong id="tituloAguardando"></strong>
-        <p class="dica" style="margin:4px 0">Você já marcou. O encarregado confere e dá a baixa.</p>
+      <div class="aguardando" id="caixaAguardando" hidden>
+        <div class="aguardando__topo"><span class="aguardando__icone" aria-hidden="true">⏳</span><div><strong id="tituloAguardando"></strong>
+        <p class="dica">Você já marcou. O encarregado confere e dá a baixa.</p></div></div>
         <div id="listaAguardando"></div>
       </div>
     </section>
