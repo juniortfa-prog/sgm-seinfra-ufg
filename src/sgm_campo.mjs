@@ -114,6 +114,7 @@ async function enviar(i, tipo, motivo) {
 }
 
 function abrir() {
+  document.body.classList.remove('na-entrada');
   $('entrada').hidden = true; $('painel').hidden = false; $('sair').hidden = false;
   void carregar();
   clearInterval(timer);
@@ -121,6 +122,7 @@ function abrir() {
 }
 
 function fechar(texto = '') {
+  document.body.classList.add('na-entrada');
   clearInterval(timer); dados = null;
   $('entrada').hidden = false; $('painel').hidden = true; $('sair').hidden = true; $('quem').textContent = '';
   $('trocaSenha').hidden = true; $('trocaSenha').replaceChildren(); $('entrar').hidden = false;
