@@ -96,6 +96,20 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const podeCriarRoteiro = () => ['Gestor','Supervisor'].includes(papelRotulo);
   const podeMover = () => ['Gestor','Supervisor','Encarregado'].includes(papelRotulo);
 
+  // V55.32 — campanha sem etapa de aprovação: todo roteiro programado já vale para a equipe.
+  let semAprov = false;
+  // V55.32 — menu por perfil: gestor vê tudo; supervisor, o fluxo; encarregado e secretaria, o essencial.
+  const MENU = {
+    Supervisor: [8, 11, 22, 12, 9, 17, 10, 20, 3, 16, 21],
+    Encarregado: [17, 22, 9, 10, 20, 3, 16],
+    'Secretaria de OS': [10, 20, 9, 3, 16],
+  };
+  const ABA_INICIAL = { Encarregado: 17, 'Secretaria de OS': 10 };
+  try {
+    const podiaVer = v42CanTab;
+    v42CanTab = t => podiaVer(t) && (!MENU[papelRotulo] || MENU[papelRotulo].includes(t));
+  } catch {}
+
   // Perfil autenticado (vindo do banco) vale também dentro da interface.
   try {
     v42State.users = v42State.users.filter(u => u.id !== 'sgm-autenticado');
@@ -144,7 +158,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       routes.push({ id: route.id, date: route.dia, team: route.equipe, office: route.oficina,
         frontId: `V45-${route.equipe === 'Equipe 1' ? '1' : '2'}-1-${route.oficina}`,
         items, revision: route.revisaoRoteiro, created: '', updated: '', autoPlan: false,
-        review: route.revisao === 'aprovado' ? 'Aprovado' : 'Pendente', manualEdited: false,
+        review: (semAprov || route.revisao === 'aprovado') ? 'Aprovado' : 'Pendente', manualEdited: false,
         revisaoRoteiro: route.revisaoRoteiro });
     }
     for (const ot of pacote.semRoteiro) registrar(ot, '', null);
@@ -182,7 +196,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   function desfazivel(id) {
     const it = itens.get(id), o = sdiRecords[id];
     return Boolean(ehGestor() && it && o && ['rascunho','programada'].includes(it.state) &&
-      it.review !== 'aprovado' && !o.validatedAt);
+      (semAprov || it.review !== 'aprovado') && !o.validatedAt);
   }
   function desfaziveisDaSemana() {
     const dias = diasDaSemana();
@@ -244,7 +258,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     for (const card of shell.querySelectorAll('.v545-card[data-v545-card]')) {
       const item = itens.get(card.dataset.v545Card);
-      const movivel = Boolean(item && podeMover() && item.review !== 'aprovado' &&
+      const movivel = Boolean(item && podeMover() && (semAprov || item.review !== 'aprovado') &&
         !['concluida','cancelada'].includes(item.state) && (item.routeId || podeCriarRoteiro()));
       card.setAttribute('draggable', String(movivel && !pendente));
       card.dataset.sgmMovivel = movivel ? '1' : '0';
@@ -253,7 +267,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         const x = document.createElement('button'); x.type = 'button'; x.className = 'secondary';
         x.dataset.sgmDesfazerOt = card.dataset.v545Card; x.textContent = '✕ Desfazer OT'; barra.append(x);
       }
-      if (item && item.review === 'aprovado' && podeCriarRoteiro() && barra && !barra.querySelector('[data-sgm-reabrir-abrir]')) {
+      if (!semAprov && item && item.review === 'aprovado' && podeCriarRoteiro() && barra && !barra.querySelector('[data-sgm-reabrir-abrir]')) {
         const r = document.createElement('button'); r.type = 'button'; r.className = 'secondary';
         r.dataset.sgmReabrirAbrir = item.routeId; r.textContent = '↺ Reabrir roteiro para ajuste'; barra.append(r);
       }
@@ -268,7 +282,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   function destino(otId, dia) {
     if (pendente || !diaUtil(dia) || (settings.start && dia < settings.start) || dia < hoje()) return null;
     const item = itens.get(otId);
-    if (!item || item.review === 'aprovado') return null;
+    if (!item || (!semAprov && item.review === 'aprovado')) return null;
     const doDia = rotasVisiveis.find(r => r.date === dia && r.team === item.team && canonical(r.office) === canonical(item.office));
     if (doDia) {
       if (doDia.id === item.routeId || doDia.review === 'Aprovado') return null;
@@ -315,6 +329,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   function instalar(pacote, atualizacao = false) {
     if (instalado && !atualizacao) return;
+    semAprov = pacote?.semAprovacao === true;
+    if (semAprov) aviso = 'Arraste a OT para um dia útil a partir do início. Sem roteiro no dia, ele é criado. Não há etapa de aprovação: o que está programado já vale para a equipe. Tudo é gravado no banco.';
     const x = dados(pacote);
     sdiRecords = x.records;
     estados = x.exec;
@@ -325,7 +341,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     v42Banner = () => '<div class="v42-notice"><span class="v42-badge">OPERAÇÃO · BANCO</span><span>OT e roteiros vêm do PostgreSQL. Mudanças são gravadas para todos, conforme o seu perfil.</span></div>';
     const primeira = !instalado;
     instalado = true;
-    if (primeira) tab = 22;
+    if (primeira) tab = ABA_INICIAL[papelRotulo] ?? 8;   // V55.31/32: gestor e supervisor no Resumo do plano
     pendente = false;
     render();
     decorarKanban();
@@ -504,7 +520,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],.v33-modal [data-v]') ||
     !!el.closest('#v35BulkApply,#v35SelPend,[data-v42-print],[data-v42-pdf],[data-v42-share],[data-v42-day],[data-v42-docmenu],.v510-doc,.v510-doc-menu') ||
     !!el.closest('#sgmInicio,[data-sgm-inicio-abrir],[data-sgm-inicio-fechar],[data-sgm-inicio-aplicar],#sgmInicioPop') ||
-    !!el.closest('.v53-toast,[data-ui-ok],[data-ui-cancel],.ui-modal,.v52-user,[data-v59-orient],.nav-secondary,.sgm-motivos,#sgmMotivos,#sgmMapa,details,summary')
+    !!el.closest('.v53-toast,[data-ui-ok],[data-ui-cancel],.ui-modal,.v52-user,[data-v59-orient],.nav-secondary,.sgm-motivos,#sgmMotivos,#sgmMapa,details,summary') ||
+    // V55.31 — consultas somente leitura (listas de OS, fichas, paginação, painéis):
+    !!el.closest('[data-firstline-os],[data-open-front-os],#closeDetail,[data-v39-os],[data-v39-kpi],[data-v39-page],[data-v39-back],[data-v39-close],[data-v39-reset],[data-v40-back]') ||
+    !!el.closest('[data-v546-list],[data-v546-page],[data-v546-clear],[data-v542-collapse],[data-v542-pane],[data-v542-section]') ||
+    !!el.closest('[data-v55-section],[data-v55-search],[data-v55-page],[data-v55-openlocation],[data-v55-print],[data-v55-csv]')
   );
   document.addEventListener('click', ev => {
     const c = ev.target.closest?.('button,a,input[type="submit"]');

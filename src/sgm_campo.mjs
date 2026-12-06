@@ -91,7 +91,7 @@ function vazio(v) {
   const outroDia = v.resumo.find(d => d.n && d.dia !== v.alvo);
   return el('div', { class: 'vazio-ilu' }, el('div', { class: 'ico', 'aria-hidden': 'true', text: '✓' }),
     el('b', { text: modo === 'hoje' ? (v.alvo === dados.today ? 'Nenhuma OS aberta para hoje' : `Nenhuma OS aberta em ${nomeDia(v.alvo)}`) : 'Nenhuma OS aberta nesta semana' }),
-    el('p', { text: 'Para esta equipe e oficina, nos roteiros aprovados.' }),
+    el('p', { text: 'Para esta equipe e oficina, na programação da semana.' }),
     modo === 'hoje' && outroDia ? el('button', { type: 'button', text: 'Ver a semana', onclick: () => trocarModo('semana') }) : null);
 }
 

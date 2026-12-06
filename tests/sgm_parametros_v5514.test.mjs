@@ -18,9 +18,9 @@ function clienteFalso(respostas) {
 
 test('V55.14: parâmetro de início validado e convertido para a interface', () => {
   assert.deepEqual(validarParametros(resposta(), C),
-    { serviceStart: '2026-12-07', startConfirmed: true, revision: 1, canEdit: true });
+    { serviceStart: '2026-12-07', startConfirmed: true, revision: 1, canEdit: true, aprovacaoObrigatoria: true });
   assert.deepEqual(validarParametros(resposta({ service_start: null, start_confirmed: false, revision: 0 }), C),
-    { serviceStart: null, startConfirmed: false, revision: 0, canEdit: true });
+    { serviceStart: null, startConfirmed: false, revision: 0, canEdit: true, aprovacaoObrigatoria: true });
   assert.throws(() => validarParametros(resposta({ service_start: '2026-12-05' }), C), /inválida/); // sábado
   assert.throws(() => validarParametros(resposta({ campaign_id: 'outra' }), C), /inválidos/);
   assert.throws(() => validarParametros(resposta({ revision: 0 }), C), /inconsistente/);
