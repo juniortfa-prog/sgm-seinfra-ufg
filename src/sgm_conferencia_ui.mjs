@@ -26,9 +26,9 @@ export function montarConferenciaCampo({ getClient, getSessao, avisar, aoMudar }
     if (bt.hidden) return;
     try {
       const n = (await listarConferencia(getClient(), s.campaignId)).length;
-      bt.textContent = n ? `Conferência de campo (${n})` : 'Conferência de campo';
-      bt.classList.toggle('alerta', n > 0);
-    } catch { bt.textContent = 'Conferência de campo'; }
+      bt.dataset.n = n ? String(n) : '';
+      bt.setAttribute('aria-label', n ? `Conferência de campo: ${n} aguardando` : 'Conferência de campo');
+    } catch { bt.dataset.n = ''; }
   }
 
   function linha(f) {

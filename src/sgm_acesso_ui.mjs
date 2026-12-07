@@ -74,8 +74,9 @@ export function montarPainelAcessos({ getClient, getSessao, avisar }) {
     if (bt.hidden) return;
     try {
       const { pendentes } = await listarAcessos(getClient(), s.campaignId);
-      bt.textContent = pendentes.length ? `Acessos (${pendentes.length} pendente${pendentes.length > 1 ? 's' : ''})` : 'Acessos';
-    } catch { bt.textContent = 'Acessos'; }
+      bt.dataset.n = pendentes.length ? String(pendentes.length) : '';
+      bt.setAttribute('aria-label', pendentes.length ? `Acessos: ${pendentes.length} pendente${pendentes.length > 1 ? 's' : ''}` : 'Acessos');
+    } catch { bt.dataset.n = ''; }
   }
 
   function grade(marcados) {
