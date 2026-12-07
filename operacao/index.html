@@ -72,6 +72,35 @@
     #acessos{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M2 21v-1a6 6 0 0 1 12 0v1'/%3E%3Cpath d='M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6'/%3E%3C/svg%3E")}
     #atualizar{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 0 1-15.5 6.2L3 16'/%3E%3Cpath d='M3 12A9 9 0 0 1 18.5 5.8L21 8'/%3E%3Cpath d='M21 3v5h-5M3 21v-5h5'/%3E%3C/svg%3E")}
     #sair{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3Cpath d='m16 17 5-5-5-5M21 12H9'/%3E%3C/svg%3E")}
+    #novaOS{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E")}
+    .acao--destaque{background:#1d8a5b;border-color:#2aa871;color:#fff}
+    .acao--destaque:hover{background:#22a06a;border-color:#4cc48f}
+    #painelNovaOS{width:min(720px,96vw);max-height:92vh;border:1px solid #b4c7d5;border-radius:10px;padding:0}
+    #painelNovaOS::backdrop{background:rgba(10,30,45,.45)}
+    #painelNovaOS header{display:flex;justify-content:space-between;align-items:center;padding:.7rem 1rem;background:#17354f;color:#fff}
+    #painelNovaOS .corpo{padding:.4rem 1rem 1rem;overflow:auto;max-height:calc(92vh - 52px)}
+    #painelNovaOS select,#painelNovaOS textarea{width:100%;font:inherit;padding:.45rem .6rem;border:1px solid #b4c7d5;border-radius:6px}
+    #painelNovaOS textarea{resize:vertical;min-height:5rem}
+    #osEdificio{height:9.5rem}
+    #osEdificio optgroup{font-weight:700;color:#0b3f66}
+    #osEdificio option{font-weight:400;color:#142d46;padding:2px 4px}
+    .os-duas{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}
+    @media (max-width:640px){.os-duas{grid-template-columns:1fr}}
+    .os-prioridade{display:flex;gap:1.2rem;margin:.2rem 0}
+    .os-prioridade label{display:inline-flex;align-items:center;gap:.4rem;font-weight:400;margin:.2rem 0}
+    .os-prioridade input{width:auto}
+    .os-obrig{color:#a1321b}
+    .os-acoes{display:flex;gap:.6rem;align-items:center;margin-top:1rem}
+    .os-acoes .principal{background:#1d8a5b;border-color:#1d8a5b;font-weight:600;padding:.55rem 1.1rem}
+    .os-acoes .secundario{background:#fff;color:#123653;border-color:#b4c7d5}
+    #msgNovaOS{font-size:.92rem;margin:.6rem 0 0}
+    #msgNovaOS[data-erro="true"]{color:#a1321b}
+    #painelNovaOS details{margin-top:1rem;border-top:1px solid #d4e1eb;padding-top:.6rem}
+    #painelNovaOS summary{cursor:pointer;font-weight:600;color:#0b3f66}
+    #osUltimas{list-style:none;padding:0;margin:.4rem 0 0;display:grid;gap:.4rem}
+    #osUltimas li{border:1px solid #d4e1eb;border-radius:8px;padding:.45rem .7rem;font-size:.88rem}
+    #osUltimas small{display:block;color:#4a6378}
+    .os-emerg{margin-left:.4rem;font-size:.72rem;font-weight:700;background:#ffe3dc;color:#8a2a14;border-radius:4px;padding:1px 6px}
     @media (max-width:1180px){#estado{display:none}}
     @media (max-width:760px){.faixa__id strong small,.faixa__sep{display:none}.acao:not(.acao--icone){font-size:0;gap:0;width:34px;padding:0;justify-content:center}.acao::after{position:absolute;top:-6px;right:-6px;font-size:10px!important}}
     #roteiroAprovar{max-width:300px;font-size:12px;padding:5px;background:#fff;color:#17354f}
@@ -216,6 +245,7 @@
     <div class="faixa__acoes">
       <select id="roteiroAprovar" aria-label="Roteiro pendente para aprovar" hidden></select>
       <button type="button" id="aprovar" hidden>Aprovar roteiro</button>
+      <button type="button" class="acao acao--destaque" id="novaOS" title="Cadastrar uma OS nova (número gerado pelo SGM)" hidden>Nova OS</button>
       <button type="button" class="acao" id="relatorio" title="Lista da semana por equipe e oficina, para imprimir ou salvar em PDF">Relatório da semana</button>
       <button type="button" class="acao" id="conferencia" title="Baixas marcadas pelos colaboradores na tela de campo, aguardando conferência" hidden>Conferência de campo</button>
       <button type="button" class="acao" id="acessos" title="Pedidos de acesso e usuários do sistema" hidden>Acessos</button>
@@ -225,6 +255,36 @@
     </div>
   </header>
   <main id="area"></main>
+  <dialog id="painelNovaOS" aria-labelledby="tituloNovaOS">
+    <header><strong id="tituloNovaOS">Nova OS</strong><button type="button" id="fecharNovaOS">Fechar</button></header>
+    <form class="corpo" id="formNovaOS" novalidate>
+      <p class="dica">O SGM gera o número (SGM-AAAA-NNNN). A OS entra direto como <strong>a programar</strong> e segue o fluxo normal: OT, Kanban, campo e baixa. Campos com <span class="os-obrig">*</span> são obrigatórios.</p>
+      <label for="osBusca">Edificação <span class="os-obrig">*</span></label>
+      <input id="osBusca" type="search" placeholder="Digite parte do nome para filtrar (ex.: centro de aulas, reitoria)" autocomplete="off">
+      <select id="osEdificio" size="7" aria-label="Edificação" required></select>
+      <p class="dica" id="osSemEdificio" hidden>Nenhuma edificação encontrada com esse nome.</p>
+      <div class="os-duas">
+        <div><label for="osOficina">Oficina <span class="os-obrig">*</span></label><select id="osOficina" required></select></div>
+        <div><label for="osData">Data de abertura <span class="os-obrig">*</span></label><input id="osData" type="date" required></div>
+        <div><label for="osSolicitante">Solicitante / unidade <span class="os-obrig">*</span></label><input id="osSolicitante" maxlength="200" placeholder="Ex.: Coordenação do Centro de Aulas D"></div>
+        <div><label for="osLocal">Local exato (sala, andar)</label><input id="osLocal" maxlength="200" placeholder="Ex.: sanitário masculino, 1º andar"></div>
+      </div>
+      <label for="osDescricao">Descrição do serviço <span class="os-obrig">*</span></label>
+      <textarea id="osDescricao" maxlength="2000" placeholder="O que está acontecendo e o que precisa ser feito"></textarea>
+      <label>Prioridade <span class="os-obrig">*</span></label>
+      <div class="os-prioridade">
+        <label><input type="radio" name="osPrioridade" value="normal" checked> Normal</label>
+        <label><input type="radio" name="osPrioridade" value="emergencial"> Emergencial</label>
+      </div>
+      <div id="osMotivoCaixa" hidden>
+        <label for="osMotivo">Motivo da emergência <span class="os-obrig">*</span></label>
+        <select id="osMotivo"></select>
+      </div>
+      <p id="msgNovaOS" role="status"></p>
+      <div class="os-acoes"><button class="principal" id="salvarNovaOS">Cadastrar OS</button><button type="button" class="secundario" id="cancelarNovaOS">Cancelar</button></div>
+      <details><summary>Últimas OS cadastradas no SGM</summary><ul id="osUltimas"></ul></details>
+    </form>
+  </dialog>
   <dialog id="painelRelatorio" aria-labelledby="tituloRelatorio">
     <header><strong id="tituloRelatorio">Relatório da semana</strong><button type="button" id="fecharRelatorio">Fechar</button></header>
     <form class="corpo" id="formRelatorio" method="dialog">

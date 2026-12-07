@@ -1,6 +1,7 @@
 import { indexarTerritorio, projetarLocalizacao } from './sgm_territory.mjs';
 
 export const CAMPAIGN_CODE = 'v549-base-integral-2026-11-09';
+const LIMITE_NOVAS = 1000;
 
 const canonical = {
   total: 3366, recorte24: 2601, balanco24: 2198,
@@ -45,15 +46,24 @@ export async function carregarBaseSgm(client, { campaignCode = CAMPAIGN_CODE, pa
     const result = await client.from('sgm_orders')
       .select('os_id,source_position,opened_on,original_os,prepared_classification,reconciled_location,in_v549_24m_balance',
         start === 0 ? { count: 'exact' } : undefined)
-      .eq('campaign_id', campaign.id).order('source_position', { ascending: true }).range(start, end);
+      .eq('campaign_id', campaign.id).lt('source_position', campaign.expected_count)
+      .order('source_position', { ascending: true }).range(start, end);
     if (result.error) throw Error('SGM: consulta de OS recusada');
     if (result.data?.length !== end - start + 1) throw Error('SGM: base incompleta');
     if (start === 0 && result.count !== campaign.expected_count) throw Error('SGM: total de OS divergente');
     items.push(...result.data);
   }
 
+  // V55.34 — OS cadastradas no SGM ficam depois da base histórica (posição >= total da base).
+  const novas = await client.from('sgm_orders')
+    .select('os_id,source_position,opened_on,original_os,prepared_classification,reconciled_location,in_v549_24m_balance')
+    .eq('campaign_id', campaign.id).gte('source_position', campaign.expected_count)
+    .order('source_position', { ascending: true }).range(0, LIMITE_NOVAS - 1);
+  if (novas.error) throw Error('SGM: consulta de OS novas recusada');
+  const extras = novas.data ?? [];
+
   const sourceById = new Map();
-  const rows = items.map((item, index) => {
+  const projetar = (item, index) => {
     if (!item.os_id || sourceById.has(item.os_id) ||
         item.source_position !== index || item.original_os?.id !== item.os_id) {
       throw Error('SGM: ordem/identificador original divergente');
@@ -73,6 +83,11 @@ export async function carregarBaseSgm(client, { campaignCode = CAMPAIGN_CODE, pa
       date: item.opened_on,
       inLegacyBalance: item.in_v549_24m_balance,
     };
+  };
+  const rows = items.map(projetar);
+  const rowsNovas = extras.map((item, i) => {
+    if (item.in_v549_24m_balance !== false || item.original_os?.sgmNova !== true) throw Error('SGM: OS nova fora do padrão');
+    return { ...projetar(item, campaign.expected_count + i), sgmNova: true };
   });
 
   const base = {
@@ -85,7 +100,7 @@ export async function carregarBaseSgm(client, { campaignCode = CAMPAIGN_CODE, pa
     })),
     staff: campaign.staff_catalog,
     territory: catalog,
-    rows,
+    rows: rows.concat(rowsNovas),
   };
   const openedDates = rows.map(row => row.date);
   const check = {
@@ -104,7 +119,7 @@ export async function carregarBaseSgm(client, { campaignCode = CAMPAIGN_CODE, pa
         (row.inLegacyBalance && row.date < '2024-11-09'))) mismatches.push('datas do balanço');
     if (mismatches.length) throw Error(`SGM: indicadores de referência divergentes (${mismatches.join(', ')})`);
   }
-  return { base, campaign, openedDates, check, sourceById };
+  return { base, campaign, openedDates, check, novas: rowsNovas.length, sourceById };
 }
 
 function validDate(date) {
