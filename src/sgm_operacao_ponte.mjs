@@ -524,7 +524,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     // V55.31 — consultas somente leitura (listas de OS, fichas, paginação, painéis):
     !!el.closest('[data-firstline-os],[data-open-front-os],#closeDetail,[data-v39-os],[data-v39-kpi],[data-v39-page],[data-v39-back],[data-v39-close],[data-v39-reset],[data-v40-back]') ||
     !!el.closest('[data-v546-list],[data-v546-page],[data-v546-clear],[data-v542-collapse],[data-v542-pane],[data-v542-section]') ||
-    !!el.closest('[data-v55-section],[data-v55-search],[data-v55-page],[data-v55-openlocation],[data-v55-print],[data-v55-csv]')
+    !!el.closest('[data-v55-section],[data-v55-search],[data-v55-page],[data-v55-openlocation],[data-v55-print],[data-v55-csv]') ||
+    // V55.33 — relatório semanal: impressão e troca de semana (somente leitura):
+    !!el.closest('#printWeekly,#printPrev,#printNext')
   );
   document.addEventListener('click', ev => {
     const c = ev.target.closest?.('button,a,input[type="submit"]');

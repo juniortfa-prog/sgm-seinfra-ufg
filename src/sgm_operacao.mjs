@@ -40,6 +40,7 @@ const limpar = msg => String(msg ?? '').replace(/PostgreSQL local/gi, 'banco').r
 function avisar(texto, erro = false) {
   const e = $('estado');
   e.textContent = limpar(texto);
+  e.title = e.textContent;
   e.dataset.erro = String(erro);
 }
 
@@ -258,7 +259,7 @@ form.addEventListener('submit', async ev => {
     $('area').replaceChildren(frame);
     document.body.classList.add('ativo');
     form.hidden = true;
-    $('perfil').textContent = `Perfil: ${rolesV55[aberto.role]}`;
+    $('perfil').textContent = rolesV55[aberto.role];
     avisar(`Abrindo a interface · ${resumo()}`);
     solicitacao?.mostrarLink(false);
     void painel.contar();
