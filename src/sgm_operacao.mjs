@@ -4,6 +4,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { abrirConsulta, configurarSupabase } from './sgm_auth.mjs';
 import { documentoV55, rolesV55 } from './sgm_v55_boot.mjs';
+import { estiloInterfaceV55 } from './sgm_estilo_v55.mjs';
 import { consultarParametros, definirInicioServico } from './sgm_parametros.mjs';
 import { injetarPonteOperacao } from './sgm_operacao_ponte.mjs';
 import { carregarOperacao, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
@@ -197,7 +198,7 @@ async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote,
   const { default: template } = await import('../referencia/SGM_V55_14_interface_sem_dados.html?raw');
   if (tentativa !== geracao) return false;
   const canal = crypto.randomUUID();
-  const html = injetarPonteOperacao(conectarBotaoLoteOriginalV557(documentoV55(template, aberto.base, aberto.role, { inicio }))
+  const html = injetarPonteOperacao(conectarBotaoLoteOriginalV557(documentoV55(template, aberto.base, aberto.role, { inicio, estilo: estiloInterfaceV55() }))
     .replace('Seleção fora do escopo autorizado para conclusão de OS.', 'Só é possível registrar OS abertas de OT em roteiro APROVADO e dentro do seu escopo. A data do registro não pode ser futura.'),
     location.origin, canal, aberto.role);
   const frame = document.createElement('iframe');

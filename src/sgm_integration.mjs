@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { estiloInterfaceV55 } from './sgm_estilo_v55.mjs';
 import { abrirConsulta, configurarSupabase } from './sgm_auth.mjs';
 import { documentoV55 } from './sgm_v55_boot.mjs';
 import { consultarParametros, definirInicioServico } from './sgm_parametros.mjs';
@@ -99,7 +100,7 @@ function initialize(client) {
       const frame = document.createElement('iframe');
       frame.title = 'SGM V55.14 - consulta da base institucional';
       frame.setAttribute('sandbox', 'allow-scripts allow-modals');
-      frame.srcdoc = documentoV55(templateV55, opened.base, opened.role, { inicio });
+      frame.srcdoc = documentoV55(templateV55, opened.base, opened.role, { inicio, estilo: estiloInterfaceV55() });
       workspace.replaceChildren(frame);
       ativa = { client, frame, campaignId: opened.campaign.id, role: opened.role, attempt };
       document.body.classList.add('autenticado');

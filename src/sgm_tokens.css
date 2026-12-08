@@ -1,0 +1,49 @@
+/* SGM — tokens do design system (V55.35). Fonte da verdade: design system "SGM — SEINFRA/UFG". */
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url('./fontes/Inter-Regular.woff') format('woff')}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url('./fontes/Inter-SemiBold.woff') format('woff')}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url('./fontes/Inter-Bold.woff') format('woff')}
+@font-face{font-family:Inter;font-style:normal;font-weight:800;font-display:swap;src:url('./fontes/Inter-ExtraBold.woff') format('woff')}
+:root{
+  --fundo:#f3f6f9;
+  --superficie:#ffffff;
+  --superficie-2:#eaf0f5;
+  --linha:#d6e1ea;
+  --borda-controle:#7a90a3;
+  --tinta:#1c3042;
+  --tinta-forte:#0f2638;
+  --tinta-suave:#52677a;
+  --ufg-azul:#0067ac;
+  --ufg-azul-escuro:#005590;
+  --ufg-azul-suave:#e3f0fa;
+  --marinho:#0b1f33;
+  --marinho-2:#14324d;
+  --barra-tinta:#e6eff6;
+  --barra-suave:#a3bbcf;
+  --destaque:#f2b630;
+  --sucesso:#1f7a4c;
+  --sucesso-suave:#e2f3ea;
+  --atencao:#9a5208;
+  --atencao-suave:#fdf0dd;
+  --perigo:#b3261e;
+  --perigo-suave:#fbe7e5;
+  --space-1:4px;
+  --space-2:8px;
+  --space-3:12px;
+  --space-4:16px;
+  --space-5:20px;
+  --space-6:24px;
+  --space-8:32px;
+  --space-10:40px;
+  --radius-sm:4px;
+  --radius-md:8px;
+  --radius-lg:12px;
+  --radius-pill:999px;
+  --sombra-cartao:0 1px 2px rgba(15,38,56,0.06), 0 1px 3px rgba(15,38,56,0.08);
+  --sombra-elevada:0 4px 12px rgba(15,38,56,0.12);
+  --sombra-dialogo:0 16px 40px rgba(11,31,51,0.28);
+  --duracao-rapida:120ms;
+  --duracao-media:200ms;
+  --font-sans:Inter, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --font-mono:"Cascadia Mono", Consolas, ui-monospace, "SF Mono", monospace;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
