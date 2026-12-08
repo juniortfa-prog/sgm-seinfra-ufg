@@ -123,10 +123,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // V55.32 — campanha sem etapa de aprovação: todo roteiro programado já vale para a equipe.
   let semAprov = false;
   // V55.32 — menu por perfil: gestor vê tudo; supervisor, o fluxo; encarregado e secretaria, o essencial.
+  // V55.39 — 15 = Ordens de trabalho (registrar execução, conferir e finalizar a OT) e 13/18 = Minhas OT:
+  // sem elas, o botão "Abrir OT" devolvia o perfil para a página anterior.
   const MENU = {
-    Supervisor: [8, 11, 22, 12, 9, 17, 10, 20, 3, 16, 21],
-    Encarregado: [17, 22, 9, 10, 20, 3, 16],
-    'Secretaria de OS': [10, 20, 9, 3, 16],
+    Supervisor: [8, 11, 22, 12, 9, 17, 15, 13, 18, 10, 20, 3, 16, 21],
+    Encarregado: [17, 15, 13, 18, 22, 9, 10, 20, 3, 16],
+    'Secretaria de OS': [10, 15, 20, 9, 3, 16],
   };
   const ABA_INICIAL = { Encarregado: 17, 'Secretaria de OS': 10 };
   try {
