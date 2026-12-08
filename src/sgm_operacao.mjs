@@ -135,10 +135,21 @@ function linkWhatsApp(texto) {
     .replace(/\b([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, (_, p) => `ROT-${p.toUpperCase()}`);
   return 'https://wa.me/?text=' + encodeURIComponent(t);
 }
-function abrirWhatsApp(texto) {
-  const janela = window.open(linkWhatsApp(texto), '_blank');
+// V55.37 — só WhatsApp (mensagem pronta) e Gmail (escrever e-mail); qualquer outro endereço é ignorado.
+function destinoExterno(url) {
+  let u;
+  try { u = new URL(String(url ?? '')); } catch { return null; }
+  if (u.protocol !== 'https:') return null;
+  if (u.hostname === 'wa.me' || u.hostname === 'api.whatsapp.com') return { nome: 'WhatsApp', url: linkWhatsApp(u.searchParams.get('text')) };
+  if (u.hostname === 'mail.google.com' && u.pathname.startsWith('/mail/')) return { nome: 'Gmail', url: u.href };
+  return null;
+}
+function abrirLinkExterno(url) {
+  const d = destinoExterno(url);
+  if (!d) return;
+  const janela = window.open(d.url, '_blank');
   if (janela) { try { janela.opener = null; } catch {} return; }
-  avisar('O navegador bloqueou a aba do WhatsApp. Permita pop-ups para este site e clique de novo em Compartilhar.', true);
+  avisar(`O navegador bloqueou a aba do ${d.nome}. Permita pop-ups para este site e clique de novo.`, true);
 }
 
 window.addEventListener('message', ev => {
@@ -150,7 +161,7 @@ window.addEventListener('message', ev => {
   if (m.type === 'SGM_OP_FRAME_PRONTO') postar({ type: 'SGM_OP_PROGRAMACAO', pacote: s.pacote });
   else if (m.type === 'SGM_OP_PRONTO') avisar(`${rolesV55[s.role]} · ${resumo()} · gravação no banco (nuvem).`);
   else if (m.type === 'SGM_OP_ERRO') avisar(`A interface não conseguiu montar a programação: ${m.mensagem}`, true);
-  else if (m.type === 'SGM_OP_WHATSAPP') abrirWhatsApp(m.texto);
+  else if (m.type === 'SGM_OP_ABRIR_LINK') abrirLinkExterno(m.url);
   else if (m.type === 'SGM_OP_MOVER_DIA') {
     void executar('Gravando a movimentação no banco…', async () => {
       const r = await moverOtParaDia(client, s.campaignId, m.movimento);
@@ -217,7 +228,7 @@ async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote,
     location.origin, canal, aberto.role);
   const frame = document.createElement('iframe');
   frame.title = 'SGM V55.14 — operação com banco';
-  frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups allow-downloads');
+  frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups allow-downloads allow-top-navigation-to-custom-protocols');
   frame.allow = 'web-share'; // V55.36 — no celular, "Compartilhar" envia o PDF direto para o WhatsApp
   frame.referrerPolicy = 'no-referrer';
   frame.srcdoc = html;
