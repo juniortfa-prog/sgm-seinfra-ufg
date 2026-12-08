@@ -367,7 +367,9 @@ try {
   solicitacao = montarSolicitacao(() => client, form);
   encerrar('Entre com sua conta institucional habilitada.');
   // Link "Solicitar acesso" da página inicial (/operacao/#solicitar) já abre o formulário.
-  if (location.hash === '#solicitar') { solicitacao.abrir(); history.replaceState(null, '', location.pathname); }
+  // V55.47: #solicitar-colaborador e #solicitar-tecnico já trazem o perfil escolhido.
+  const pedido = /^#solicitar(?:-(colaborador|tecnico))?$/.exec(location.hash);
+  if (pedido) { solicitacao.abrir(pedido[1] || ''); history.replaceState(null, '', location.pathname); }
 } catch (error) {
   status.textContent = error.message;
 }

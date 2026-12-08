@@ -20,6 +20,13 @@ export function montarSolicitacao(getClient, formEntrar) {
   const form = $('solicitar'), msg = $('msgSolicitar'), caixa = $('sOficinas');
   for (const o of OFICINAS) caixa.append(el('label', {}, el('input', { type: 'checkbox', value: o }), o));
   const mostrar = sim => { form.hidden = !sim; formEntrar.hidden = sim; $('abrirSolicitar').hidden = sim; if (sim) $('sNome').focus(); };
+  // V55.47: Técnico de manutenção não informa oficina; o quadro some para ele.
+  const ajustarPerfil = () => { caixa.closest('fieldset').hidden = $('sPerfil').value === 'tecnico'; };
+  $('sPerfil').addEventListener('change', ajustarPerfil);
+  const abrirCom = perfil => {
+    if (perfil && [...$('sPerfil').options].some(o => o.value === perfil)) $('sPerfil').value = perfil;
+    ajustarPerfil(); mostrar(true);
+  };
   $('btSolicitar').addEventListener('click', () => { marcar(msg, ''); mostrar(true); });
   // Ajuda e critérios da senha, atualizados enquanto a pessoa digita.
   $('sAjuda').addEventListener('click', () => {
@@ -32,7 +39,7 @@ export function montarSolicitacao(getClient, formEntrar) {
   };
   $('sSenha').addEventListener('input', conferirRegras);
   $('sSenha2').addEventListener('input', conferirRegras);
-  form.addEventListener('reset', () => setTimeout(conferirRegras));
+  form.addEventListener('reset', () => setTimeout(() => { conferirRegras(); ajustarPerfil(); }));
 
   $('sVoltar').addEventListener('click', () => mostrar(false));
   form.addEventListener('submit', async ev => {
@@ -60,7 +67,7 @@ export function montarSolicitacao(getClient, formEntrar) {
       campos.forEach(c => { c.disabled = false; });
     }
   });
-  return { mostrarLink: sim => { $('abrirSolicitar').hidden = !sim || !form.hidden; }, abrir: () => mostrar(true) };
+  return { mostrarLink: sim => { $('abrirSolicitar').hidden = !sim || !form.hidden; }, abrir: abrirCom };
 }
 
 // ---------- Painel do gestor ----------

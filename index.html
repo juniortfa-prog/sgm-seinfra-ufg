@@ -34,14 +34,16 @@
     .orgao{margin-top:22px;font-size:14px;color:var(--barra-suave)}
     /* Acessos */
     .acessos{background:var(--fundo);padding:0 0 56px}
-    .cartoes{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;transform:translateY(-32px)}
+    .cartoes{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;transform:translateY(-32px)}
     .cartao{background:var(--superficie);border:1px solid var(--linha);border-top:4px solid var(--ufg-azul);border-radius:8px;padding:22px 22px 20px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 28px -20px rgb(11 47 79 / .45)}
     .cartao.campo{border-top-color:var(--ufg-azul)}
     .cartao.novo{border-top-color:var(--tinta-suave)}
+    .cartao .pedir{margin:8px 0 0;font-size:14px}.cartao .pedir a{color:var(--ufg-azul);font-weight:600}
     .cartao h2{margin:0;font-size:19px;color:var(--marinho)}
     .cartao .quem{margin:0;font-size:13px;color:var(--tinta-suave);font-weight:600}
     .cartao p{margin:0;color:var(--tinta);font-size:15px}
-    .cartao .acao{margin-top:auto;padding-top:10px}
+    .cartao .acao{margin-top:auto;padding-top:10px;min-height:112px}
+    @media (max-width:900px){.cartao .acao{min-height:0}}
     .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:var(--radius-md);font-weight:600;text-decoration:none;border:1px solid transparent}
     .btn.prim{background:var(--ufg-azul);color:var(--superficie)}.btn.prim:hover{background:var(--ufg-azul-escuro)}
     .btn.campo{background:var(--ufg-azul);color:var(--superficie)}.btn.campo:hover{background:var(--ufg-azul-escuro)}
@@ -61,6 +63,7 @@
     footer{background:var(--marinho);color:var(--linha);font-size:14px}
     footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-top:26px;padding-bottom:26px}
     footer strong{color:var(--superficie)}
+    @media (max-width:1180px){.cartoes{grid-template-columns:repeat(2,1fr)}}
     @media (max-width:900px){
       .cartoes{grid-template-columns:1fr;transform:translateY(-24px)}
       .etapas{grid-template-columns:1fr 1fr 1fr}
@@ -112,11 +115,19 @@
             <h2>Equipe de campo</h2>
             <p class="quem">Colaborador</p>
             <p>As OS do dia e da semana da sua equipe no celular. Marque o que executou; o encarregado confere.</p>
-            <div class="acao"><a class="btn campo" href="/campo/">Abrir a tela de campo</a></div>
+            <div class="acao"><a class="btn campo" href="/campo/">Abrir a tela de campo</a>
+              <p class="pedir">Ainda não tem acesso? <a href="/operacao/#solicitar-colaborador">Pedir acesso de Colaborador</a></p></div>
+          </article>
+          <article class="cartao campo">
+            <h2>Rondas de manutenção</h2>
+            <p class="quem">Técnico de manutenção</p>
+            <p>Percorra os prédios da sua área por tema, marque o checklist e peça abertura de OS pelo celular.</p>
+            <div class="acao"><a class="btn campo" href="/campo/">Abrir a tela de rondas</a>
+              <p class="pedir">Ainda não tem acesso? <a href="/operacao/#solicitar-tecnico">Pedir acesso de Técnico</a></p></div>
           </article>
           <article class="cartao novo">
             <h2>Primeiro acesso</h2>
-            <p class="quem">Servidores e colaboradores</p>
+            <p class="quem">Gestão · Supervisão · Encarregado · Secretaria</p>
             <p>Peça seu acesso com nome, e-mail e equipe. A gestão da SEINFRA aprova e define o seu perfil.</p>
             <div class="acao"><a class="btn sec" href="/operacao/#solicitar">Solicitar acesso</a></div>
           </article>
