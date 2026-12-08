@@ -32,7 +32,7 @@ test('tabelas fechadas e funções liberadas só para authenticated', () => {
   for (const t of ['sgm_areas_manutencao', 'sgm_area_edificacoes', 'sgm_ronda_eventos']) assert.ok(mig.includes(`ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY`), t);
   assert.ok(/REVOKE ALL ON public\.sgm_areas_manutencao, public\.sgm_area_edificacoes, public\.sgm_ronda_eventos\s+FROM PUBLIC, anon, authenticated/.test(mig));
   assert.ok(!/GRANT (SELECT|INSERT|UPDATE|DELETE)/.test(mig));
-  assert.ok(!/\beval\b/.test(ler('../src/sgm_areas_ui.mjs')));
+  assert.ok(!/\beval\b/.test(ler('../src/sgm_admin_nuvem.mjs')));
 });
 
 test('resumo por área, filtros e busca sem acento', () => {
@@ -144,7 +144,7 @@ test('V55.44: a ponte com a Administração é instalada no documento', async ()
   const { injetarPonteOperacao } = await import('../src/sgm_operacao_ponte.mjs');
   const doc = '<html><body><div id="content"></div><script id="data">{}</script></body></html>';
   const out = injetarPonteOperacao(doc, 'https://sgm.exemplo.br', '11111111-2222-4333-8444-555555555555', 'gestor');
-  assert.ok(out.includes('SGM_OP_ADMIN_DADOS') && out.includes('.sgma-chip'));
+  assert.ok(out.includes('SGM_OP_ADMIN_DADOS') && out.includes('.sgma-kpi'));
 });
 
 test('OS em prédio novo carrega na interface como "local explícito" com o nome gravado', async () => {
