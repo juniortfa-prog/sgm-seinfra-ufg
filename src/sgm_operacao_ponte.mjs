@@ -63,6 +63,43 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgma-msg{min-height:1.2em;margin:4px 0 10px;font-size:13px;color:#164c55}
     #content .sgma-msg[data-erro="true"]{color:#b3261e}
     #content .sgma-msg:empty{display:none}
+    #content .sgma-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0 0 10px}
+    #content .sgma-head h2{margin:2px 0 0;font-size:24px;display:flex;align-items:center;gap:8px}
+    #content .sgma-ajuda{width:22px;height:22px;padding:0;border-radius:50%;border:1px solid #b4c7d5;background:#fff;color:#52677a;font-size:12px;font-weight:700;line-height:1;cursor:pointer}
+    #content .sgma-ajuda[aria-expanded="true"]{background:#0067ac;border-color:#0067ac;color:#fff}
+    #content .sgma-ajuda-texto{margin:0 0 10px;padding:8px 12px;border:1px solid #d6e1ea;border-radius:8px;background:#f6fafc;color:#52677a;font-size:13px;max-width:900px}
+    #content .sgma-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 10px}
+    #content .sgma-kpi{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:12px 14px;border:1px solid #d6e1ea;border-radius:10px;background:#fff;text-align:left;cursor:pointer;font:inherit}
+    #content .sgma-kpi:disabled{cursor:default;opacity:1}
+    #content .sgma-kpi span{font-size:11.5px;font-weight:700;letter-spacing:.04em;color:#52677a}
+    #content .sgma-kpi b{font-size:22px;color:#0f2638}
+    #content .sgma-kpi--alerta b{color:#9a5208}
+    #content .sgma-kpi[aria-pressed="true"]{border-color:#0067ac;box-shadow:inset 0 -3px 0 #0067ac}
+    #content .sgma-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin:0 0 10px;border:1px solid #d6e1ea;border-radius:10px;background:#fff}
+    #content .sgma-filtros input[type=search]{flex:1 1 260px}
+    #content .sgma-filtros select{flex:0 1 360px}
+    #content #sgmaTotal{margin-left:auto;font-size:12.5px;color:#52677a;white-space:nowrap}
+    #content .sgma-tabelacartao{border:1px solid #d6e1ea;border-radius:10px;background:#fff;overflow:auto}
+    #content .sgma-tabela{width:100%;border-collapse:collapse;font-size:13px}
+    #content .sgma-tabela th{background:#eaf0f5;color:#1c3042;text-align:left;font-size:12px;font-weight:700;padding:7px 12px;position:sticky;top:0}
+    #content .sgma-tabela td{padding:6px 12px;border-top:1px solid #e3eaf0;vertical-align:middle}
+    #content .sgma-tabela td small{display:block;color:#52677a;font-size:11.5px}
+    #content .sgma-predios td:first-child{min-width:280px}
+    #content .sgma-predios select{width:100%;max-width:230px;height:32px;padding:2px 8px}
+    #content .sgma-predios label{display:inline-flex;gap:5px;align-items:center;white-space:nowrap;font-size:13px}
+    #content .sgma-predios input[type=text]{width:100%;height:30px;margin:2px 0}
+    #content .sgma-nome{font-weight:600;color:#0f2638}
+    #content .sgma-info{font-size:11.5px;color:#52677a;margin-top:1px}
+    #content .sgma-edicao{display:grid;gap:2px;justify-items:start}
+    #content #sgmAdmin input[type=checkbox]{width:auto;margin:0}
+    #content .sgma-grade{width:auto}
+    #content .sgma-grade td{min-width:90px}
+    #content .sgma-acoes{white-space:nowrap;text-align:right;width:1%}
+    #content .sgma-link{background:none;border:0;padding:4px 6px;color:#0067ac;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+    #content .sgma-link:hover{text-decoration:underline}
+    #content .sgma-acoes .action{padding:5px 12px;font-size:12.5px}
+    #content .sgma-bloco{margin:0 0 12px}
+    #content .sgma-bloco h3{font-size:15px;margin:0 0 8px}
     #content .sgma-cartao{border:1px solid #d6e1ea;border-radius:10px;padding:12px 14px;margin:0 0 10px;background:#fff}
     #content .sgma-linha{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0}
     #content .sgma-linha small,#content .sgma-tabela small,#content .v42-table td small{display:block;color:#52677a}
@@ -73,30 +110,14 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgma-grade th,#content .sgma-grade td{border:1px solid #d6e1ea;padding:3px 8px;text-align:center}
     #content .sgma-grade th:first-child{text-align:left}
     #content .sgma-perigo{color:#b3261e !important;border-color:#e5b4a5 !important}
-    #content .sgma-acoes{white-space:nowrap}
-    #content .sgma-acoes button{margin:2px 4px 2px 0}
     #content .sgma-inativo td{opacity:.6}
     #content .sgma-senha{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 12px;padding:10px 14px;border:1px dashed #0067ac;border-radius:8px;background:#e2f3ea}
     #content .sgma-senha code{font-size:17px;font-weight:700;letter-spacing:.06em}
     #content .sgma-senha small{flex-basis:100%;color:#52677a}
-    #content .sgma-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
-    #content .sgma-chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid #d6e1ea;border-radius:999px;background:#fff;color:#1c3042;font-size:12.5px;cursor:pointer}
-    #content .sgma-chip span{font-weight:700;color:#0067ac}
-    #content .sgma-chip[aria-pressed="true"]{background:#0067ac;border-color:#0067ac;color:#fff}
-    #content .sgma-chip[aria-pressed="true"] span{color:#fff}
-    #content .sgma-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
-    #content .sgma-barra input[type=search]{flex:1 1 260px}
-    #content .sgma-barra select{flex:0 1 320px}
-    #content #sgmaTotal{margin-left:auto;font-size:12.5px;color:#52677a}
     #content .sgma-novo-form{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin:0 0 12px;padding:10px 12px;border:1px solid #0067ac;border-radius:8px;background:#e3f0fa}
     #content .sgma-novo-form .sgma-campo{min-width:220px}
     #content .sgma-check{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;margin-bottom:8px;white-space:nowrap}
     #content .sgma-check input{width:auto}
-    #content .sgma-tabela td{vertical-align:top}
-    #content .sgma-tabela input[type=text],#content .sgma-tabela select{width:100%;min-width:150px}
-    #content .sgma-tabela td:first-child input{min-width:240px}
-    #content .sgma-tabela label{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
-    #content .sgma-tabela [data-k="motivo"]{margin-top:4px}
     #content .sgma-selo{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:4px;background:#eaf0f5;color:#52677a;white-space:nowrap}
     #content .sgma-novo{background:#fdf0dd;color:#9a5208}
     #content tr.sgma-alterada td{background:#e3f0fa}
@@ -164,7 +185,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // gravavam no navegador). A interface só mostra e PEDE; quem lê e grava no banco é a página
   // principal, que confere o perfil gestor. Todo texto vindo do banco é escapado aqui.
   const adm = { secao: 'acessos', acessos: null, areas: null, msg: '', erro: false, senha: null,
-    filtro: '', busca: '', novoAberto: false, ocupado: false, pedido: { acessos: false, areas: false } };
+    area: '', cat: '', busca: '', ajuda: false, novoAberto: false, ocupado: false, pedido: { acessos: false, areas: false } };
   const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dataBr = iso => { const t = String(iso ?? '').slice(0, 10).split('-'); return t.length === 3 ? `${t[2]}/${t[1]}/${t[0]}` : ''; };
   const normA = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -190,11 +211,21 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     } catch {}
   }
 
+  // V55.45 — telas mais compactas, no padrão da tela de Planejamento: título numa linha com a
+  // ação à direita, explicação no "?", faixa de números clicáveis e um cartão de filtros.
+  const cabecalho = (titulo, ajuda, acao = '') => `<div class="sgma-head"><div><span class="sectionlabel">ADMINISTRAÇÃO</span>` +
+    `<h2>${titulo} <button type="button" class="sgma-ajuda" data-sgma-ajuda aria-expanded="${adm.ajuda}" aria-label="O que é esta página">?</button></h2></div>${acao}</div>` +
+    `<p class="sgma-ajuda-texto" ${adm.ajuda ? '' : 'hidden'}>${ajuda}</p>` + avisoAdm();
+  const kpi = (rotulo, n, filtro, cor = '') => `<button type="button" class="sgma-kpi ${cor}" ${filtro != null ? `data-sgma-cat="${filtro}" aria-pressed="${adm.cat === filtro}"` : 'disabled'}>` +
+    `<span>${rotulo}</span><b>${n}</b></button>`;
+
   function viewAcessos() {
     const d = adm.acessos;
-    let html = `<div class="v42-pagehead"><div><span class="sectionlabel">ADMINISTRAÇÃO</span><h2>Acessos ao SGM</h2>` +
-      `<p>Pedidos de acesso, perfis e escopos de cada usuário. O que é salvo aqui vale na hora para todos.</p></div></div>` + avisoAdm();
-    if (!d) return html + panel('Acessos', '<p class="sub">Carregando os usuários do banco…</p>');
+    let html = cabecalho('Acessos ao SGM', 'Pedidos de acesso, perfis e escopos de cada usuário. O que é salvo aqui vale na hora para todos. Desativar e redefinir senha pedem dois cliques, para evitar engano.');
+    if (!d) return `<div id="sgmAdmin">${html}${panel('Acessos', '<p class="sub">Carregando os usuários do banco…</p>')}</div>`;
+    const usuarios = d.usuarios || [], pendentes = d.pendentes || [];
+    html += `<div class="sgma-kpis">${kpi('PEDIDOS PENDENTES', pendentes.length, null, pendentes.length ? 'sgma-kpi--alerta' : '')}` +
+      `${kpi('USUÁRIOS ATIVOS', usuarios.filter(u => u.active).length, null)}${kpi('DESATIVADOS', usuarios.filter(u => !u.active).length, null)}</div>`;
     if (adm.senha) {
       html += `<div class="sgma-senha"><span>Senha provisória de <b>${h(adm.senha.nome)}</b>:</span><code>${h(adm.senha.senha)}</code>` +
         `<button type="button" class="secondary" data-sgma-copiar>Copiar</button><small>Passe para ${h(adm.senha.nome)} (${h(adm.senha.email)}). ` +
@@ -204,84 +235,97 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const perfis = meta.perfis || {};
     const grade = (id, marcados) => `<table class="sgma-grade"><tr><th>Oficina</th>${(meta.equipes || []).map(e => `<th>${h(e)}</th>`).join('')}</tr>` +
       (meta.oficinas || []).map(o => `<tr><th>${h(o)}</th>${(meta.equipes || []).map(e => `<td><input type="checkbox" data-sgma-escopo="${h(id)}" data-team="${h(e)}" data-office="${h(o)}" aria-label="${h(e)} · ${h(o)}" ${marcados.has(e + '|' + o) ? 'checked' : ''}></td>`).join('')}</tr>`).join('') + '</table>';
-    const pend = (d.pendentes || []).map(p => {
-      const pedido = new Set((p.requested_offices || []).flatMap(o => (p.requested_team ? [p.requested_team] : (meta.equipes || [])).map(e => e + '|' + o)));
-      const opcoes = (p.perfis_permitidos || []).map(v => `<option value="${h(v)}" ${v === p.perfil_sugerido ? 'selected' : ''}>${h(perfis[v] || v)}</option>`).join('');
-      return `<div class="sgma-cartao" data-sgma-pedido="${h(p.request_id)}"><div class="sgma-linha"><b>${h(p.full_name)}</b><span>${h(p.email)}</span><small>pedido em ${h(dataBr(p.created_at))}</small></div>` +
-        `<p class="sub">Pediu: ${h(perfis[p.requested_role] || p.requested_role)} · ${h(p.requested_team || 'equipe não informada')} · ${h((p.requested_offices || []).join(', ') || 'sem oficina')}${p.note ? ` · “${h(p.note)}”` : ''}</p>` +
-        `<label class="sgma-campo">Perfil a conceder <select data-sgma-perfil>${opcoes}</select></label>` +
-        `<p class="sub">Marque as equipes e oficinas que esta pessoa poderá ver e operar (o gestor vê tudo):</p>${grade(p.request_id, pedido)}` +
-        `<input type="text" maxlength="500" data-sgma-obs placeholder="Observação (obrigatória para recusar)">` +
-        `<div class="sgma-linha"><button type="button" class="action" data-sgma-aprovar="${h(p.request_id)}">Aprovar</button>` +
-        `<button type="button" class="secondary sgma-perigo" data-sgma-recusar="${h(p.request_id)}">Recusar</button></div></div>`;
-    }).join('');
-    html += panel(`Solicitações pendentes (${(d.pendentes || []).length})`, pend || '<p class="sub">Nenhuma solicitação pendente.</p>');
-    const linhas = (d.usuarios || []).map(u => {
+    if (pendentes.length) {
+      html += `<div class="sgma-bloco"><h3>Pedidos pendentes</h3>` + pendentes.map(p => {
+        const pedido = new Set((p.requested_offices || []).flatMap(o => (p.requested_team ? [p.requested_team] : (meta.equipes || [])).map(e => e + '|' + o)));
+        const opcoes = (p.perfis_permitidos || []).map(v => `<option value="${h(v)}" ${v === p.perfil_sugerido ? 'selected' : ''}>${h(perfis[v] || v)}</option>`).join('');
+        return `<div class="sgma-cartao" data-sgma-pedido="${h(p.request_id)}"><div class="sgma-linha"><b>${h(p.full_name)}</b><span>${h(p.email)}</span><small>pedido em ${h(dataBr(p.created_at))}</small></div>` +
+          `<p class="sub">Pediu: ${h(perfis[p.requested_role] || p.requested_role)} · ${h(p.requested_team || 'equipe não informada')} · ${h((p.requested_offices || []).join(', ') || 'sem oficina')}${p.note ? ` · “${h(p.note)}”` : ''}</p>` +
+          `<label class="sgma-campo">Perfil a conceder <select data-sgma-perfil>${opcoes}</select></label>` +
+          `<p class="sub">Equipes e oficinas que esta pessoa poderá ver e operar (o gestor vê tudo):</p>${grade(p.request_id, pedido)}` +
+          `<input type="text" maxlength="500" data-sgma-obs placeholder="Observação (obrigatória para recusar)">` +
+          `<div class="sgma-linha"><button type="button" class="action" data-sgma-aprovar="${h(p.request_id)}">Aprovar</button>` +
+          `<button type="button" class="secondary sgma-perigo" data-sgma-recusar="${h(p.request_id)}">Recusar</button></div></div>`;
+      }).join('') + '</div>';
+    }
+    const linhas = usuarios.map(u => {
       const esc = (u.scopes || []).filter(x => x.active).map(x => `${x.team} · ${x.office}`);
-      const acoes = u.is_self ? '<small>Esta é a sua conta.</small>'
-        : `<button type="button" class="secondary ${u.active ? 'sgma-perigo' : ''}" data-sgma-ativo="${h(u.user_id)}" data-ativar="${u.active ? '0' : '1'}">${u.active ? 'Desativar' : 'Reativar'}</button>` +
-          `<button type="button" class="secondary sgma-perigo" data-sgma-senha="${h(u.user_id)}">Redefinir senha</button>`;
-      return `<tr class="${u.active ? '' : 'sgma-inativo'}"><td><b>${h(u.full_name)}</b><small>${h(u.email)}</small></td><td>${h(perfis[u.role] || u.role)}</td>` +
-        `<td>${u.role === 'gestor' ? 'Todas as equipes e oficinas' : h(esc.join(' | ') || 'Sem equipe/oficina nesta campanha')}</td>` +
-        `<td>${u.active ? 'Ativo' : 'Desativado'}</td><td class="sgma-acoes">${acoes}</td></tr>`;
+      const acoes = u.is_self ? '<small>Sua conta</small>'
+        : `<button type="button" class="sgma-link ${u.active ? 'sgma-perigo' : ''}" data-sgma-ativo="${h(u.user_id)}" data-ativar="${u.active ? '0' : '1'}">${u.active ? 'Desativar' : 'Reativar'}</button>` +
+          `<button type="button" class="sgma-link" data-sgma-senha="${h(u.user_id)}">Redefinir senha</button>`;
+      return `<tr class="${u.active ? '' : 'sgma-inativo'}"><td><b>${h(u.full_name)}</b><small>${h(u.email)}</small></td><td>${h(perfis[u.role] || u.role)}${u.active ? '' : '<small>Desativado</small>'}</td>` +
+        `<td>${u.role === 'gestor' ? 'Todas as equipes e oficinas' : h(esc.join(' | ') || 'Sem equipe/oficina nesta campanha')}</td><td class="sgma-acoes">${acoes}</td></tr>`;
     }).join('');
-    html += panel(`Usuários com perfil (${(d.usuarios || []).length})`, `<div class="v42-tablewrap"><table class="v42-table"><thead><tr><th>Nome / e-mail</th><th>Perfil</th><th>Equipe / oficina</th><th>Situação</th><th>Ação</th></tr></thead><tbody>${linhas}</tbody></table></div>` +
-      '<p class="sub">Desativar e redefinir senha pedem dois cliques, para evitar engano.</p>');
+    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th>Usuário</th><th>Perfil</th><th>Equipe / oficina</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
     return `<div id="sgmAdmin">${html}</div>`;
   }
 
   const areaRotulo = (a, curto) => !a ? 'Sem área' : `Área ${a.id} · ${String(a.campus || '').replace(/^Câmpus\s+/, '')}${curto ? '' : ' · ' + a.quadras}`;
   function predioVisivel(e) {
-    const f = adm.filtro;
+    const f = adm.area, c = adm.cat;
     if (f === 'sem-area' && e.area_id) return false;
-    if (f === 'fora' && e.na_ronda) return false;
-    if (f === 'novos' && e.catalog_building_id) return false;
-    if (f === 'confirmar' && !e.localizacao_a_confirmar) return false;
     if (/^\d{2}$/.test(f) && e.area_id !== f) return false;
+    if (c === 'ronda' && !e.na_ronda) return false;
+    if (c === 'fora' && e.na_ronda) return false;
+    if (c === 'novos' && e.catalog_building_id) return false;
+    if (c === 'confirmar' && !e.localizacao_a_confirmar) return false;
     const t = normA(`${e.nome} ${e.nome_origem || ''} ${e.catalog_building_id || ''}`);
     return normA(adm.busca).split(/\s+/).filter(Boolean).every(p => t.includes(p));
   }
-  function chipsAreas() {
+  function kpisAreas() {
+    const l = adm.areas.edificacoes;
+    return kpi('PRÉDIOS', l.length, '') + kpi('NA RONDA', l.filter(e => e.na_ronda).length, 'ronda') +
+      kpi('FORA DA RONDA', l.filter(e => !e.na_ronda).length, 'fora') +
+      kpi('PRÉDIOS NOVOS', l.filter(e => !e.catalog_building_id).length, 'novos', 'sgma-kpi--alerta') +
+      kpi('A CONFIRMAR', l.filter(e => e.localizacao_a_confirmar).length, 'confirmar', 'sgma-kpi--alerta');
+  }
+  function opcoesFiltroArea() {
     const d = adm.areas, conta = new Map(d.areas.map(a => [a.id, 0])); let sem = 0;
     for (const e of d.edificacoes) { if (conta.has(e.area_id)) conta.set(e.area_id, conta.get(e.area_id) + 1); else sem++; }
-    const chip = (v, t, n) => `<button type="button" class="sgma-chip" data-sgma-filtro="${v}" aria-pressed="${adm.filtro === v}"><b>${t}</b><span>${n}</span></button>`;
-    return chip('', 'Todas', d.edificacoes.length) + d.areas.map(a => chip(a.id, a.id, conta.get(a.id))).join('') + (sem ? chip('sem-area', 'Sem área', sem) : '');
+    return `<option value="">Todas as áreas (${d.edificacoes.length})</option>` +
+      d.areas.map(a => `<option value="${h(a.id)}" ${adm.area === a.id ? 'selected' : ''}>${h(areaRotulo(a))} (${conta.get(a.id)})</option>`).join('') +
+      (sem ? `<option value="sem-area" ${adm.area === 'sem-area' ? 'selected' : ''}>Sem área (${sem})</option>` : '');
   }
   function linhaPredio(e) {
-    const d = adm.areas;
+    const d = adm.areas, ver = predioVisivel(e);
     const opcoes = (e.catalog_building_id ? '<option value="">Sem área</option>' : '') +
       d.areas.map(a => `<option value="${h(a.id)}" title="${h(areaRotulo(a))}" ${a.id === e.area_id ? 'selected' : ''}>${h(areaRotulo(a, true))}</option>`).join('');
-    const selo = e.catalog_building_id ? `<span class="sgma-selo">Catálogo ${h(e.catalog_building_id)}</span>` : '<span class="sgma-selo sgma-novo">Prédio novo</span>';
-    return `<tr data-sgma-id="${h(e.id)}" ${predioVisivel(e) ? '' : 'hidden'}><td><input type="text" maxlength="200" data-k="nome" value="${h(e.nome)}" aria-label="Nome do prédio"></td>` +
+    const info = [e.catalog_building_id ? `<span>Catálogo ${h(e.catalog_building_id)}</span>` : '<span class="sgma-selo sgma-novo">Prédio novo</span>'];
+    if (e.localizacao_a_confirmar) info.push('<span>localização a confirmar</span>');
+    if (!e.na_ronda && e.motivo_fora_ronda) info.push(`<span>fora da ronda: ${h(e.motivo_fora_ronda)}</span>`);
+    if (e.nome_origem && e.nome_origem !== e.nome) info.push(`<span>na apresentação: ${h(e.nome_origem)}</span>`);
+    return `<tr data-sgma-id="${h(e.id)}" ${ver ? '' : 'hidden style="display:none"'}>` +
+      `<td><span class="sgma-nome">${h(e.nome)}</span><div class="sgma-edicao" hidden><input type="text" maxlength="200" data-k="nome" value="${h(e.nome)}" aria-label="Nome do prédio">` +
+      `<label><input type="checkbox" data-k="conf" ${e.localizacao_a_confirmar ? 'checked' : ''}> Localização a confirmar</label></div>` +
+      `<div class="sgma-info">${info.join(' · ')}</div></td>` +
       `<td><select data-k="area_id" aria-label="Área">${opcoes}</select></td>` +
       `<td><label><input type="checkbox" data-k="na_ronda" ${e.na_ronda ? 'checked' : ''}> Na ronda</label>` +
-      `<input type="text" maxlength="300" data-k="motivo" placeholder="Motivo (obrigatório)" value="${h(e.motivo_fora_ronda || '')}" ${e.na_ronda ? 'hidden' : ''}></td>` +
-      `<td><label><input type="checkbox" data-k="conf" ${e.localizacao_a_confirmar ? 'checked' : ''}> A confirmar</label></td>` +
-      `<td>${selo}${e.nome_origem && e.nome_origem !== e.nome ? `<small>Na apresentação: ${h(e.nome_origem)}</small>` : ''}</td>` +
-      `<td><button type="button" class="secondary" data-sgma-salvar disabled>Salvar</button></td></tr>`;
+      `<input type="text" maxlength="300" data-k="motivo" placeholder="Motivo de ficar fora (obrigatório)" value="${h(e.motivo_fora_ronda || '')}" ${e.na_ronda ? 'hidden style="display:none"' : ''}></td>` +
+      `<td class="sgma-acoes"><button type="button" class="sgma-link" data-sgma-editar>Editar</button>` +
+      `<button type="button" class="action" data-sgma-salvar hidden style="display:none">Salvar</button></td></tr>`;
   }
   function viewAreas() {
     const d = adm.areas;
-    let html = `<div class="v42-pagehead"><div><span class="sectionlabel">ADMINISTRAÇÃO</span><h2>Áreas de manutenção</h2>` +
-      `<p>Escolha em qual área fica cada prédio e clique em <b>Salvar</b> na linha. A área vale para as rondas; a equipe das OS continua definida pelo câmpus. ` +
-      `Prédio novo também aparece no Nova OS. Mudar o nome aqui não muda o nome no catálogo das OS.</p></div></div>` + avisoAdm();
+    let html = cabecalho('Áreas de manutenção',
+      'Escolha em qual área fica cada prédio e clique em Salvar na linha. A área vale para as rondas; a equipe das OS continua definida pelo câmpus. ' +
+      'Prédio novo também aparece no Nova OS. Mudar o nome aqui não muda o nome no catálogo das OS.',
+      d ? '<button type="button" class="action" data-sgma-novo>+ Cadastrar prédio</button>' : '');
     if (!d) return `<div id="sgmAdmin">${html}${panel('Áreas', '<p class="sub">Carregando áreas e prédios do banco…</p>')}</div>`;
-    const filtros = `<option value="">Todas as áreas</option>` + d.areas.map(a => `<option value="${h(a.id)}">${h(areaRotulo(a))}</option>`).join('') +
-      [['sem-area', 'Sem área'], ['fora', 'Fora da ronda'], ['novos', 'Prédios novos (fora do catálogo)'], ['confirmar', 'Localização a confirmar']].map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
     const visiveis = d.edificacoes.filter(predioVisivel).length;
-    html += `<div class="sgma-chips" id="sgmaChips">${chipsAreas()}</div>` +
-      `<div class="sgma-barra"><input type="search" data-sgma-busca placeholder="Buscar prédio pelo nome" value="${h(adm.busca)}" aria-label="Buscar prédio">` +
-      `<select data-sgma-filtrosel aria-label="Filtrar">${filtros.replace(`value="${h(adm.filtro)}"`, `value="${h(adm.filtro)}" selected`)}</select>` +
-      `<button type="button" class="action" data-sgma-novo>Cadastrar prédio</button><span id="sgmaTotal">${visiveis} de ${d.edificacoes.length} prédios</span></div>` +
-      `<div class="sgma-novo-form" ${adm.novoAberto ? '' : 'hidden'}><label class="sgma-campo">Nome do prédio novo <input type="text" maxlength="200" id="sgmaNovoNome" placeholder="Ex.: Galpão de Pesquisa"></label>` +
-      `<label class="sgma-campo">Área <select id="sgmaNovoArea"><option value="">Escolha a área</option>${d.areas.map(a => `<option value="${h(a.id)}" ${a.id === adm.filtro ? 'selected' : ''}>${h(areaRotulo(a))}</option>`).join('')}</select></label>` +
+    html += `<div class="sgma-kpis" id="sgmaKpis">${kpisAreas()}</div>` +
+      `<div class="sgma-novo-form" ${adm.novoAberto ? '' : 'hidden style="display:none"'}><label class="sgma-campo">Nome do prédio novo <input type="text" maxlength="200" id="sgmaNovoNome" placeholder="Ex.: Galpão de Pesquisa"></label>` +
+      `<label class="sgma-campo">Área <select id="sgmaNovoArea"><option value="">Escolha a área</option>${d.areas.map(a => `<option value="${h(a.id)}" ${a.id === adm.area ? 'selected' : ''}>${h(areaRotulo(a))}</option>`).join('')}</select></label>` +
       `<label class="sgma-check"><input type="checkbox" id="sgmaNovoConf"> Localização a confirmar</label>` +
       `<button type="button" class="action" data-sgma-cadastrar>Cadastrar</button><button type="button" class="secondary" data-sgma-cancelar>Cancelar</button></div>` +
-      `<div class="v42-tablewrap"><table class="v42-table sgma-tabela"><thead><tr><th>Prédio</th><th>Área</th><th>Ronda</th><th>Localização</th><th>Situação</th><th></th></tr></thead>` +
+      `<div class="sgma-filtros"><input type="search" data-sgma-busca placeholder="Buscar prédio" value="${h(adm.busca)}" aria-label="Buscar prédio">` +
+      `<select data-sgma-filtrosel aria-label="Área">${opcoesFiltroArea()}</select>` +
+      `<button type="button" class="secondary" data-sgma-limpar>Limpar filtros</button><span id="sgmaTotal">${visiveis} de ${d.edificacoes.length}</span></div>` +
+      `<div class="sgma-tabelacartao"><table class="sgma-tabela sgma-predios"><thead><tr><th>Prédio</th><th>Área</th><th>Ronda</th><th></th></tr></thead>` +
       `<tbody>${d.edificacoes.map(linhaPredio).join('')}</tbody></table></div>`;
     return `<div id="sgmAdmin">${html}</div>`;
   }
 
+  const mostrar = (el, sim) => { if (!el) return; el.hidden = !sim; el.style.display = sim ? '' : 'none'; };
   const valoresLinha = tr => {
     const v = k => tr.querySelector(`[data-k="${k}"]`);
     const ronda = v('na_ronda').checked;
@@ -292,21 +336,24 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   function conferirLinha(tr) {
     const e = predioPorId(tr.dataset.sgmaId); if (!e) return;
     const a = valoresLinha(tr);
-    tr.querySelector('[data-k="motivo"]').hidden = a.na_ronda;
+    mostrar(tr.querySelector('[data-k="motivo"]'), !a.na_ronda);
     const mudou = a.nome !== e.nome || (a.area_id || null) !== (e.area_id || null) || a.na_ronda !== e.na_ronda ||
       (!a.na_ronda && a.motivo_fora_ronda !== (e.motivo_fora_ronda || '')) || a.localizacao_a_confirmar !== e.localizacao_a_confirmar;
-    tr.querySelector('[data-sgma-salvar]').disabled = !mudou;
+    const salvar = tr.querySelector('[data-sgma-salvar]');
+    mostrar(salvar, mudou); salvar.disabled = false;
+    mostrar(tr.querySelector('[data-sgma-editar]'), !mudou && tr.querySelector('.sgma-edicao').hidden);
     tr.classList.toggle('sgma-alterada', mudou);
   }
   function aplicarFiltroAreas() {
     if (!adm.areas) return;
     let n = 0;
     document.querySelectorAll('#sgmAdmin tr[data-sgma-id]').forEach(tr => {
-      const e = predioPorId(tr.dataset.sgmaId); const ver = e && predioVisivel(e); tr.hidden = !ver; if (ver) n++;
+      const e = predioPorId(tr.dataset.sgmaId); const ver = !!e && predioVisivel(e); mostrar(tr, ver); if (ver) n++;
     });
-    const t = document.getElementById('sgmaTotal'); if (t) t.textContent = `${n} de ${adm.areas.edificacoes.length} prédios`;
-    document.querySelectorAll('#sgmAdmin [data-sgma-filtro]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sgmaFiltro === adm.filtro)));
-    const sel = document.querySelector('#sgmAdmin [data-sgma-filtrosel]'); if (sel) sel.value = adm.filtro;
+    const t = document.getElementById('sgmaTotal'); if (t) t.textContent = `${n} de ${adm.areas.edificacoes.length}`;
+    document.querySelectorAll('#sgmAdmin [data-sgma-cat]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sgmaCat === adm.cat)));
+    const sel = document.querySelector('#sgmAdmin [data-sgma-filtrosel]'); if (sel) sel.value = adm.area;
+    const busca = document.querySelector('#sgmAdmin [data-sgma-busca]'); if (busca && busca.value !== adm.busca) busca.value = adm.busca;
   }
   const marcarMsg = (t, erro = false) => { adm.msg = t; adm.erro = erro; const p = document.getElementById('sgmaMsg'); if (p) { p.textContent = t; p.dataset.erro = String(erro); } };
   const naAdmin = () => typeof tab !== 'undefined' && tab === 19 && ehGestor();
@@ -341,11 +388,22 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       if (!adm[adm.secao]) adm.pedido[adm.secao] = false;   // sem dados (ex.: falha anterior): tenta de novo
       tab = 19; render(); window.scrollTo(0, 0); return;
     }
-    if (adm.ocupado && !('sgmaCopiar' in d) && !('sgmaFiltro' in d)) { marcarMsg('Aguarde: gravando a alteração anterior…'); return; }
+    if ('sgmaAjuda' in d) { adm.ajuda = !adm.ajuda; alvo.setAttribute('aria-expanded', String(adm.ajuda)); mostrar(document.querySelector('#sgmAdmin .sgma-ajuda-texto'), adm.ajuda); return; }
+    if ('sgmaCat' in d) { adm.cat = adm.cat === d.sgmaCat ? '' : d.sgmaCat; aplicarFiltroAreas(); return; }
+    if ('sgmaLimpar' in d) { adm.cat = ''; adm.area = ''; adm.busca = ''; aplicarFiltroAreas(); return; }
+    if ('sgmaEditar' in d) {
+      const tr = alvo.closest('tr'); const ed = tr?.querySelector('.sgma-edicao'); if (!ed) return;
+      mostrar(ed, true); mostrar(tr.querySelector('.sgma-nome'), false); mostrar(alvo, false);
+      ed.querySelector('[data-k="nome"]')?.focus(); return;
+    }
+    if (adm.ocupado && !('sgmaCopiar' in d)) { marcarMsg('Aguarde: gravando a alteração anterior…'); return; }
     if ('sgmaCopiar' in d) { try { navigator.clipboard.writeText(adm.senha?.senha || '').then(() => { alvo.textContent = 'Copiada'; }, () => { alvo.textContent = 'Copie à mão'; }); } catch { alvo.textContent = 'Copie à mão'; } return; }
-    if ('sgmaFiltro' in d) { adm.filtro = d.sgmaFiltro; aplicarFiltroAreas(); return; }
-    if ('sgmaNovo' in d) { adm.novoAberto = !adm.novoAberto; const f = document.querySelector('#sgmAdmin .sgma-novo-form'); if (f) f.hidden = !adm.novoAberto; if (adm.novoAberto) { const sa = document.getElementById('sgmaNovoArea'); if (sa && /^\d{2}$/.test(adm.filtro)) sa.value = adm.filtro; document.getElementById('sgmaNovoNome')?.focus(); } return; }
-    if ('sgmaCancelar' in d) { adm.novoAberto = false; const f = document.querySelector('#sgmAdmin .sgma-novo-form'); if (f) f.hidden = true; return; }
+    if ('sgmaNovo' in d) {
+      adm.novoAberto = !adm.novoAberto; mostrar(document.querySelector('#sgmAdmin .sgma-novo-form'), adm.novoAberto);
+      if (adm.novoAberto) { const sa = document.getElementById('sgmaNovoArea'); if (sa && /^\d{2}$/.test(adm.area)) sa.value = adm.area; document.getElementById('sgmaNovoNome')?.focus(); }
+      return;
+    }
+    if ('sgmaCancelar' in d) { adm.novoAberto = false; mostrar(document.querySelector('#sgmAdmin .sgma-novo-form'), false); return; }
     if ('sgmaCadastrar' in d) {
       const nome = (document.getElementById('sgmaNovoNome')?.value || '').trim().replace(/\s+/g, ' ');
       const area = document.getElementById('sgmaNovoArea')?.value || '';
@@ -395,7 +453,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }, true);
   document.addEventListener('change', ev => {
     if (!ev.target.closest?.('#sgmAdmin')) return;
-    if (ev.target.matches('[data-sgma-filtrosel]')) { adm.filtro = ev.target.value; aplicarFiltroAreas(); return; }
+    if (ev.target.matches('[data-sgma-filtrosel]')) { adm.area = ev.target.value; aplicarFiltroAreas(); return; }
     const tr = ev.target.closest('tr[data-sgma-id]'); if (tr) conferirLinha(tr);
   }, true);
 
@@ -418,11 +476,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (m.secao === 'areas' && m.alvo && !m.novo && document.querySelector(`#sgmAdmin tr[data-sgma-id="${CSS.escape(String(m.alvo))}"]`)) {
       const e = predioPorId(m.alvo), tr = document.querySelector(`#sgmAdmin tr[data-sgma-id="${CSS.escape(String(m.alvo))}"]`);
       if (e) { const t = document.createElement('tbody'); t.innerHTML = linhaPredio(e); tr.replaceWith(t.firstElementChild); }
-      const c = document.getElementById('sgmaChips'); if (c) c.innerHTML = chipsAreas();
+      const k = document.getElementById('sgmaKpis'); if (k) k.innerHTML = kpisAreas();
+      const sel = document.querySelector('#sgmAdmin [data-sgma-filtrosel]'); if (sel) sel.innerHTML = opcoesFiltroArea();
       aplicarFiltroAreas();
       return;
     }
-    if (m.secao === 'areas' && m.novo) { adm.filtro = String(m.novo.area_id || ''); adm.busca = String(m.novo.nome || ''); }
+    if (m.secao === 'areas' && m.novo) { adm.area = String(m.novo.area_id || ''); adm.cat = ''; adm.busca = String(m.novo.nome || ''); }
     render();
   }
   const podeCriarRoteiro = () => ['Gestor','Supervisor'].includes(papelRotulo);
