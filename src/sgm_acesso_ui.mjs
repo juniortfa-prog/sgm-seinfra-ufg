@@ -51,7 +51,7 @@ export function montarSolicitacao(getClient, formEntrar) {
       form.reset();
       mostrar(false);
       $('email').value = dados.email.trim().toLowerCase();
-      marcar($('status'), dados.perfil === 'colaborador'
+      marcar($('status'), ['colaborador', 'tecnico'].includes(dados.perfil)
         ? 'Solicitação enviada. Depois da aprovação da gestão, entre na tela de campo (/campo/) com o seu e-mail e senha.'
         : 'Solicitação enviada. Aguarde a aprovação da gestão; depois entre aqui com o seu e-mail e senha.');
     } catch (error) {

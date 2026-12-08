@@ -7,6 +7,7 @@ import { CAMPAIGN_CODE } from './sgm_data_adapter.mjs';
 import { semanaDe, hojeLocal, montarVisao, listarCampo, relatarCampo, textoPrioridade, nomeDia } from './sgm_campo_dados.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 import { pedirNovaSenha } from './sgm_trocar_senha_ui.mjs';
+import { montarRondaCampo } from './sgm_ronda_campo.mjs';
 
 instalarOlhoSenha();
 
@@ -158,8 +159,19 @@ async function enviar(i, tipo, motivo) {
   } catch (e) { ocupado = false; marcar($('msg'), e.message, true); }
 }
 
+// V55.46 — Técnico de manutenção: a /campo/ mostra "Minhas rondas" no lugar da lista de OS.
+let rondaCampo = null;
+function abrirRonda() {
+  document.body.classList.remove('na-entrada');
+  $('entrada').hidden = true; $('painel').hidden = true; $('ronda').hidden = false; $('sair').hidden = false;
+  clearInterval(timer);
+  rondaCampo ??= montarRondaCampo({ client, raiz: $('ronda') });
+  rondaCampo.abrir();
+}
+
 function abrir() {
   document.body.classList.remove('na-entrada');
+  $('ronda').hidden = true;
   $('entrada').hidden = true; $('painel').hidden = false; $('sair').hidden = false;
   void carregar();
   clearInterval(timer);
@@ -169,7 +181,7 @@ function abrir() {
 function fechar(texto = '') {
   document.body.classList.add('na-entrada');
   clearInterval(timer); dados = null;
-  $('entrada').hidden = false; $('painel').hidden = true; $('sair').hidden = true; $('quem').textContent = ''; $('avatar').textContent = '';
+  $('entrada').hidden = false; $('painel').hidden = true; $('ronda').hidden = true; $('ronda').replaceChildren(); $('sair').hidden = true; $('quem').textContent = ''; $('avatar').textContent = '';
   $('trocaSenha').hidden = true; $('trocaSenha').replaceChildren(); $('entrar').hidden = false;
   marcar($('msgLogin'), texto, !!texto);
 }
@@ -193,7 +205,7 @@ $('entrar').addEventListener('submit', async ev => {
 async function entrarComSessao() {
   const r = await client.rpc('sgm_meu_acesso');
   const s = r.data ?? {};
-  if (!s.profile_active || !['colaborador', 'encarregado', 'supervisor', 'gestor'].includes(s.role)) {
+  if (!s.profile_active || !['colaborador', 'encarregado', 'supervisor', 'gestor', 'tecnico'].includes(s.role)) {
     await client.auth.signOut({ scope: 'local' });
     fechar(s.request_status === 'pendente' ? 'Seu acesso ainda aguarda a aprovação da gestão.'
       : s.request_status === 'recusado' ? `Seu pedido foi recusado${s.decision_note ? `: ${s.decision_note}` : ''}.`
@@ -207,7 +219,7 @@ async function entrarComSessao() {
     await pedirNovaSenha(caixa, client);
     caixa.hidden = true; $('entrar').hidden = false;
   }
-  abrir();
+  if (s.role === 'tecnico') abrirRonda(); else abrir();
 }
 $('sair').addEventListener('click', async () => { try { await client.auth.signOut({ scope: 'local' }); } finally { fechar(); } });
 

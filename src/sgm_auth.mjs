@@ -31,6 +31,9 @@ export async function abrirConsulta(client, email, password, loadBase = carregar
   if (profile.data.role === 'colaborador') {
     throw Error('Seu perfil é Colaborador: as OS do dia ficam na tela de campo, no endereço /campo/.');
   }
+  if (profile.data.role === 'tecnico') {
+    throw Error('Seu perfil é Técnico de manutenção: as rondas ficam na tela de campo, no endereço /campo/.');
+  }
   if (antesDaBase) await antesDaBase(client, profile.data.role);
   return { role: profile.data.role, ...(await loadBase(client)) };
 }
