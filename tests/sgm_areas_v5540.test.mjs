@@ -101,6 +101,9 @@ test('V55.41: Acessos e Áreas abrem pela Administração da interface, não pel
   // V55.42: para o gestor, o Painel administrativo é só os dois cartões (sem os cadastros do protótipo).
   assert.match(ponte, /if \(!ehGestor\(\)\) return adminOriginal\(\.\.\.args\);/);
   assert.ok(!ponte.includes('são do protótipo'));
+  // V55.43: os dois também aparecem no menu da aba Administração, por textContent.
+  assert.match(ponte, /document\.querySelector\('\.nav-secondary'\)/);
+  assert.match(ponte, /b\.dataset\.sgmPainel = id; b\.textContent = rotulo;/);
   assert.ok(ponte.includes('data-sgm-painel="${id}"') && ponte.includes("const PAINEIS_ADMIN = ['acessos', 'areas']"));
   assert.match(ponte, /if \(ehGestor\(\) && PAINEIS_ADMIN\.includes\(b\.dataset\.sgmPainel\)\) enviar\(\{ type: 'SGM_OP_ABRIR_PAINEL'/);
   // Página principal: abre só para o gestor e só os dois painéis conhecidos.

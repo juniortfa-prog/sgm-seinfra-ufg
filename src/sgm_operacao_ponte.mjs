@@ -131,6 +131,19 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const adminOriginal = v42AdminView;
     v42AdminView = (...args) => {
       if (!ehGestor()) return adminOriginal(...args);
+      // V55.43 — Acessos e Áreas também ficam no menu da aba (ao lado de "Painel administrativo").
+      // O menu já foi desenhado neste render; os botões só pedem à página principal que abra o painel.
+      try {
+        const menu = document.querySelector('.nav-secondary');
+        if (menu && !menu.querySelector('[data-sgm-painel]')) {
+          for (const [id, rotulo, dica] of [['acessos', 'Acessos', 'Pedidos de acesso e usuários do SGM'],
+            ['areas', 'Áreas de manutenção', 'Em qual área fica cada prédio e cadastro de prédio novo']]) {
+            const b = document.createElement('button');
+            b.type = 'button'; b.dataset.sgmPainel = id; b.textContent = rotulo; b.title = dica;
+            menu.append(b);
+          }
+        }
+      } catch {}
       const cartao = (id, titulo, texto, botao) => `<div class="sgm-admin-cartao"><h3>${titulo}</h3><p>${texto}</p>` +
         `<button type="button" class="action" data-sgm-painel="${id}">${botao}</button></div>`;
       return `<div class="v42-pagehead"><div><span class="sectionlabel">ADMINISTRAÇÃO</span><h2>Administração do SGM</h2>` +
