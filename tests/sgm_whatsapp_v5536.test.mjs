@@ -33,3 +33,11 @@ test('link do WhatsApp: só a mensagem, com o roteiro no formato curto', () => {
   assert.equal(decodeURIComponent(linkWhatsApp('x'.repeat(5000)).split('text=')[1]).length, 4000);
   assert.equal(linkWhatsApp(undefined), 'https://wa.me/?text=');
 });
+
+test('V55.39: supervisor, encarregado e secretaria chegam à tela da OT (Ordens de trabalho)', () => {
+  const m = ponte.match(/const MENU = \{([\s\S]*?)\n  \};/)[1];
+  for (const papel of ['Supervisor', 'Encarregado', "'Secretaria de OS'"]) {
+    const linha = m.split('\n').find(l => l.trim().startsWith(papel));
+    assert.ok(linha && /\b15\b/.test(linha), papel);
+  }
+});
