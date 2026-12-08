@@ -124,18 +124,21 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const ehGestor = () => papelRotulo === 'Gestor';
   // V55.41 — Administração (gestor): Acessos e Áreas de manutenção saem da barra de cima e
   // abrem pelo Painel administrativo. Quem abre os painéis é a página principal (eles gravam por RPC).
+  // V55.42 — o Painel administrativo mostra só esses dois cartões: os cadastros do protótipo
+  // (Usuários, Permissões, Auditoria, Importação) gravavam só no navegador e já estavam bloqueados.
   const PAINEIS_ADMIN = ['acessos', 'areas'];
   try {
     const adminOriginal = v42AdminView;
     v42AdminView = (...args) => {
-      const html = adminOriginal(...args);
-      if (!ehGestor()) return html;
+      if (!ehGestor()) return adminOriginal(...args);
       const cartao = (id, titulo, texto, botao) => `<div class="sgm-admin-cartao"><h3>${titulo}</h3><p>${texto}</p>` +
         `<button type="button" class="action" data-sgm-painel="${id}">${botao}</button></div>`;
-      return panel('Administração do SGM (gravação no banco)', `<div class="sgm-admin-nuvem">` +
+      return `<div class="v42-pagehead"><div><span class="sectionlabel">ADMINISTRAÇÃO</span><h2>Administração do SGM</h2>` +
+        `<p>Usuários do sistema e áreas de manutenção. Tudo o que é salvo aqui vale para todos, na hora.</p></div></div>` +
+        `<div class="sgm-admin-nuvem">` +
         cartao('acessos', 'Acessos ao SGM', 'Pedidos de acesso pendentes, perfis, equipes e oficinas de cada usuário, desativação e redefinição de senha.', 'Abrir Acessos') +
         cartao('areas', 'Áreas de manutenção', 'Em qual área fica cada prédio, prédios fora da ronda e cadastro de prédio novo (que também aparece no Nova OS).', 'Abrir Áreas de manutenção') +
-        `</div><p class="sub">Os cadastros logo abaixo (Usuários, Permissões, Auditoria e Importação) são do protótipo e ficam só neste navegador.</p>`) + html;
+        `</div>`;
     };
   } catch {}
   document.addEventListener('click', ev => {

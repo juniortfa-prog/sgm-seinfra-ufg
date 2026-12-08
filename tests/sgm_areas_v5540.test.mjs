@@ -98,6 +98,9 @@ test('V55.41: Acessos e Áreas abrem pela Administração da interface, não pel
   assert.ok(!/innerHTML/.test(ui));
   // Interface: cartões no Painel administrativo, só para o gestor, pedindo à página principal.
   assert.match(ponte, /v42AdminView = \(\.\.\.args\) =>/);
+  // V55.42: para o gestor, o Painel administrativo é só os dois cartões (sem os cadastros do protótipo).
+  assert.match(ponte, /if \(!ehGestor\(\)\) return adminOriginal\(\.\.\.args\);/);
+  assert.ok(!ponte.includes('são do protótipo'));
   assert.ok(ponte.includes('data-sgm-painel="${id}"') && ponte.includes("const PAINEIS_ADMIN = ['acessos', 'areas']"));
   assert.match(ponte, /if \(ehGestor\(\) && PAINEIS_ADMIN\.includes\(b\.dataset\.sgmPainel\)\) enviar\(\{ type: 'SGM_OP_ABRIR_PAINEL'/);
   // Página principal: abre só para o gestor e só os dois painéis conhecidos.
