@@ -255,16 +255,19 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     const meta = d.meta || {};
     const perfis = meta.perfis || {};
-    const grade = (id, marcados) => `<table class="sgma-grade"><tr><th>Oficina</th>${(meta.equipes || []).map(e => `<th>${h(e)}</th>`).join('')}</tr>` +
+    // V55.47: rótulo com o campus de cada equipe (o valor gravado continua "Equipe 1"/"Equipe 2").
+    const CAMPUS_EQ = { 'Equipe 1': 'Equipe 1 · Colemar', 'Equipe 2': 'Equipe 2 · Samambaia' };
+    const grade = (id, marcados) => `<table class="sgma-grade"><tr><th>Oficina</th>${(meta.equipes || []).map(e => `<th>${h(CAMPUS_EQ[e] || e)}</th>`).join('')}</tr>` +
       (meta.oficinas || []).map(o => `<tr><th>${h(o)}</th>${(meta.equipes || []).map(e => `<td><input type="checkbox" data-sgma-escopo="${h(id)}" data-team="${h(e)}" data-office="${h(o)}" aria-label="${h(e)} · ${h(o)}" ${marcados.has(e + '|' + o) ? 'checked' : ''}></td>`).join('')}</tr>`).join('') + '</table>';
     if (pendentes.length) {
       html += `<div class="sgma-bloco"><h3>Pedidos pendentes</h3>` + pendentes.map(p => {
         const pedido = new Set((p.requested_offices || []).flatMap(o => (p.requested_team ? [p.requested_team] : (meta.equipes || [])).map(e => e + '|' + o)));
         const opcoes = (p.perfis_permitidos || []).map(v => `<option value="${h(v)}" ${v === p.perfil_sugerido ? 'selected' : ''}>${h(perfis[v] || v)}</option>`).join('');
         return `<div class="sgma-cartao" data-sgma-pedido="${h(p.request_id)}"><div class="sgma-linha"><b>${h(p.full_name)}</b><span>${h(p.email)}</span><small>pedido em ${h(dataBr(p.created_at))}</small></div>` +
-          `<p class="sub">Pediu: ${h(perfis[p.requested_role] || p.requested_role)} · ${h(p.requested_team || 'equipe não informada')} · ${h((p.requested_offices || []).join(', ') || 'sem oficina')}${p.note ? ` · “${h(p.note)}”` : ''}</p>` +
+          `<p class="sub">Pediu: ${h(perfis[p.requested_role] || p.requested_role)}${p.requested_role === 'tecnico' ? ' · serviços gerais' : ` · ${h(p.requested_team || 'equipe não informada')} · ${h((p.requested_offices || []).join(', ') || 'sem oficina')}`}${p.note ? ` · “${h(p.note)}”` : ''}</p>` +
           `<label class="sgma-campo">Perfil a conceder <select data-sgma-perfil>${opcoes}</select></label>` +
-          `<p class="sub">Equipes e oficinas que esta pessoa poderá ver e operar (o gestor vê tudo). Técnico de manutenção não usa equipe nem oficina: depois de aprovar, escolha a área dele em Áreas de manutenção.</p>${grade(p.request_id, pedido)}` +
+          `<div data-sgma-escopos ${p.perfil_sugerido === 'tecnico' ? 'hidden style="display:none"' : ''}><p class="sub">Equipes e oficinas que esta pessoa poderá ver e operar (o gestor vê tudo).</p>${grade(p.request_id, pedido)}</div>` +
+          `<p class="sub" data-sgma-nota-tec ${p.perfil_sugerido === 'tecnico' ? '' : 'hidden style="display:none"'}>Técnico de manutenção faz serviços gerais: não usa equipe nem oficina. Depois de aprovar, escolha a área dele em Áreas de manutenção.</p>` +
           `<input type="text" maxlength="500" data-sgma-obs placeholder="Observação (obrigatória para recusar)">` +
           `<div class="sgma-linha"><button type="button" class="action" data-sgma-aprovar="${h(p.request_id)}">Aprovar</button>` +
           `<button type="button" class="secondary sgma-perigo" data-sgma-recusar="${h(p.request_id)}">Recusar</button></div></div>`;
@@ -276,7 +279,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         : `<button type="button" class="sgma-link ${u.active ? 'sgma-perigo' : ''}" data-sgma-ativo="${h(u.user_id)}" data-ativar="${u.active ? '0' : '1'}">${u.active ? 'Desativar' : 'Reativar'}</button>` +
           `<button type="button" class="sgma-link" data-sgma-senha="${h(u.user_id)}">Redefinir senha</button>`;
       return `<tr class="${u.active ? '' : 'sgma-inativo'}"><td><b>${h(u.full_name)}</b><small>${h(u.email)}</small></td><td>${h(perfis[u.role] || u.role)}${u.active ? '' : '<small>Desativado</small>'}</td>` +
-        `<td>${u.role === 'gestor' ? 'Todas as equipes e oficinas' : h(esc.join(' | ') || 'Sem equipe/oficina nesta campanha')}</td><td class="sgma-acoes">${acoes}</td></tr>`;
+        `<td>${u.role === 'gestor' ? 'Todas as equipes e oficinas' : u.role === 'tecnico' ? 'Serviços gerais · área em Áreas de manutenção' : h(esc.join(' | ') || 'Sem equipe/oficina nesta campanha')}</td><td class="sgma-acoes">${acoes}</td></tr>`;
     }).join('');
     html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th>Usuário</th><th>Perfil</th><th>Equipe / oficina</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
     return `<div id="sgmAdmin">${html}</div>`;
@@ -465,7 +468,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     const cartao = alvo.closest('[data-sgma-pedido]');
     if (d.sgmaAprovar && cartao) {
-      const escopos = [...cartao.querySelectorAll('[data-sgma-escopo]:checked')].map(c => ({ team: c.dataset.team, office: c.dataset.office }));
+      const tec = cartao.querySelector('[data-sgma-perfil]')?.value === 'tecnico';
+      const escopos = tec ? [] : [...cartao.querySelectorAll('[data-sgma-escopo]:checked')].map(c => ({ team: c.dataset.team, office: c.dataset.office }));
       marcarMsg('Gravando a aprovação…');
       pedirAdmin('decidir', { request_id: d.sgmaAprovar, decisao: 'aprovar', perfil: cartao.querySelector('[data-sgma-perfil]')?.value || '', escopos, obs: cartao.querySelector('[data-sgma-obs]')?.value || '' });
       return;
@@ -495,6 +499,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   document.addEventListener('change', ev => {
     if (!ev.target.closest?.('#sgmAdmin')) return;
     if (ev.target.matches('[data-sgma-filtrosel]')) { adm.area = ev.target.value; aplicarFiltroAreas(); return; }
+    if (ev.target.matches('[data-sgma-perfil]')) {
+      const c = ev.target.closest('[data-sgma-pedido]'), tec = ev.target.value === 'tecnico';
+      const esc = c?.querySelector('[data-sgma-escopos]'), nota = c?.querySelector('[data-sgma-nota-tec]');
+      if (esc) { esc.hidden = tec; esc.style.display = tec ? 'none' : ''; }
+      if (nota) { nota.hidden = !tec; nota.style.display = tec ? '' : 'none'; }
+      return;
+    }
     if (ev.target.matches('[data-sgma-tec]')) {
       if (adm.ocupado) { marcarMsg('Aguarde: gravando a alteração anterior…'); return; }
       marcarMsg('Gravando o técnico da área…');
