@@ -21,6 +21,8 @@ function integracaoInicio(inicio) {
 }
 
 // opcoes.inicio: data de início gravada no banco (V55.14), já validada.
+export const EMAIL_SUGESTOES = 'junior_martins@ufg.br';
+
 export function documentoV55(template, base, role, opcoes = {}) {
   const roleLabel = Object.hasOwn(rolesV55, role) && rolesV55[role];
   if (!roleLabel || !base?.rows?.length) throw Error('SGM: base autorizada indisponível');
@@ -41,7 +43,9 @@ export function documentoV55(template, base, role, opcoes = {}) {
   const doc = template
     .replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="${policy}">`)
     .replace(placeholder, (_, start, _empty, end) => start + data + end)
-    .replace('Base local · 09/11/2026', 'Fonte: PostgreSQL · 09/11/2026');
+    .replace('Base local · 09/11/2026', 'Fonte: PostgreSQL · 09/11/2026')
+    // V55.38 — destinatário de "Sugestões e críticas" (no original, um endereço de exemplo).
+    .replaceAll('contato-nao-configurado@example.invalid', EMAIL_SUGESTOES);
   // V55.35 — camada do design system por último, para valer sobre as variáveis antigas da V55.
   const estilo = typeof opcoes.estilo === 'string' ? opcoes.estilo : '';
   if (!estilo) return doc;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { documentoV55 } from '../src/sgm_v55_boot.mjs';
+import { documentoV55, EMAIL_SUGESTOES } from '../src/sgm_v55_boot.mjs';
 
 const ler = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const tokens = ler('src/sgm_tokens.css');
@@ -44,4 +44,12 @@ test('camada V55: remapeia as variáveis antigas para o design system', () => {
     assert.ok(src.includes(`'${k}': '${v}'`), k);
   }
   for (const f of ['Regular', 'SemiBold', 'Bold', 'ExtraBold']) assert.ok(src.includes(`./fontes/Inter-${f}.woff?inline`), f);
+});
+
+test('V55.38: Sugestões e críticas vão para o e-mail configurado', () => {
+  assert.equal(EMAIL_SUGESTOES, 'junior_martins@ufg.br');
+  const template = '<html><head></head><body><script>const dest=\'contato-nao-configurado@example.invalid\'</script><p>contato-nao-configurado@example.invalid</p><script id="data" type="application/json">{"rows":[]}</script></body></html>';
+  const doc = documentoV55(template, { refdate: '2026-11-09', rows: [{ id: 'M-1' }] }, 'gestor');
+  assert.ok(!doc.includes('example.invalid'));
+  assert.equal(doc.split('junior_martins@ufg.br').length - 1, 2);
 });

@@ -92,6 +92,30 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
   const curto = (p, id) => `${p}-${String(id).slice(0,8).toUpperCase()}`;
   const enviar = msg => window.parent.postMessage({ ...msg, canal: canalEsperado }, origemConfiavel);
+  // V55.36/37 — links externos (WhatsApp, Gmail): a aba aberta daqui herdaria o isolamento do iframe
+  // e esses sites recusam (ERR_BLOCKED_BY_RESPONSE). O link vai para a página principal, que confere o
+  // endereço e abre uma aba normal.
+  const linkExterno = url => {
+    try {
+      const u = new URL(String(url ?? ''), 'https://sgm.invalid/');
+      return u.protocol === 'https:' && ['wa.me', 'api.whatsapp.com', 'mail.google.com'].includes(u.hostname) ? u.href : null;
+    } catch { return null; }
+  };
+  try {
+    const abrirJanela = window.open.bind(window);
+    window.open = function (url, ...resto) {
+      const ext = linkExterno(url);
+      if (ext) { enviar({ type: 'SGM_OP_ABRIR_LINK', url: ext.slice(0, 8000) }); return { closed: false, close() {} }; }
+      return abrirJanela(url, ...resto);
+    };
+  } catch {}
+  document.addEventListener('click', ev => {
+    const a = ev.target.closest?.('a[href]');
+    const ext = a && linkExterno(a.getAttribute('href'));
+    if (!ext) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    enviar({ type: 'SGM_OP_ABRIR_LINK', url: ext.slice(0, 8000) });
+  }, true);
   const ehGestor = () => papelRotulo === 'Gestor';
   const podeCriarRoteiro = () => ['Gestor','Supervisor'].includes(papelRotulo);
   const podeMover = () => ['Gestor','Supervisor','Encarregado'].includes(papelRotulo);
@@ -518,6 +542,15 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     enviar({ type: 'SGM_OP_MOVER_DIA', movimento: { workOrderId: ot, date: d.dia, expectedRevision: item.revision, semRoteiro: !item.routeId } });
   }, true);
 
+  // V55.37 — "Conferir roteiros do 1º dia": só navega para a Agenda daquele dia. O original também
+  // gerava programação automática no navegador, o que não vale com o banco.
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest?.('[data-v47-go-day]');
+    if (!b) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    try { v42Day = b.dataset.v47GoDay; v42Team = ''; v42Office = ''; v42Goto(17); } catch {}
+  }, true);
+
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
@@ -532,7 +565,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     !!el.closest('[data-v546-list],[data-v546-page],[data-v546-clear],[data-v542-collapse],[data-v542-pane],[data-v542-section]') ||
     !!el.closest('[data-v55-section],[data-v55-search],[data-v55-page],[data-v55-openlocation],[data-v55-print],[data-v55-csv]') ||
     // V55.33 — relatório semanal: impressão e troca de semana (somente leitura):
-    !!el.closest('#printWeekly,#printPrev,#printNext')
+    !!el.closest('#printWeekly,#printPrev,#printNext') ||
+    // V55.37 — ajuda, manuais, filtros, exportar, paginação, links de consulta, Fluxos e Sugestões
+    // (só mostram informação; nada disso grava):
+    !!el.closest('.help-trigger,#v52Help,[data-manual-context],[data-guide-open],#v52FilterToggle,#reset,#export,#v33Exec') ||
+    !!el.closest('#toggleRank,[data-group],[data-d],[data-id],#prev,#next,#execPrev,#execNext,#reviewBtn,#sdiSearchButton') ||
+    !!el.closest('#v548-open-balance,[data-v549-open],[data-perf-building],[data-map-team],.sgm-frentes-mais,[data-sgm-semanal],[data-v42-pending]') ||
+    !!el.closest('[data-sf-role],[data-sf-step],[data-sf-go],[data-sf-prev],[data-sf-next],#seinfraFeedbackOpen,#seinfraFeedbackModal')
   );
   document.addEventListener('click', ev => {
     const c = ev.target.closest?.('button,a,input[type="submit"]');
