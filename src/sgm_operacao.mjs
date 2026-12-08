@@ -128,6 +128,19 @@ async function receberInicio(dados) {
   }
 }
 
+// V55.36 — abre o WhatsApp numa aba normal (fora do iframe isolado), só com a mensagem pronta.
+function linkWhatsApp(texto) {
+  // Código interno do roteiro (UUID) no formato curto das telas: ROT-9A8188D3.
+  const t = String(texto ?? '').slice(0, 4000)
+    .replace(/\b([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, (_, p) => `ROT-${p.toUpperCase()}`);
+  return 'https://wa.me/?text=' + encodeURIComponent(t);
+}
+function abrirWhatsApp(texto) {
+  const janela = window.open(linkWhatsApp(texto), '_blank');
+  if (janela) { try { janela.opener = null; } catch {} return; }
+  avisar('O navegador bloqueou a aba do WhatsApp. Permita pop-ups para este site e clique de novo em Compartilhar.', true);
+}
+
 window.addEventListener('message', ev => {
   const s = sessao;
   if (!s || ev.source !== s.frame.contentWindow || ev.origin !== 'null') return;
@@ -137,6 +150,7 @@ window.addEventListener('message', ev => {
   if (m.type === 'SGM_OP_FRAME_PRONTO') postar({ type: 'SGM_OP_PROGRAMACAO', pacote: s.pacote });
   else if (m.type === 'SGM_OP_PRONTO') avisar(`${rolesV55[s.role]} · ${resumo()} · gravação no banco (nuvem).`);
   else if (m.type === 'SGM_OP_ERRO') avisar(`A interface não conseguiu montar a programação: ${m.mensagem}`, true);
+  else if (m.type === 'SGM_OP_WHATSAPP') abrirWhatsApp(m.texto);
   else if (m.type === 'SGM_OP_MOVER_DIA') {
     void executar('Gravando a movimentação no banco…', async () => {
       const r = await moverOtParaDia(client, s.campaignId, m.movimento);
@@ -204,6 +218,7 @@ async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote,
   const frame = document.createElement('iframe');
   frame.title = 'SGM V55.14 — operação com banco';
   frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups allow-downloads');
+  frame.allow = 'web-share'; // V55.36 — no celular, "Compartilhar" envia o PDF direto para o WhatsApp
   frame.referrerPolicy = 'no-referrer';
   frame.srcdoc = html;
   sessao = { geracao: tentativa, campaignId, role: aberto.role, frame, canal, periodo, pacote, inicio,

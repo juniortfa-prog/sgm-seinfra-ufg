@@ -92,6 +92,21 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
   const curto = (p, id) => `${p}-${String(id).slice(0,8).toUpperCase()}`;
   const enviar = msg => window.parent.postMessage({ ...msg, canal: canalEsperado }, origemConfiavel);
+  // V55.36 — WhatsApp: a aba aberta daqui herdaria o isolamento do iframe e o WhatsApp recusa
+  // (ERR_BLOCKED_BY_RESPONSE). O link do WhatsApp vai para a página principal, que abre uma aba normal.
+  try {
+    const abrirJanela = window.open.bind(window);
+    window.open = function (url, ...resto) {
+      try {
+        const u = new URL(String(url ?? ''), 'https://sgm.invalid/');
+        if (u.protocol === 'https:' && (u.hostname === 'wa.me' || u.hostname === 'api.whatsapp.com')) {
+          enviar({ type: 'SGM_OP_WHATSAPP', texto: String(u.searchParams.get('text') ?? '').slice(0, 4000) });
+          return { closed: false, close() {} };
+        }
+      } catch {}
+      return abrirJanela(url, ...resto);
+    };
+  } catch {}
   const ehGestor = () => papelRotulo === 'Gestor';
   const podeCriarRoteiro = () => ['Gestor','Supervisor'].includes(papelRotulo);
   const podeMover = () => ['Gestor','Supervisor','Encarregado'].includes(papelRotulo);
