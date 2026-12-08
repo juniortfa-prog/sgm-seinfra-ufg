@@ -16,7 +16,7 @@ import { montarSolicitacao, montarPainelAcessos } from './sgm_acesso_ui.mjs';
 import { montarRelatorioSemana } from './sgm_relatorio_ui.mjs';
 import { montarConferenciaCampo } from './sgm_conferencia_ui.mjs';
 import { montarCadastroOS } from './sgm_os_nova_ui.mjs';
-import { montarAreasManutencao } from './sgm_areas_ui.mjs';
+import { executarAdmin } from './sgm_admin_nuvem.mjs';
 import { carregarBaseSgm } from './sgm_data_adapter.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 
@@ -36,8 +36,9 @@ const campo = montarConferenciaCampo({ getClient: () => client, getSessao: () =>
   aoMudar: () => recarregar() });
 const cadastro = montarCadastroOS({ getClient: () => client, getSessao: () => sessao, hoje: () => hojeISO(),
   avisar: t => avisar(t), aoCadastrar: () => recarregarBase() });
-const areasManutencao = montarAreasManutencao({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t) });
-const painel = montarPainelAcessos({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t) });
+// V55.44 — o botão Acessos (só aparece com pedido pendente) leva à aba Administração → Acessos.
+const painel = montarPainelAcessos({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t),
+  aoAbrir: () => postar({ type: 'SGM_OP_IR_ADMIN', secao: 'acessos' }) });
 
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const br = iso => iso ? iso.split('-').reverse().join('/') : '';
@@ -164,10 +165,14 @@ window.addEventListener('message', ev => {
   else if (m.type === 'SGM_OP_PRONTO') avisar(`${rolesV55[s.role]} · ${resumo()} · gravação no banco (nuvem).`);
   else if (m.type === 'SGM_OP_ERRO') avisar(`A interface não conseguiu montar a programação: ${m.mensagem}`, true);
   else if (m.type === 'SGM_OP_ABRIR_LINK') abrirLinkExterno(m.url);
-  // V55.41 — Administração da interface abre os painéis do gestor (o painel confere o perfil de novo).
-  else if (m.type === 'SGM_OP_ABRIR_PAINEL' && s.role === 'gestor') {
-    if (m.painel === 'acessos') void painel.abrir();
-    else if (m.painel === 'areas') areasManutencao.abrir();
+  // V55.44 — aba Administração da interface (Acessos e Áreas): só o gestor; o banco confere de novo.
+  else if (m.type === 'SGM_OP_ADMIN' && s.role === 'gestor') {
+    void executarAdmin(client, s.campaignId, m).then(r => {
+      if (sessao !== s) return;
+      postar({ type: 'SGM_OP_ADMIN_DADOS', ...r });
+      if (r.secao === 'acessos' && m.acao !== 'carregar') void painel.contar();
+      if (r.mensagem && m.acao !== 'carregar') avisar(r.mensagem);
+    });
   }
   else if (m.type === 'SGM_OP_MOVER_DIA') {
     void executar('Gravando a movimentação no banco…', async () => {
@@ -268,7 +273,6 @@ function encerrar(msg) {
   relatorio.fechar();
   campo.fechar();
   cadastro.fechar();
-  areasManutencao.fechar();
   solicitacao?.mostrarLink(true);
   status.textContent = msg;
 }

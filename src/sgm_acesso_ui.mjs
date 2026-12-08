@@ -64,7 +64,7 @@ export function montarSolicitacao(getClient, formEntrar) {
 }
 
 // ---------- Painel do gestor ----------
-export function montarPainelAcessos({ getClient, getSessao, avisar }) {
+export function montarPainelAcessos({ getClient, getSessao, avisar, aoAbrir }) {
   const dlg = $('painelAcessos'), bt = $('acessos'), msg = $('msgPainel');
   let ocupado = false;
 
@@ -203,7 +203,8 @@ export function montarPainelAcessos({ getClient, getSessao, avisar }) {
     dlg.showModal();
     try { await carregar(); marcar(msg, ''); } catch (error) { marcar(msg, error.message, true); }
   }
-  bt.addEventListener('click', abrir);
+  // V55.44: com aoAbrir, o botão leva à aba Administração → Acessos (página, não janela).
+  bt.addEventListener('click', () => (aoAbrir ? aoAbrir() : abrir()));
   $('fecharAcessos').addEventListener('click', () => { dlg.close(); void contar(); });
   return { contar, abrir, fechar: () => { if (dlg.open) dlg.close(); bt.hidden = true; } };
 }

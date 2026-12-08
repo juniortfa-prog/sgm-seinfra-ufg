@@ -87,40 +87,64 @@ test('Nova OS: prédios novos entram no grupo do câmpus, marcados', async () =>
   assert.deepEqual(await listarEdificacoesNovas(client), [{ id: 'AE-7' }]);
 });
 
-test('V55.41: Acessos e Áreas abrem pela Administração da interface, não pela barra', () => {
-  const html = ler('../operacao/index.html'), op = ler('../src/sgm_operacao.mjs'), ui = ler('../src/sgm_areas_ui.mjs');
+test('V55.44: Acessos e Áreas são páginas da aba Administração (sem janela e sem Painel administrativo)', () => {
+  const html = ler('../operacao/index.html'), op = ler('../src/sgm_operacao.mjs');
   const ponte = ler('../src/sgm_operacao_ponte.mjs'), acesso = ler('../src/sgm_acesso_ui.mjs');
-  assert.ok(!html.includes('id="areas"'), 'botão Áreas saiu da barra');
-  for (const id of ['painelAreas', 'fecharAreas', 'areasResumo', 'areasBusca', 'areasFiltro', 'areasNovo', 'areasFormNovo', 'anNome', 'anArea', 'anConfirmar', 'anSalvar', 'anCancelar', 'msgAreas', 'areasLista', 'areasTotal']) {
-    assert.ok(html.includes(`id="${id}"`), id);
-  }
-  assert.match(ui, /getSessao\(\)\?\.role !== 'gestor'/);
-  assert.ok(!/innerHTML/.test(ui));
-  // Interface: cartões no Painel administrativo, só para o gestor, pedindo à página principal.
-  assert.match(ponte, /v42AdminView = \(\.\.\.args\) =>/);
-  // V55.42: para o gestor, o Painel administrativo é só os dois cartões (sem os cadastros do protótipo).
+  assert.ok(!html.includes('id="areas"') && !html.includes('id="painelAreas"'), 'sem botão e sem janela de Áreas');
+  assert.ok(!op.includes('sgm_areas_ui'), 'janela de Áreas não é mais usada');
+  // Interface: menu da aba troca "Painel administrativo" por Acessos e Áreas; tudo escapado.
+  assert.match(ponte, /menu\.querySelectorAll\('\[data-tab="19"\]'\)\.forEach\(b => b\.remove\(\)\)/);
+  assert.ok(ponte.includes("[['acessos', 'Acessos'], ['areas', 'Áreas de manutenção']]"));
   assert.match(ponte, /if \(!ehGestor\(\)\) return adminOriginal\(\.\.\.args\);/);
-  assert.ok(!ponte.includes('são do protótipo'));
-  // V55.43: os dois também aparecem no menu da aba Administração, por textContent.
-  assert.match(ponte, /document\.querySelector\('\.nav-secondary'\)/);
-  assert.match(ponte, /b\.dataset\.sgmPainel = id; b\.textContent = rotulo;/);
-  assert.ok(ponte.includes('data-sgm-painel="${id}"') && ponte.includes("const PAINEIS_ADMIN = ['acessos', 'areas']"));
-  assert.match(ponte, /if \(ehGestor\(\) && PAINEIS_ADMIN\.includes\(b\.dataset\.sgmPainel\)\) enviar\(\{ type: 'SGM_OP_ABRIR_PAINEL'/);
-  // Página principal: abre só para o gestor e só os dois painéis conhecidos.
-  assert.match(op, /m\.type === 'SGM_OP_ABRIR_PAINEL' && s\.role === 'gestor'/);
-  assert.ok(op.includes("m.painel === 'acessos') void painel.abrir()") && op.includes("m.painel === 'areas') areasManutencao.abrir()"));
-  // Acessos na barra só como aviso de pedido pendente.
+  assert.match(ponte, /return adm\.secao === 'areas' \? viewAreas\(\) : viewAcessos\(\);/);
+  assert.ok(ponte.includes("const h = v => String(v ?? '').replace(/[&<>\"']/g"));
+  const html_linhas = ponte.split('\n').filter(l => l.includes('<') && !l.includes('marcarMsg('));
+  assert.ok(!html_linhas.some(l => /\$\{(p|u|e)\.(full_name|email|nome|note|nome_origem)\}/.test(l)), 'texto do banco sempre passa por h() no HTML');
+  // Página principal: pedidos só do gestor; botão Acessos (pendências) leva à página.
+  assert.match(op, /m\.type === 'SGM_OP_ADMIN' && s\.role === 'gestor'/);
+  assert.ok(op.includes("aoAbrir: () => postar({ type: 'SGM_OP_IR_ADMIN', secao: 'acessos' })"));
+  assert.match(acesso, /bt\.addEventListener\('click', \(\) => \(aoAbrir \? aoAbrir\(\) : abrir\(\)\)\)/);
   assert.match(acesso, /bt\.hidden = !pendentes\.length;/);
-  assert.match(acesso, /return \{ contar, abrir,/);
-  assert.ok(ler('../src/sgm_os_nova_ui.mjs').includes('listarEdificacoesNovas(getClient())'));
 });
 
-test('V55.41: o cartão da Administração passa pela ponte e o clique vira pedido ao pai', async () => {
+test('V55.44: pedidos da Administração viram RPC na página principal', async () => {
+  const { executarAdmin, prepararAcessos } = await import('../src/sgm_admin_nuvem.mjs');
+  const C = '11111111-2222-4333-8444-555555555555', R = '11111111-2222-4333-8444-555555555556';
+  const chamadas = [];
+  const dadosBanco = { pending: [{ request_id: R, email: 'x@gmail.com', full_name: 'Ana', requested_role: 'supervisor' }], users: [{ user_id: 'u1', full_name: 'Zé', email: 'ze@ufg.br' }] };
+  const client = {
+    rpc: async (n, a) => { chamadas.push([n, a]);
+      if (n === 'sgm_listar_acessos') return { data: dadosBanco };
+      if (n === 'sgm_area_listar') return { data: { areas, edificacoes: predios } };
+      if (n === 'sgm_area_salvar_edificacao') return { data: { id: 77, nome: a.p_edificacao.nome, area_id: a.p_edificacao.area_id, na_ronda: true } };
+      return { data: {} }; },
+  };
+  const p = prepararAcessos({ pendentes: dadosBanco.pending, usuarios: [] });
+  assert.deepEqual(p.pendentes[0].perfis_permitidos, ['colaborador']);
+  assert.equal(p.pendentes[0].perfil_sugerido, 'colaborador');
+  let r = await executarAdmin(client, C, { acao: 'carregar', secao: 'acessos' });
+  assert.equal(r.dados.pendentes.length, 1); assert.equal(r.erro, undefined);
+  r = await executarAdmin(client, C, { acao: 'decidir', secao: 'acessos', request_id: R, decisao: 'recusar', obs: 'curto' });
+  assert.equal(r.mensagem, 'Solicitação recusada.');
+  assert.equal(chamadas.find(c => c[0] === 'sgm_decidir_acesso')[1].p_decision, 'recusar');
+  r = await executarAdmin(client, C, { acao: 'decidir', secao: 'acessos', request_id: R, decisao: 'recusar', obs: 'x' });
+  assert.match(r.erro, /motivo/);
+  r = await executarAdmin(client, C, { acao: 'salvar_predio', secao: 'areas', predio: { nome: 'Galpão QA', area_id: '01' } });
+  assert.deepEqual(r.novo, { id: 77, nome: 'Galpão QA', area_id: '01' });
+  assert.equal(r.dados.edificacoes.length, 4);
+  r = await executarAdmin(client, C, { acao: 'salvar_predio', secao: 'areas', predio: { nome: 'G', area_id: '01' } });
+  assert.match(r.erro, /nome/);
+  r = await executarAdmin(client, C, { acao: 'senha', secao: 'areas', user_id: 'u1' });
+  assert.equal(r.erro, 'Pedido inválido.');
+  r = await executarAdmin(client, C, { acao: 'apagar_tudo', secao: 'areas' });
+  assert.equal(r.erro, 'Pedido inválido.');
+});
+
+test('V55.44: a ponte com a Administração é instalada no documento', async () => {
   const { injetarPonteOperacao } = await import('../src/sgm_operacao_ponte.mjs');
   const doc = '<html><body><div id="content"></div><script id="data">{}</script></body></html>';
   const out = injetarPonteOperacao(doc, 'https://sgm.exemplo.br', '11111111-2222-4333-8444-555555555555', 'gestor');
-  assert.ok(out.includes('SGM_OP_ABRIR_PAINEL'));
-  assert.ok(out.includes('.sgm-admin-cartao'));
+  assert.ok(out.includes('SGM_OP_ADMIN_DADOS') && out.includes('.sgma-chip'));
 });
 
 test('OS em prédio novo carrega na interface como "local explícito" com o nome gravado', async () => {
