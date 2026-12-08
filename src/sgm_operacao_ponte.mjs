@@ -100,6 +100,28 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgma-acoes .action{padding:5px 12px;font-size:12.5px}
     #content .sgma-bloco{margin:0 0 12px}
     #content .sgma-bloco h3{font-size:15px;margin:0 0 8px}
+    #content .sgma-kpi--perigo b{color:#b3261e}
+    #content .sgma-tecnicos{border:1px solid #d6e1ea;border-radius:10px;background:#fff;padding:8px 12px}
+    #content .sgma-tecnicos summary{cursor:pointer;padding:4px 0}
+    #content .sgma-tecnicos summary small{color:#52677a;margin-left:6px}
+    #content .sgma-tecnicos .sgma-tabelacartao{border:0;margin-top:6px}
+    #content .sgma-tecnicos select{min-width:220px;height:auto;padding:5px 8px;line-height:1.3}
+    #content .sgma-filtros .sgma-campo{margin:0}
+    #content .sgma-filtros .sgma-campo select{flex:none;height:auto;padding:6px 8px;min-width:200px}
+    #content #sgmRonda .sgma-filtros{align-items:flex-end}
+    #content .sgmr-tabela td{vertical-align:top}
+    #content .sgmr-pri{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eaf0f5;color:#52677a}
+    #content .sgmr-emerg{background:#fdf0dd;color:#9a5208}
+    #content .sgmr-risco{background:#b3261e;color:#fff}
+    #content .sgmr-risco-txt{color:#b3261e}
+    #content .sgmr-h1{color:#0067ac !important;font-weight:700}
+    #content .sgmr-form td{background:#e3f0fa}
+    #content .sgmr-form .sgma-campo{min-width:220px}
+    #content .sgmr-motivo{min-width:420px !important}
+    #content .sgmr-form button{margin:4px 6px 4px 0}
+    #content .sgmr-predios{list-style:none;margin:6px 0 0;padding:0;max-height:240px;overflow:auto;min-width:280px}
+    #content .sgmr-predios li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid #eef2f6;font-size:12.5px}
+    #content .sgmr-predios small{white-space:nowrap}
     #content .sgma-cartao{border:1px solid #d6e1ea;border-radius:10px;padding:12px 14px;margin:0 0 10px;background:#fff}
     #content .sgma-linha{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0}
     #content .sgma-linha small,#content .sgma-tabela small,#content .v42-table td small{display:block;color:#52677a}
@@ -242,7 +264,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         return `<div class="sgma-cartao" data-sgma-pedido="${h(p.request_id)}"><div class="sgma-linha"><b>${h(p.full_name)}</b><span>${h(p.email)}</span><small>pedido em ${h(dataBr(p.created_at))}</small></div>` +
           `<p class="sub">Pediu: ${h(perfis[p.requested_role] || p.requested_role)} · ${h(p.requested_team || 'equipe não informada')} · ${h((p.requested_offices || []).join(', ') || 'sem oficina')}${p.note ? ` · “${h(p.note)}”` : ''}</p>` +
           `<label class="sgma-campo">Perfil a conceder <select data-sgma-perfil>${opcoes}</select></label>` +
-          `<p class="sub">Equipes e oficinas que esta pessoa poderá ver e operar (o gestor vê tudo):</p>${grade(p.request_id, pedido)}` +
+          `<p class="sub">Equipes e oficinas que esta pessoa poderá ver e operar (o gestor vê tudo). Técnico de manutenção não usa equipe nem oficina: depois de aprovar, escolha a área dele em Áreas de manutenção.</p>${grade(p.request_id, pedido)}` +
           `<input type="text" maxlength="500" data-sgma-obs placeholder="Observação (obrigatória para recusar)">` +
           `<div class="sgma-linha"><button type="button" class="action" data-sgma-aprovar="${h(p.request_id)}">Aprovar</button>` +
           `<button type="button" class="secondary sgma-perigo" data-sgma-recusar="${h(p.request_id)}">Recusar</button></div></div>`;
@@ -304,6 +326,24 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       `<td class="sgma-acoes"><button type="button" class="sgma-link" data-sgma-editar>Editar</button>` +
       `<button type="button" class="action" data-sgma-salvar hidden style="display:none">Salvar</button></td></tr>`;
   }
+  // V55.46 — técnico responsável por área (só o gestor grava; uma área tem no máximo um técnico).
+  function blocoTecnicos() {
+    const t = adm.areas?.tecnicos; if (!t) return '';
+    const vinc = new Map((t.vinculos || []).map(v => [v.area_id, v]));
+    const com = adm.areas.areas.filter(a => vinc.has(a.id)).length;
+    const conta = new Map(adm.areas.areas.map(a => [a.id, 0]));
+    adm.areas.edificacoes.forEach(e => { if (conta.has(e.area_id) && e.na_ronda) conta.set(e.area_id, conta.get(e.area_id) + 1); });
+    const linhas = adm.areas.areas.map(a => { const v = vinc.get(a.id);
+      return `<tr><td><b>${h(areaRotulo(a, true))}</b><small>${h(a.quadras)}</small></td><td>${conta.get(a.id)} na ronda</td>` +
+        `<td><select data-sgma-tec="${h(a.id)}" aria-label="Técnico da Área ${h(a.id)}"><option value="">Sem responsável</option>` +
+        (t.tecnicos || []).map(x => `<option value="${h(x.user_id)}" ${v && v.user_id === x.user_id ? 'selected' : ''}>${h(x.nome)}</option>`).join('') + `</select></td>` +
+        `<td><small>${v ? `desde ${h(String(v.inicio).slice(8, 10))}/${h(String(v.inicio).slice(5, 7))}/${h(String(v.inicio).slice(0, 4))}` : ''}</small></td></tr>`; }).join('');
+    const aberto = adm.tecAberto ?? com < adm.areas.areas.length;
+    return `<details class="sgma-bloco sgma-tecnicos" ${aberto ? 'open' : ''}><summary><b>Técnico responsável por área</b> <small>${com} de ${adm.areas.areas.length} áreas com técnico</small></summary>` +
+      ((t.tecnicos || []).length ? '' : '<p class="sub">Nenhum técnico de manutenção aprovado ainda. Aprove o pedido em Acessos com o perfil "Técnico de manutenção".</p>') +
+      `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th>Área</th><th>Prédios</th><th>Técnico responsável</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div></details>`;
+  }
+
   function viewAreas() {
     const d = adm.areas;
     let html = cabecalho('Áreas de manutenção',
@@ -312,7 +352,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       d ? '<button type="button" class="action" data-sgma-novo>+ Cadastrar prédio</button>' : '');
     if (!d) return `<div id="sgmAdmin">${html}${panel('Áreas', '<p class="sub">Carregando áreas e prédios do banco…</p>')}</div>`;
     const visiveis = d.edificacoes.filter(predioVisivel).length;
-    html += `<div class="sgma-kpis" id="sgmaKpis">${kpisAreas()}</div>` +
+    html += `<div class="sgma-kpis" id="sgmaKpis">${kpisAreas()}</div>` + blocoTecnicos() +
       `<div class="sgma-novo-form" ${adm.novoAberto ? '' : 'hidden style="display:none"'}><label class="sgma-campo">Nome do prédio novo <input type="text" maxlength="200" id="sgmaNovoNome" placeholder="Ex.: Galpão de Pesquisa"></label>` +
       `<label class="sgma-campo">Área <select id="sgmaNovoArea"><option value="">Escolha a área</option>${d.areas.map(a => `<option value="${h(a.id)}" ${a.id === adm.area ? 'selected' : ''}>${h(areaRotulo(a))}</option>`).join('')}</select></label>` +
       `<label class="sgma-check"><input type="checkbox" id="sgmaNovoConf"> Localização a confirmar</label>` +
@@ -446,6 +486,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       armar(alvo, 'Confirmar: nova senha', () => { marcarMsg('Redefinindo a senha…'); pedirAdmin('senha', { user_id: d.sgmaSenha }); });
     }
   }, true);
+  document.addEventListener('toggle', ev => { if (ev.target.matches?.('.sgma-tecnicos')) adm.tecAberto = ev.target.open; }, true);
   document.addEventListener('input', ev => {
     if (!ev.target.closest?.('#sgmAdmin')) return;
     if (ev.target.matches('[data-sgma-busca]')) { adm.busca = ev.target.value; aplicarFiltroAreas(); return; }
@@ -454,6 +495,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   document.addEventListener('change', ev => {
     if (!ev.target.closest?.('#sgmAdmin')) return;
     if (ev.target.matches('[data-sgma-filtrosel]')) { adm.area = ev.target.value; aplicarFiltroAreas(); return; }
+    if (ev.target.matches('[data-sgma-tec]')) {
+      if (adm.ocupado) { marcarMsg('Aguarde: gravando a alteração anterior…'); return; }
+      marcarMsg('Gravando o técnico da área…');
+      pedirAdmin('vincular', { area_id: ev.target.dataset.sgmaTec, user_id: ev.target.value || null }); return;
+    }
     const tr = ev.target.closest('tr[data-sgma-id]'); if (tr) conferirLinha(tr);
   }, true);
 
@@ -483,6 +529,168 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     if (m.secao === 'areas' && m.novo) { adm.area = String(m.novo.area_id || ''); adm.cat = ''; adm.busca = String(m.novo.nome || ''); }
     render();
+  }
+
+  // V55.46 — Execução → "Solicitações da ronda" e "Rondas por área" (gestor e supervisor).
+  // Páginas desenhadas dentro da interface; os dados e as gravações passam pela página principal.
+  const rnd = { pagina: '', dados: null, pedido: false, msg: '', erro: false, sit: 'nova', tema: 'qualquer', dias: 30,
+    aberto: null, ocupado: false };
+  const podeRondas = () => ['Gestor', 'Supervisor'].includes(papelRotulo);
+  const ROTULO_TEMA = { qualquer: 'Qualquer tema', completa: 'Completa', eletrica: 'Elétrica', hidraulica: 'Hidráulica',
+    cobertura: 'Cobertura, fachada e calhas', civil: 'Civil (pedreiro e pintor)', serralheria: 'Serralheria e segurança', refrigeracao: 'Refrigeração' };
+  const dtBr = iso => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'; };
+  const pedirRonda = (acao, extra = {}) => { rnd.ocupado = acao !== 'carregar'; enviar({ type: 'SGM_OP_RONDA', acao, tema: rnd.tema, dias: rnd.dias, ...extra }); };
+  const msgRonda = () => `<p id="sgmrMsg" class="sgma-msg" role="status" data-erro="${rnd.erro}">${h(rnd.msg)}</p>`;
+  const marcarRonda = (t, erro = false) => { rnd.msg = t; rnd.erro = erro; const p = document.getElementById('sgmrMsg'); if (p) { p.textContent = t; p.dataset.erro = String(erro); } };
+  const cabecalhoRonda = (titulo, ajuda, extra = '') => `<div class="sgma-head"><div><span class="sectionlabel">EXECUÇÃO · RONDAS</span>` +
+    `<h2>${titulo} <button type="button" class="sgma-ajuda" data-sgmr-ajuda aria-expanded="${!!rnd.ajuda}" aria-label="O que é esta página">?</button></h2></div>${extra}</div>` +
+    `<p class="sgma-ajuda-texto" ${rnd.ajuda ? '' : 'hidden style="display:none"'}>${ajuda}</p>` + msgRonda();
+
+  function viewSolicitacoes() {
+    const d = rnd.dados;
+    let html = cabecalhoRonda('Solicitações da ronda', 'O que os técnicos de manutenção marcaram como Abrir OS ou Risco nas rondas. ' +
+      '<b>Criar OS</b> gera a OS no SGM (como o Nova OS), já com prédio, local, descrição e oficina. <b>Descartar</b> pede o motivo (duplicada, já atendida, não procede). ' +
+      'Risco aparece primeiro, depois Emergencial, das mais antigas para as mais novas.');
+    if (!d) return `<div id="sgmRonda">${html}${panel('Solicitações', '<p class="sub">Carregando do banco…</p>')}</div>`;
+    const l = d.solicitacoes || [];
+    const n = f => l.filter(f).length;
+    const k = (rotulo, valor, sit, cor = '') => `<button type="button" class="sgma-kpi ${cor}" data-sgmr-sit="${sit}" aria-pressed="${rnd.sit === sit}"><span>${rotulo}</span><b>${valor}</b></button>`;
+    html += `<div class="sgma-kpis">${k('NOVAS', n(s => s.situacao === 'nova'), 'nova', n(s => s.situacao === 'nova') ? 'sgma-kpi--alerta' : '')}` +
+      `${k('RISCO (NOVAS)', n(s => s.situacao === 'nova' && s.tipo === 'risco'), 'risco', 'sgma-kpi--perigo')}` +
+      `${k('OS CRIADAS · 60 DIAS', n(s => s.situacao === 'os_aberta'), 'os_aberta')}${k('DESCARTADAS · 60 DIAS', n(s => s.situacao === 'descartada'), 'descartada')}</div>`;
+    const vis = l.filter(s => rnd.sit === 'risco' ? s.situacao === 'nova' && s.tipo === 'risco' : s.situacao === rnd.sit);
+    const pri = s => s.tipo === 'risco' ? '<span class="sgmr-pri sgmr-risco">Risco</span>'
+      : `<span class="sgmr-pri ${s.prioridade === 'Emergencial' ? 'sgmr-emerg' : ''}">${h(s.prioridade)}</span>`;
+    const linhas = vis.map(s => {
+      const acoes = s.situacao === 'nova'
+        ? `<button type="button" class="action" data-sgmr-criar="${h(s.id)}">Criar OS</button><button type="button" class="sgma-link sgma-perigo" data-sgmr-descartar="${h(s.id)}">Descartar</button>`
+        : s.situacao === 'os_aberta' ? `<b>OS ${h(s.os_id)}</b><small>${h(s.decidido_por || '')} · ${h(dtBr(s.decidido_em))}</small>`
+          : `<span>Descartada</span><small>${h(s.motivo || '')}</small>`;
+      let form = '';
+      if (rnd.aberto && rnd.aberto.id === s.id) {
+        form = rnd.aberto.tipo === 'criar'
+          ? `<tr class="sgmr-form"><td colspan="5"><label class="sgma-campo">Oficina <select data-sgmr-oficina>${(d.oficinas || []).map(o => `<option ${o === s.oficina ? 'selected' : ''}>${h(o)}</option>`).join('')}</select></label>` +
+            `<label class="sgma-campo">Emergência <select data-sgmr-emerg><option value="">Não é emergência</option>${(d.motivos || []).map(o => `<option ${o === s.emergencia_sugerida ? 'selected' : ''}>${h(o)}</option>`).join('')}</select></label>` +
+            `<button type="button" class="action" data-sgmr-confirmar="${h(s.id)}">Confirmar e criar a OS</button><button type="button" class="secondary" data-sgmr-fechar>Cancelar</button></td></tr>`
+          : `<tr class="sgmr-form"><td colspan="5"><label class="sgma-campo sgmr-motivo">Motivo do descarte <input type="text" maxlength="500" data-sgmr-motivo placeholder="Ex.: duplicada, já atendida, não procede (mínimo 10 caracteres)"></label>` +
+            `<button type="button" class="secondary sgma-perigo" data-sgmr-confirmar-desc="${h(s.id)}">Confirmar descarte</button><button type="button" class="secondary" data-sgmr-fechar>Cancelar</button></td></tr>`;
+      }
+      return `<tr><td>${pri(s)}${s.estrategica ? '<small class="sgmr-h1">H1 · Edificação estratégica</small>' : ''}<small>${h(dtBr(s.criada_em))}</small></td>` +
+        `<td><b>${h(s.edificacao)}</b><small>Área ${h(s.area_id || '—')} · ${h(s.pavimento)} · ${h(s.local)}</small></td>` +
+        `<td><b>${h(s.item)}</b><small>${h(s.descricao)}</small></td><td>${h(s.oficina)}<small>${h(s.tecnico)}</small></td>` +
+        `<td class="sgma-acoes">${acoes}</td></tr>${form}`;
+    }).join('');
+    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela sgmr-tabela"><thead><tr><th>Prioridade</th><th>Prédio · local</th><th>Item · descrição</th><th>Oficina · técnico</th><th></th></tr></thead>` +
+      `<tbody>${linhas || '<tr><td colspan="5" class="sub">Nenhuma solicitação nesta situação.</td></tr>'}</tbody></table></div>`;
+    return `<div id="sgmRonda">${html}</div>`;
+  }
+
+  function viewPainelRondas() {
+    const d = rnd.dados;
+    const filtros = `<div class="sgma-filtros"><label class="sgma-campo">Tema <select data-sgmr-tema>${Object.entries(ROTULO_TEMA).map(([v, t]) => `<option value="${v}" ${rnd.tema === v ? 'selected' : ''}>${h(t)}</option>`).join('')}</select></label>` +
+      `<label class="sgma-campo">Em dia se teve ronda nos últimos <select data-sgmr-dias>${[7, 15, 30, 60, 90].map(n => `<option value="${n}" ${rnd.dias === n ? 'selected' : ''}>${n} dias</option>`).join('')}</select></label></div>`;
+    let html = cabecalhoRonda('Rondas por área', 'Situação de cada área de manutenção: técnico responsável, prédios com ronda em dia, atrasada ou nunca visitada no tema escolhido, ' +
+      'rondas e pequenos reparos no período e solicitações aguardando decisão. A ronda Completa vale para todos os temas.') + filtros;
+    if (!d) return `<div id="sgmRonda">${html}${panel('Rondas', '<p class="sub">Carregando do banco…</p>')}</div>`;
+    const areas = d.painel?.areas || [];
+    const soma = k => areas.reduce((n, a) => n + (a[k] || 0), 0);
+    html += `<div class="sgma-kpis"><button type="button" class="sgma-kpi" disabled><span>PRÉDIOS NA RONDA</span><b>${soma('predios')}</b></button>` +
+      `<button type="button" class="sgma-kpi" disabled><span>EM DIA</span><b>${soma('em_dia')}</b></button>` +
+      `<button type="button" class="sgma-kpi sgma-kpi--alerta" disabled><span>ATRASADOS</span><b>${soma('atrasados')}</b></button>` +
+      `<button type="button" class="sgma-kpi sgma-kpi--perigo" disabled><span>NUNCA VISITADOS</span><b>${soma('nunca')}</b></button>` +
+      `<button type="button" class="sgma-kpi" disabled><span>RONDAS NO PERÍODO</span><b>${soma('rondas_periodo')}</b></button></div>`;
+    const linhas = areas.map(a => `<tr><td><b>Área ${h(a.id)}</b><small>${h(String(a.campus || '').replace(/^Câmpus\s+/, ''))} · ${h(a.quadras)}</small></td>` +
+      `<td>${a.tecnico ? h(a.tecnico) : '<span class="sgmr-pri sgmr-emerg">Sem responsável</span>'}</td>` +
+      `<td>${a.em_dia}</td><td>${a.atrasados}</td><td>${a.nunca}</td><td>${a.rondas_periodo}</td><td>${a.reparados}</td><td>${a.solicitacoes_novas}</td>` +
+      `<td><details><summary class="sgma-link">Prédios</summary><ul class="sgmr-predios">${(a.predios_lista || []).map(p => `<li><span>${h(p.nome)}</span><small>${p.ultima ? `${h(dtBr(p.ultima))} · ${h(p.quem || '')}` : 'nunca visitado'}</small></li>`).join('')}</ul></details></td></tr>`).join('');
+    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th>Área</th><th>Técnico</th><th>Em dia</th><th>Atrasados</th><th>Nunca</th><th>Rondas</th><th>Reparos</th><th>Solicitações</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+    const rondas = d.painel?.rondas || [];
+    html += `<div class="sgma-bloco" style="margin-top:12px"><h3>Últimas rondas finalizadas (${rnd.dias} dias)</h3><div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th>Quando</th><th>Prédio · pavimento</th><th>Tema</th><th>Técnico</th><th>Resultado</th></tr></thead><tbody>` +
+      (rondas.length ? rondas.map(r => { const s = r.resumo || {};
+        return `<tr><td>${h(dtBr(r.finalizada_em))}</td><td><b>${h(r.edificacao)}</b><small>Área ${h(r.area_id)} · ${h(r.pavimento)}</small></td><td>${h(ROTULO_TEMA[r.tema] || r.tema)}</td><td>${h(r.tecnico)}</td>` +
+          `<td>${s.ok ?? 0} OK · ${s.reparado ?? 0} reparados · ${(s.abrir_os ?? 0) + (s.risco ?? 0)} solicitações${s.risco ? ` · <b class="sgmr-risco-txt">${s.risco} risco</b>` : ''}</td></tr>`; }).join('')
+        : '<tr><td colspan="5" class="sub">Nenhuma ronda finalizada no período.</td></tr>') + '</tbody></table></div></div>';
+    return `<div id="sgmRonda">${html}</div>`;
+  }
+
+  function menuRondas() {
+    const menu = document.querySelector('.nav-secondary');
+    if (!menu || !/Execução/.test(menu.getAttribute('aria-label') || '') || menu.querySelector('[data-sgmr-pagina]')) return;
+    const novas = (rnd.dados?.solicitacoes || []).filter(s => s.situacao === 'nova').length;
+    for (const [id, rotulo] of [['solicitacoes', `Solicitações da ronda${novas ? ` (${novas})` : ''}`], ['painel', 'Rondas por área']]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.sgmrPagina = id; b.textContent = rotulo;
+      if (rnd.pagina === id) { b.className = 'active'; b.setAttribute('aria-current', 'page'); }
+      menu.append(b);
+    }
+    if (rnd.pagina) menu.querySelectorAll('[data-tab]').forEach(b => { b.classList.remove('active'); b.removeAttribute('aria-current'); });
+    const prim = document.querySelector('.nav-primary button.active small');
+    if (prim && !prim.dataset.sgmr) { const n = parseInt(prim.textContent, 10); if (n) { prim.textContent = `${n + 2} páginas`; prim.dataset.sgmr = '1'; } }
+  }
+  function posRender() {
+    if (!podeRondas()) return;
+    menuRondas();
+    if (!rnd.pagina) return;
+    const content = document.getElementById('content');
+    if (!content) return;
+    if (!rnd.pedido) { rnd.pedido = true; pedirRonda('carregar'); }
+    content.innerHTML = rnd.pagina === 'painel' ? viewPainelRondas() : viewSolicitacoes();
+  }
+  try {
+    const renderOriginal = render;
+    render = function (...args) { const r = renderOriginal.apply(this, args); try { posRender(); } catch (e) { console.error(e); } return r; };
+  } catch {}
+  // Carrega as solicitações cedo, para o menu já mostrar o número de novas.
+  if (podeRondas()) setTimeout(() => { if (!rnd.pedido) { rnd.pedido = true; pedirRonda('carregar'); } }, 1500);
+
+  document.addEventListener('click', ev => {
+    if (ev.target.closest?.('.nav-primary [data-tab],.nav-secondary [data-tab]')) { rnd.pagina = ''; rnd.aberto = null; return; }
+    const alvo = ev.target.closest?.('[data-sgmr-pagina],#sgmRonda button');
+    if (!alvo) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (!podeRondas()) return;
+    const d = alvo.dataset;
+    if (d.sgmrPagina) {
+      rnd.pagina = d.sgmrPagina; rnd.msg = ''; rnd.erro = false; rnd.aberto = null;
+      rnd.pedido = !!rnd.dados && rnd.pedido; if (rnd.dados) pedirRonda('carregar');   // sempre atualiza ao entrar
+      render(); window.scrollTo(0, 0); return;
+    }
+    if ('sgmrAjuda' in d) { rnd.ajuda = !rnd.ajuda; render(); return; }
+    if (d.sgmrSit) { rnd.sit = d.sgmrSit; rnd.aberto = null; render(); return; }
+    if ('sgmrFechar' in d) { rnd.aberto = null; render(); return; }
+    if (rnd.ocupado) { marcarRonda('Aguarde: gravando a decisão anterior…'); return; }
+    if (d.sgmrCriar) { rnd.aberto = { id: Number(d.sgmrCriar), tipo: 'criar' }; render(); return; }
+    if (d.sgmrDescartar) { rnd.aberto = { id: Number(d.sgmrDescartar), tipo: 'descartar' }; render(); document.querySelector('[data-sgmr-motivo]')?.focus(); return; }
+    if (d.sgmrConfirmar) {
+      const tr = alvo.closest('tr');
+      marcarRonda('Criando a OS no banco…');
+      pedirRonda('decidir', { id: Number(d.sgmrConfirmar), decisao: 'criar_os',
+        oficina: tr.querySelector('[data-sgmr-oficina]')?.value || '', emergencia: tr.querySelector('[data-sgmr-emerg]')?.value || '' });
+      alvo.disabled = true; return;
+    }
+    if (d.sgmrConfirmarDesc) {
+      const motivo = (alvo.closest('tr').querySelector('[data-sgmr-motivo]')?.value || '').trim();
+      if (motivo.length < 10) { marcarRonda('Escreva o motivo do descarte (mínimo 10 caracteres).', true); return; }
+      marcarRonda('Gravando o descarte…');
+      pedirRonda('decidir', { id: Number(d.sgmrConfirmarDesc), decisao: 'descartar', motivo });
+      alvo.disabled = true;
+    }
+  }, true);
+  document.addEventListener('change', ev => {
+    if (!ev.target.closest?.('#sgmRonda')) return;
+    if (ev.target.matches('[data-sgmr-tema]')) { rnd.tema = ev.target.value; marcarRonda('Carregando…'); pedirRonda('carregar'); }
+    if (ev.target.matches('[data-sgmr-dias]')) { rnd.dias = Number(ev.target.value) || 30; marcarRonda('Carregando…'); pedirRonda('carregar'); }
+  }, true);
+
+  function receberRonda(m) {
+    rnd.ocupado = false;
+    if (m.dados) rnd.dados = m.dados;
+    if (m.erro) marcarRonda(String(m.erro), true);
+    else { if (m.os || /descartada/.test(String(m.mensagem || ''))) rnd.aberto = null; rnd.msg = String(m.mensagem || ''); rnd.erro = false; }
+    if (rnd.pagina) render();
+    else { const menu = document.querySelector('.nav-secondary [data-sgmr-pagina="solicitacoes"]');
+      const novas = (rnd.dados?.solicitacoes || []).filter(s => s.situacao === 'nova').length;
+      if (menu) menu.textContent = `Solicitações da ronda${novas ? ` (${novas})` : ''}`; }
   }
   const podeCriarRoteiro = () => ['Gestor','Supervisor'].includes(papelRotulo);
   const podeMover = () => ['Gestor','Supervisor','Encarregado'].includes(papelRotulo);
@@ -952,6 +1160,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (ev.source !== window.parent || ev.origin !== origemConfiavel || ev.data?.canal !== canalEsperado) return;
     const m = ev.data;
     if (m.type === 'SGM_OP_ADMIN_DADOS') { receberAdmin(m); return; }
+    if (m.type === 'SGM_OP_RONDA_DADOS') { receberRonda(m); return; }
     if (m.type === 'SGM_OP_IR_ADMIN' && ehGestor() && (m.secao === 'acessos' || m.secao === 'areas')) {
       adm.secao = m.secao; adm.msg = ''; adm.senha = null; if (!adm[m.secao]) adm.pedido[m.secao] = false;
       tab = 19; render(); window.scrollTo(0, 0); return;

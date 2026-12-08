@@ -17,6 +17,7 @@ import { montarRelatorioSemana } from './sgm_relatorio_ui.mjs';
 import { montarConferenciaCampo } from './sgm_conferencia_ui.mjs';
 import { montarCadastroOS } from './sgm_os_nova_ui.mjs';
 import { executarAdmin } from './sgm_admin_nuvem.mjs';
+import { executarRonda, PERFIS_RONDA_GESTAO } from './sgm_ronda_gestao.mjs';
 import { carregarBaseSgm } from './sgm_data_adapter.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 
@@ -174,6 +175,15 @@ window.addEventListener('message', ev => {
       if (r.mensagem && m.acao !== 'carregar') avisar(r.mensagem);
     });
   }
+  // V55.46 — Execução → Rondas (gestor e supervisor): solicitações da ronda e situação das áreas.
+  else if (m.type === 'SGM_OP_RONDA' && PERFIS_RONDA_GESTAO.includes(s.role)) {
+    void executarRonda(client, s.campaignId, m).then(r => {
+      if (sessao !== s) return;
+      if (r.os) s.baseNova = true;
+      postar({ type: 'SGM_OP_RONDA_DADOS', ...r });
+      if (r.mensagem) avisar(r.mensagem);
+    });
+  }
   else if (m.type === 'SGM_OP_MOVER_DIA') {
     void executar('Gravando a movimentação no banco…', async () => {
       const r = await moverOtParaDia(client, s.campaignId, m.movimento);
@@ -227,6 +237,8 @@ $('aprovar').addEventListener('click', () => {
 });
 $('atualizar').addEventListener('click', () => {
   if (ocupado) return;
+  // V55.46: OS criada pela ronda entra na base: remonta a interface com a base nova.
+  if (sessao?.baseNova) { void recarregarBase().then(() => avisar(`Atualizado com as OS novas · ${resumo()}`)).catch(e => avisar(limpar(e.message), true)); return; }
   void recarregar().then(() => avisar(`Atualizado · ${resumo()}`)).catch(e => avisar(limpar(e.message), true));
 });
 

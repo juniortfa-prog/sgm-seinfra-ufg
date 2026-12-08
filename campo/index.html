@@ -149,6 +149,65 @@
     .aguardando .dica{margin:2px 0 6px}
     .aguarda{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;padding:8px 0;border-top:1px solid var(--atencao-suave)}
     .aguarda b{color:var(--tinta-forte)}.aguarda span{color:var(--tinta-suave);text-align:right}
+    /* V55.46 — Minhas rondas (técnico de manutenção) */
+    .r-msg{font-size:13.5px;min-height:1.2em;margin:4px 2px;color:var(--tinta-suave)}.r-msg:empty{display:none}.r-msg[data-erro="true"]{color:var(--perigo)}
+    .r-topo{margin:6px 2px 12px}
+    .r-rotulo{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--tinta-suave);font-weight:700}
+    .r-temas{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+    .r-temas button{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:8px 12px;border-radius:12px;border:1px solid var(--linha);background:var(--superficie);color:var(--tinta-forte);font-weight:700;font-size:14px}
+    .r-temas button small{font-weight:600;font-size:11.5px;color:var(--tinta-suave)}
+    .r-temas button[aria-pressed="true"]{background:var(--ufg-azul);border-color:var(--ufg-azul);color:var(--superficie)}.r-temas button[aria-pressed="true"] small{color:var(--ufg-azul-suave)}
+    .r-andamento{background:var(--ufg-azul-suave);border:1px solid var(--ufg-azul);border-radius:16px;padding:12px 14px;margin-bottom:12px;display:grid;gap:4px}
+    .r-andamento span{font-size:14px}
+    .r-linha{display:flex;gap:8px;margin-top:6px}.r-linha button{flex:1}
+    .r-principal{padding:12px;border:0;border-radius:12px;background:var(--ufg-azul);color:var(--superficie);font-weight:700;font-size:15px}
+    .r-sec{padding:11px;border:1px solid var(--ufg-azul);border-radius:12px;background:var(--superficie);color:var(--ufg-azul);font-weight:700;font-size:15px}
+    .r-perigo{border-color:var(--perigo);color:var(--perigo)}
+    .r-largo{width:100%;margin:6px 0 12px}
+    .r-predio,.r-sol{background:var(--superficie);border:1px solid var(--superficie-2);border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 8px 22px -18px rgb(11 47 79 / .5);display:grid;gap:6px}
+    .r-predio__topo{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.r-predio__topo b{font-size:15.5px;color:var(--tinta-forte)}
+    .r-predio__info{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;color:var(--tinta-suave)}.r-predio__info:empty{display:none}
+    .r-selo{flex:none;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--fundo);color:var(--tinta-suave);white-space:nowrap}
+    .r-em_dia{background:var(--sucesso-suave);color:var(--sucesso)}.r-atrasada{background:var(--atencao-suave);color:var(--atencao)}.r-nunca{background:var(--perigo-suave);color:var(--perigo)}
+    .r-iniciar{display:grid;gap:8px}
+    .r-cabeca{position:sticky;top:52px;z-index:4;background:var(--marinho-2);color:var(--superficie);border-radius:14px;padding:10px 12px;margin:4px 0 12px;display:grid;gap:2px}
+    .r-cabeca b{font-size:16px}.r-cabeca span{font-size:13px;color:var(--ufg-azul-suave)}
+    .r-voltar{justify-self:start;background:transparent;border:0;color:var(--barra-suave);padding:0 0 4px;font-weight:700;font-size:13px}
+    .r-progresso{margin-top:6px}.r-progresso span{font-size:12px;color:var(--barra-tinta)}
+    .r-progresso div{height:5px;border-radius:3px;background:rgb(255 255 255 / .18);margin-top:3px}.r-progresso i{display:block;height:5px;border-radius:3px;background:var(--destaque);width:0;transition:width .2s}
+    .r-grupo{margin-bottom:10px}
+    .r-grupo summary{cursor:pointer;font-weight:800;color:var(--tinta-forte);padding:8px 2px;display:flex;justify-content:space-between;list-style:none}
+    .r-grupo summary::-webkit-details-marker{display:none}
+    .r-grupo summary small{font-weight:700;color:var(--tinta-suave)}
+    .r-item{background:var(--superficie);border:1px solid var(--superficie-2);border-left:4px solid var(--borda-controle);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:grid;gap:6px}
+    .r-item[data-situacao="ok"]{border-left-color:var(--sucesso)}.r-item[data-situacao="reparado"]{border-left-color:var(--ufg-azul)}
+    .r-item[data-situacao="abrir_os"]{border-left-color:var(--destaque)}.r-item[data-situacao="risco"]{border-left-color:var(--perigo)}.r-item[data-situacao="na"]{border-left-color:var(--linha)}
+    .r-item__topo{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.r-item__topo b{font-size:15px;color:var(--tinta-forte)}
+    .r-ibt{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--borda-controle);background:var(--superficie);color:var(--ufg-azul);font-size:15px;padding:0}
+    .r-verificar{margin:0;font-size:13px;color:var(--tinta-suave)}
+    .r-info{background:var(--fundo);border-radius:10px;padding:8px 10px;font-size:13px}.r-info p{margin:2px 0}
+    .r-sits{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+    .r-sit{padding:10px 2px;border-radius:10px;border:1px solid var(--linha);background:var(--superficie);color:var(--tinta-forte);font-weight:700;font-size:13px}
+    .r-sit--ok[aria-pressed="true"]{background:var(--sucesso);border-color:var(--sucesso);color:var(--superficie)}
+    .r-sit--reparado[aria-pressed="true"]{background:var(--ufg-azul);border-color:var(--ufg-azul);color:var(--superficie)}
+    .r-sit--abrir_os[aria-pressed="true"]{background:var(--destaque);border-color:var(--destaque);color:var(--marinho)}
+    .r-sit--risco[aria-pressed="true"]{background:var(--perigo);border-color:var(--perigo);color:var(--superficie)}
+    .r-sit--na[aria-pressed="true"]{background:var(--tinta-suave);border-color:var(--tinta-suave);color:var(--superficie)}
+    .r-extra{display:grid;gap:6px}.r-extra:empty{display:none}
+    .r-extra textarea,#ronda textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--borda-controle);border-radius:8px}
+    .r-of{display:grid;gap:4px;margin:0;font-size:13px}
+    .r-estado{font-size:12px;color:var(--sucesso)}.r-estado:empty{display:none}.r-estado[data-erro="true"]{color:var(--perigo)}
+    .r-link{background:none;border:0;padding:0;color:var(--ufg-azul);text-decoration:underline;font-size:12px}
+    .r-alerta{margin:0;background:var(--perigo-suave);color:var(--perigo);border-radius:10px;padding:8px 10px;font-weight:700;font-size:14px}
+    .r-rodape{position:sticky;bottom:0;display:grid;gap:8px;background:var(--fundo);padding:10px 0 12px}
+    .r-finalizar:disabled{background:var(--borda-controle)}
+    .r-resumo{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
+    .r-resumo div{background:var(--superficie);border:1px solid var(--superficie-2);border-radius:12px;padding:8px 4px;text-align:center}
+    .r-resumo b{display:block;font-size:20px;color:var(--tinta-forte)}.r-resumo span{font-size:11px;color:var(--tinta-suave);font-weight:600}
+    .r-sol p{margin:0;font-size:14px}.r-sol small{color:var(--tinta-suave)}.r-sol span{font-size:13px;color:var(--tinta)}
+    .r-sol--os_aberta .r-selo{background:var(--sucesso-suave);color:var(--sucesso)}.r-sol--descartada .r-selo{background:var(--fundo)}
+    .r-regras{background:var(--superficie);border:1px solid var(--superficie-2);border-radius:12px;padding:8px 12px;margin-bottom:16px;font-size:13.5px}
+    .r-regras summary{cursor:pointer;font-weight:700;color:var(--ufg-azul)}.r-regras ul{margin:8px 0 0;padding-left:18px}
     [hidden]{display:none!important}
   </style>
   <script type="module" src="../src/sgm_campo.mjs"></script>
@@ -178,7 +237,7 @@
         <div id="trocaSenha" hidden></div>
         <p id="msgLogin" role="status"></p>
         <div class="ajuda-entrada">
-          <p>Ainda não tem acesso? <a href="/operacao/#solicitar">Solicitar acesso</a> (perfil <strong>Colaborador</strong>).</p>
+          <p>Ainda não tem acesso? <a href="/operacao/#solicitar">Solicitar acesso</a> (perfil <strong>Colaborador</strong> ou <strong>Técnico de manutenção</strong>).</p>
           <p>Esqueceu a senha? Fale com o seu encarregado ou com a gestão da SEINFRA: eles geram uma senha provisória.</p>
         </div>
       </div>
@@ -210,6 +269,7 @@
         <div id="listaAguardando"></div>
       </div>
     </section>
+    <section id="ronda" hidden></section>
   </main>
 </body>
 </html>
