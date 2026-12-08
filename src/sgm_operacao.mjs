@@ -16,6 +16,7 @@ import { montarSolicitacao, montarPainelAcessos } from './sgm_acesso_ui.mjs';
 import { montarRelatorioSemana } from './sgm_relatorio_ui.mjs';
 import { montarConferenciaCampo } from './sgm_conferencia_ui.mjs';
 import { montarCadastroOS } from './sgm_os_nova_ui.mjs';
+import { montarAreasManutencao } from './sgm_areas_ui.mjs';
 import { carregarBaseSgm } from './sgm_data_adapter.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 
@@ -35,6 +36,7 @@ const campo = montarConferenciaCampo({ getClient: () => client, getSessao: () =>
   aoMudar: () => recarregar() });
 const cadastro = montarCadastroOS({ getClient: () => client, getSessao: () => sessao, hoje: () => hojeISO(),
   avisar: t => avisar(t), aoCadastrar: () => recarregarBase() });
+const areasManutencao = montarAreasManutencao({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t) });
 const painel = montarPainelAcessos({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t) });
 
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -236,6 +238,7 @@ async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote,
     territorio: aberto.base.territory, rows: new Map(aberto.base.rows.map(r => [r.id, r])) };
   $('area').replaceChildren(frame);
   cadastro.atualizar();
+  areasManutencao.atualizar();
   return true;
 }
 
@@ -261,6 +264,7 @@ function encerrar(msg) {
   relatorio.fechar();
   campo.fechar();
   cadastro.fechar();
+  areasManutencao.fechar();
   solicitacao?.mostrarLink(true);
   status.textContent = msg;
 }

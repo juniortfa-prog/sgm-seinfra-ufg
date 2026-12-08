@@ -2,7 +2,7 @@
 // Todo texto que veio do banco entra por textContent.
 import {
   PERFIS_CADASTRO_OS, OFICINAS_OS, MOTIVOS_EMERGENCIA, edificacoesPorLocal, filtrarEdificacoes,
-  validarOS, montarPayload, cadastrarOS, listarOSCadastradas,
+  validarOS, montarPayload, cadastrarOS, listarOSCadastradas, listarEdificacoesNovas,
 } from './sgm_os_nova.mjs';
 
 const $ = id => document.getElementById(id);
@@ -65,6 +65,12 @@ export function montarCadastroOS({ getClient, getSessao, hoje, avisar, aoCadastr
     dlg.showModal();
     $('osBusca').focus();
     void ultimas();
+    // V55.40: acrescenta os prédios novos cadastrados em Áreas de manutenção.
+    listarEdificacoesNovas(getClient()).then(novos => {
+      if (getSessao() !== s || !novos.length) return;
+      grupos = edificacoesPorLocal(s.territorio, novos);
+      desenharEdificacoes();
+    }).catch(() => {});
   });
   $('fecharNovaOS').addEventListener('click', () => dlg.close());
   $('cancelarNovaOS').addEventListener('click', () => dlg.close());

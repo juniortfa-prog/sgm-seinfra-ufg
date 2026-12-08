@@ -178,6 +178,44 @@
     :focus-visible{outline:2px solid var(--ufg-azul);outline-offset:2px}
     #faixa :focus-visible{outline-color:var(--barra-tinta)}
     .sgm-codigo,#osUltimas strong{font-family:var(--font-mono)}
+    #areas{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h18M5 21V7l7-4 7 4v14'/%3E%3Cpath d='M9 21v-6h6v6M9 10h.01M15 10h.01'/%3E%3C/svg%3E")}
+    /* V55.40 — Áreas de manutenção */
+    #painelAreas{width:min(1180px,97vw);max-height:92vh;border:0;border-radius:var(--radius-lg);padding:0;box-shadow:var(--sombra-dialogo)}
+    #painelAreas::backdrop{background:rgba(11,31,51,.45)}
+    #painelAreas header{display:flex;justify-content:space-between;align-items:center;padding:.85rem 1.1rem;background:var(--superficie);color:var(--tinta-forte);border-bottom:1px solid var(--linha)}
+    #painelAreas .corpo{padding:.5rem 1rem 1rem;overflow:auto;max-height:calc(92vh - 52px)}
+    .areas-resumo{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0}
+    .area-chip{display:inline-flex;gap:.45rem;align-items:center;padding:.3rem .6rem;font-size:13px;background:var(--superficie);color:var(--tinta);border:1px solid var(--linha);border-radius:var(--radius-pill)}
+    .area-chip span{font-weight:700;color:var(--ufg-azul)}
+    .area-chip[aria-pressed="true"]{background:var(--ufg-azul);border-color:var(--ufg-azul);color:var(--superficie)}
+    .area-chip[aria-pressed="true"] span{color:var(--superficie)}
+    .areas-barra{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.4rem 0}
+    .areas-barra input[type=search]{flex:1 1 260px;width:auto}
+    .areas-barra select{flex:0 1 320px;width:auto}
+    #areasNovo{background:var(--ufg-azul);border-color:var(--ufg-azul);font-weight:600}
+    #areasTotal{font-size:.85rem;color:var(--tinta-suave);margin-left:auto}
+    #areasFormNovo{border:1px solid var(--ufg-azul);border-radius:var(--radius-md);padding:.6rem .8rem;margin:.4rem 0;background:var(--ufg-azul-suave)}
+    #areasFormNovo .linha{display:grid;grid-template-columns:2fr 1.4fr auto;gap:.6rem;align-items:end}
+    @media (max-width:760px){#areasFormNovo .linha{grid-template-columns:1fr}}
+    #areasFormNovo label.marca{display:flex;gap:.4rem;align-items:center;font-weight:400;margin:.5rem 0 0}
+    #areasFormNovo label.marca input{width:auto}
+    #msgAreas{font-size:.9rem;margin:.3rem 0}
+    #msgAreas[data-erro="true"]{color:var(--perigo)}
+    .areas-tabela{width:100%;border-collapse:collapse;font-size:.88rem}
+    .areas-tabela th{position:sticky;top:-.5rem;background:var(--superficie-2);color:var(--tinta-forte);text-align:left;font-weight:600;padding:.4rem .5rem;border-bottom:1px solid var(--linha);z-index:1}
+    .areas-tabela td{padding:.3rem .5rem;border-bottom:1px solid var(--linha);vertical-align:top}
+    .areas-tabela input[type=text],.areas-tabela select{width:100%;font:inherit;padding:.3rem .45rem;border:1px solid var(--borda-controle);border-radius:var(--radius-sm)}
+    .areas-tabela td:nth-child(1){min-width:260px}
+    .areas-tabela td:nth-child(2){min-width:190px}
+    .areas-tabela label{display:inline-flex;gap:.3rem;align-items:center;font-weight:400;white-space:nowrap;margin:.25rem 0}
+    .areas-tabela label input{width:auto}
+    .area-motivo{margin-top:.25rem}
+    .area-situacao small{display:block;color:var(--tinta-suave);margin-top:.15rem}
+    .selo{display:inline-block;font-size:.75rem;font-weight:700;padding:1px 7px;border-radius:4px;background:var(--superficie-2);color:var(--tinta-suave);white-space:nowrap}
+    .selo--novo{background:var(--atencao-suave);color:var(--atencao)}
+    .area-salvar{font-size:.82rem;padding:.3rem .7rem}
+    .area-salvar:disabled{background:var(--superficie-2);border-color:var(--linha);color:var(--tinta-suave)}
+    tr.alterada td{background:var(--ufg-azul-suave)}
     [hidden]{display:none!important}
   </style>
   <script type="module" src="../src/sgm_operacao.mjs"></script>
@@ -260,6 +298,7 @@
       <button type="button" class="acao" id="relatorio" title="Lista da semana por equipe e oficina, para imprimir ou salvar em PDF">Relatório da semana</button>
       <button type="button" class="acao" id="conferencia" title="Baixas marcadas pelos colaboradores na tela de campo, aguardando conferência" hidden>Conferência de campo</button>
       <button type="button" class="acao" id="acessos" title="Pedidos de acesso e usuários do sistema" hidden>Acessos</button>
+      <button type="button" class="acao" id="areas" title="Áreas de manutenção: em qual área fica cada prédio e cadastro de prédio novo" hidden>Áreas</button>
       <span class="faixa__div" aria-hidden="true"></span>
       <button type="button" class="acao acao--icone" id="atualizar" title="Atualizar a programação" aria-label="Atualizar a programação"></button>
       <button type="button" class="acao acao--sair" id="sair" title="Encerrar a sessão">Sair</button>
@@ -327,6 +366,32 @@
       <div id="listaPendentes"></div>
       <h3>Usuários com perfil</h3>
       <div id="listaUsuarios"></div>
+    </div>
+  </dialog>
+  <dialog id="painelAreas" aria-labelledby="tituloAreas">
+    <header><strong id="tituloAreas">Áreas de manutenção</strong><button type="button" id="fecharAreas">Fechar</button></header>
+    <div class="corpo">
+      <p class="dica">Escolha em qual área fica cada prédio e clique em <strong>Salvar</strong> na linha. A área vale para as rondas; a equipe das OS continua definida pelo câmpus. Prédio novo também aparece no <strong>Nova OS</strong>. Mudar o nome aqui não muda o nome no catálogo das OS.</p>
+      <div class="areas-resumo" id="areasResumo" aria-label="Prédios por área"></div>
+      <div class="areas-barra">
+        <input id="areasBusca" type="search" placeholder="Buscar prédio pelo nome" autocomplete="off" aria-label="Buscar prédio">
+        <select id="areasFiltro" aria-label="Filtrar a lista"></select>
+        <button type="button" id="areasNovo">Cadastrar prédio</button>
+        <span id="areasTotal"></span>
+      </div>
+      <form id="areasFormNovo" novalidate hidden>
+        <div class="linha">
+          <div><label for="anNome">Nome do prédio novo</label><input id="anNome" maxlength="200" placeholder="Ex.: Galpão de Pesquisa"></div>
+          <div><label for="anArea">Área</label><select id="anArea"></select></div>
+          <div class="os-acoes" style="margin:0"><button class="principal" id="anSalvar">Cadastrar</button><button type="button" class="secundario" id="anCancelar">Cancelar</button></div>
+        </div>
+        <label class="marca"><input type="checkbox" id="anConfirmar"> Localização a confirmar no mapa</label>
+      </form>
+      <p id="msgAreas" role="status"></p>
+      <table class="areas-tabela">
+        <thead><tr><th>Prédio</th><th>Área</th><th>Ronda</th><th>Localização</th><th>Situação</th><th></th></tr></thead>
+        <tbody id="areasLista"></tbody>
+      </table>
     </div>
   </dialog>
 </body>
