@@ -38,8 +38,14 @@ export function documentoV55(template, base, role, opcoes = {}) {
     .replaceAll('<', '\\u003c');
   const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
     "img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'";
-  return template
+  const doc = template
     .replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="${policy}">`)
     .replace(placeholder, (_, start, _empty, end) => start + data + end)
     .replace('Base local · 09/11/2026', 'Fonte: PostgreSQL · 09/11/2026');
+  // V55.35 — camada do design system por último, para valer sobre as variáveis antigas da V55.
+  const estilo = typeof opcoes.estilo === 'string' ? opcoes.estilo : '';
+  if (!estilo) return doc;
+  if (/<\/style/i.test(estilo)) throw Error('SGM: estilo inválido');
+  const fim = doc.lastIndexOf('</body>');
+  return fim < 0 ? doc : `${doc.slice(0, fim)}<style id="sgm-design-system">${estilo}</style>${doc.slice(fim)}`;
 }

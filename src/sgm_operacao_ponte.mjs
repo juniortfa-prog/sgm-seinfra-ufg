@@ -109,6 +109,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const podiaVer = v42CanTab;
     v42CanTab = t => podiaVer(t) && (!MENU[papelRotulo] || MENU[papelRotulo].includes(t));
   } catch {}
+  // V55.34 — OS cadastrada no SGM marcada como emergência entra como H2 (a interface
+  // deduz a emergência pelo texto; aqui vale o motivo escolhido no cadastro).
+  try {
+    const emergenciaTexto = v543Emergency;
+    v543Emergency = r => (r && r.sgmNova === true && r.emergencyLabel) || emergenciaTexto(r);
+  } catch {}
 
   // Perfil autenticado (vindo do banco) vale também dentro da interface.
   try {

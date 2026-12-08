@@ -28,7 +28,7 @@ const data = Array.from({ length: 3366 }, (_, i) => ({
   },
 }));
 
-function mock({ rows = data, territory = catalog, denied = false } = {}) {
+function mock({ rows = data, territory = catalog, denied = false, novas = [] } = {}) {
   return { from(table) {
     if (table === 'sgm_campaigns') return {
       select() { return this; }, eq() { return this; }, async single() {
@@ -42,11 +42,16 @@ function mock({ rows = data, territory = catalog, denied = false } = {}) {
     if (table === 'sgm_orders' && !denied) return {
       select(fields, options) {
         assert.match(fields, /prepared_classification,reconciled_location/);
-        this.count = options?.count === 'exact' ? rows.length : null;
+        this.exact = options?.count === 'exact';
         return this;
       },
       eq() { return this; }, order() { return this; },
-      async range(a, b) { return { data: rows.slice(a, b + 1), count: this.count }; },
+      lt(col, v) { this.ate = v; return this; }, gte(col, v) { this.desde = v; return this; },
+      async range(a, b) {
+        // Como o PostgREST: o filtro por posição vale para os dados e para a contagem.
+        const visiveis = this.desde !== undefined ? novas : rows;
+        return { data: visiveis.slice(a, b + 1), count: this.exact ? visiveis.length : null };
+      },
     };
     throw Error('consulta inesperada');
   } };
@@ -106,4 +111,24 @@ test('rejeita classificação ausente e interrompe quando o servidor nega acesso
   const rows = [{ ...data[0], prepared_classification: {} }, ...data.slice(1)];
   await assert.rejects(carregarBaseSgm(mock({ rows })), /classificação preparada/);
   await assert.rejects(carregarBaseSgm(mock({ denied: true })), /campanha indisponível/);
+});
+
+test('V55.34: OS cadastradas no SGM entram depois da base, sem alterar os indicadores de referência', async () => {
+  const nova = {
+    os_id: 'SGM-2026-0001', source_position: 3366, opened_on: '2026-12-06', in_v549_24m_balance: false,
+    original_os: { id: 'SGM-2026-0001', building: 'Edifício fictício 0', priority: 'Alta', hist: [], sgmNova: true },
+    prepared_classification: { ...prepared, hierarchy: 'H2' },
+    reconciled_location: { situacao: 'CATALOGO_CONFIRMADO', edificio_id_catalogo: 'edificio-0' },
+  };
+  const { base, check, novas } = await carregarBaseSgm(mock({ novas: [nova] }));
+  assert.equal(base.rows.length, 3367);
+  assert.equal(check.total, 3366);
+  assert.equal(novas, 1);
+  const ultima = base.rows.at(-1);
+  assert.equal(ultima.id, 'SGM-2026-0001');
+  assert.equal(ultima.sgmNova, true);
+  assert.equal(ultima.date, '2026-12-06');
+  assert.equal(ultima.site, 'Campus fictício 0');
+  await assert.rejects(carregarBaseSgm(mock({ novas: [{ ...nova, source_position: 3400 }] })), /identificador original divergente/);
+  await assert.rejects(carregarBaseSgm(mock({ novas: [{ ...nova, in_v549_24m_balance: true }] })), /OS nova fora do padrão/);
 });

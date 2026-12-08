@@ -4,6 +4,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { abrirConsulta, configurarSupabase } from './sgm_auth.mjs';
 import { documentoV55, rolesV55 } from './sgm_v55_boot.mjs';
+import { estiloInterfaceV55 } from './sgm_estilo_v55.mjs';
 import { consultarParametros, definirInicioServico } from './sgm_parametros.mjs';
 import { injetarPonteOperacao } from './sgm_operacao_ponte.mjs';
 import { carregarOperacao, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
@@ -14,6 +15,8 @@ import { pedirNovaSenha } from './sgm_trocar_senha_ui.mjs';
 import { montarSolicitacao, montarPainelAcessos } from './sgm_acesso_ui.mjs';
 import { montarRelatorioSemana } from './sgm_relatorio_ui.mjs';
 import { montarConferenciaCampo } from './sgm_conferencia_ui.mjs';
+import { montarCadastroOS } from './sgm_os_nova_ui.mjs';
+import { carregarBaseSgm } from './sgm_data_adapter.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 
 instalarOlhoSenha();
@@ -30,6 +33,8 @@ let solicitacao = null;
 const relatorio = montarRelatorioSemana({ getSessao: () => sessao, hoje: () => hojeISO() });
 const campo = montarConferenciaCampo({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t),
   aoMudar: () => recarregar() });
+const cadastro = montarCadastroOS({ getClient: () => client, getSessao: () => sessao, hoje: () => hojeISO(),
+  avisar: t => avisar(t), aoCadastrar: () => recarregarBase() });
 const painel = montarPainelAcessos({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t) });
 
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -188,6 +193,37 @@ $('atualizar').addEventListener('click', () => {
   void recarregar().then(() => avisar(`Atualizado · ${resumo()}`)).catch(e => avisar(limpar(e.message), true));
 });
 
+// Monta (ou remonta) a interface V55 no iframe isolado. Devolve false se a sessão mudou no meio.
+async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote, inicio }) {
+  const { default: template } = await import('../referencia/SGM_V55_14_interface_sem_dados.html?raw');
+  if (tentativa !== geracao) return false;
+  const canal = crypto.randomUUID();
+  const html = injetarPonteOperacao(conectarBotaoLoteOriginalV557(documentoV55(template, aberto.base, aberto.role, { inicio, estilo: estiloInterfaceV55() }))
+    .replace('Seleção fora do escopo autorizado para conclusão de OS.', 'Só é possível registrar OS abertas de OT em roteiro APROVADO e dentro do seu escopo. A data do registro não pode ser futura.'),
+    location.origin, canal, aberto.role);
+  const frame = document.createElement('iframe');
+  frame.title = 'SGM V55.14 — operação com banco';
+  frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups allow-downloads');
+  frame.referrerPolicy = 'no-referrer';
+  frame.srcdoc = html;
+  sessao = { geracao: tentativa, campaignId, role: aberto.role, frame, canal, periodo, pacote, inicio,
+    territorio: aberto.base.territory, rows: new Map(aberto.base.rows.map(r => [r.id, r])) };
+  $('area').replaceChildren(frame);
+  cadastro.atualizar();
+  return true;
+}
+
+// V55.34 — depois de cadastrar uma OS, recarrega a base e a programação e remonta a interface.
+async function recarregarBase() {
+  const s = sessao;
+  if (!s) return;
+  const carregado = await carregarBaseSgm(client);
+  const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO());
+  if (sessao !== s) return;
+  await montarInterface({ role: s.role, ...carregado }, { tentativa: s.geracao, campaignId: s.campaignId, periodo: s.periodo, pacote, inicio: s.inicio });
+  atualizarAprovacao();
+}
+
 function encerrar(msg) {
   geracao++;
   clearInterval(temporizador);
@@ -198,6 +234,7 @@ function encerrar(msg) {
   painel.fechar();
   relatorio.fechar();
   campo.fechar();
+  cadastro.fechar();
   solicitacao?.mostrarLink(true);
   status.textContent = msg;
 }
@@ -243,20 +280,7 @@ form.addEventListener('submit', async ev => {
     status.textContent = 'Carregando OT e roteiros do banco…';
     const pacote = await carregarOperacao(client, campaignId, periodo.from, periodo.to, hojeISO());
     if (tentativa !== geracao) return;
-    const { default: template } = await import('../referencia/SGM_V55_14_interface_sem_dados.html?raw');
-    if (tentativa !== geracao) return;
-    const canal = crypto.randomUUID();
-    const html = injetarPonteOperacao(conectarBotaoLoteOriginalV557(documentoV55(template, aberto.base, aberto.role, { inicio }))
-      .replace('Seleção fora do escopo autorizado para conclusão de OS.', 'Só é possível registrar OS abertas de OT em roteiro APROVADO e dentro do seu escopo. A data do registro não pode ser futura.'),
-      location.origin, canal, aberto.role);
-    const frame = document.createElement('iframe');
-    frame.title = 'SGM V55.14 — operação com banco';
-    frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups allow-downloads');
-    frame.referrerPolicy = 'no-referrer';
-    frame.srcdoc = html;
-    sessao = { geracao: tentativa, campaignId, role: aberto.role, frame, canal, periodo, pacote, inicio,
-      rows: new Map(aberto.base.rows.map(r => [r.id, r])) };
-    $('area').replaceChildren(frame);
+    if (!(await montarInterface(aberto, { tentativa, campaignId, periodo, pacote, inicio }))) return;
     document.body.classList.add('ativo');
     form.hidden = true;
     $('perfil').textContent = rolesV55[aberto.role];
