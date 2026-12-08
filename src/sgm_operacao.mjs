@@ -164,6 +164,11 @@ window.addEventListener('message', ev => {
   else if (m.type === 'SGM_OP_PRONTO') avisar(`${rolesV55[s.role]} · ${resumo()} · gravação no banco (nuvem).`);
   else if (m.type === 'SGM_OP_ERRO') avisar(`A interface não conseguiu montar a programação: ${m.mensagem}`, true);
   else if (m.type === 'SGM_OP_ABRIR_LINK') abrirLinkExterno(m.url);
+  // V55.41 — Administração da interface abre os painéis do gestor (o painel confere o perfil de novo).
+  else if (m.type === 'SGM_OP_ABRIR_PAINEL' && s.role === 'gestor') {
+    if (m.painel === 'acessos') void painel.abrir();
+    else if (m.painel === 'areas') areasManutencao.abrir();
+  }
   else if (m.type === 'SGM_OP_MOVER_DIA') {
     void executar('Gravando a movimentação no banco…', async () => {
       const r = await moverOtParaDia(client, s.campaignId, m.movimento);
@@ -238,7 +243,6 @@ async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote,
     territorio: aberto.base.territory, rows: new Map(aberto.base.rows.map(r => [r.id, r])) };
   $('area').replaceChildren(frame);
   cadastro.atualizar();
-  areasManutencao.atualizar();
   return true;
 }
 
