@@ -68,15 +68,17 @@ export function montarPainelAcessos({ getClient, getSessao, avisar }) {
   const dlg = $('painelAcessos'), bt = $('acessos'), msg = $('msgPainel');
   let ocupado = false;
 
+  // V55.41 — Acessos fica em Administração; na barra de cima o botão só aparece quando há
+  // pedido pendente, como aviso para o gestor.
   async function contar() {
     const s = getSessao();
-    bt.hidden = !s || s.role !== 'gestor';
-    if (bt.hidden) return;
+    if (!s || s.role !== 'gestor') { bt.hidden = true; return; }
     try {
       const { pendentes } = await listarAcessos(getClient(), s.campaignId);
       bt.dataset.n = pendentes.length ? String(pendentes.length) : '';
+      bt.hidden = !pendentes.length;
       bt.setAttribute('aria-label', pendentes.length ? `Acessos: ${pendentes.length} pendente${pendentes.length > 1 ? 's' : ''}` : 'Acessos');
-    } catch { bt.dataset.n = ''; }
+    } catch { bt.dataset.n = ''; bt.hidden = true; }
   }
 
   function grade(marcados) {
@@ -195,11 +197,13 @@ export function montarPainelAcessos({ getClient, getSessao, avisar }) {
     $('listaUsuarios').replaceChildren(...usuarios.map(cartaoUsuario));
   }
 
-  bt.addEventListener('click', async () => {
+  async function abrir() {
+    if (getSessao()?.role !== 'gestor' || dlg.open) return;
     marcar(msg, 'Carregando…');
     dlg.showModal();
     try { await carregar(); marcar(msg, ''); } catch (error) { marcar(msg, error.message, true); }
-  });
-  $('fecharAcessos').addEventListener('click', () => dlg.close());
-  return { contar, fechar: () => { if (dlg.open) dlg.close(); bt.hidden = true; } };
+  }
+  bt.addEventListener('click', abrir);
+  $('fecharAcessos').addEventListener('click', () => { dlg.close(); void contar(); });
+  return { contar, abrir, fechar: () => { if (dlg.open) dlg.close(); bt.hidden = true; } };
 }

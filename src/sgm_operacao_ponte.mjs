@@ -58,6 +58,11 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content [data-v47-sync],#content [data-v545-edit],#content [data-v545-program]{opacity:.44;cursor:not-allowed !important}
     /* Ações locais da V55 que não gravam no banco: ocultas (use a barra "Atualizar OS selecionadas"). */
     #content [data-ot-record],#content #sdiDelete,#content #sdiSave{display:none !important}
+    /* V55.41 — Administração do SGM (gestor) */
+    #content .sgm-admin-nuvem{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:4px 0 8px}
+    #content .sgm-admin-cartao{border:1px solid #d6e1ea;border-radius:12px;padding:14px 16px;background:#fff}
+    #content .sgm-admin-cartao h3{margin:0 0 6px;font-size:16px;color:#0f2638}
+    #content .sgm-admin-cartao p{margin:0 0 12px;color:#52677a;font-size:13.5px;line-height:1.45}
     #content .v545-card[data-sgm-movivel="1"]{cursor:grab !important}
     #content .v545-card[data-sgm-movivel="1"]:active{cursor:grabbing !important}
     #content .v545-column.sgm-destino-ativo{outline:2px dashed #11847f;background:#e4f7f1}
@@ -117,6 +122,28 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     enviar({ type: 'SGM_OP_ABRIR_LINK', url: ext.slice(0, 8000) });
   }, true);
   const ehGestor = () => papelRotulo === 'Gestor';
+  // V55.41 — Administração (gestor): Acessos e Áreas de manutenção saem da barra de cima e
+  // abrem pelo Painel administrativo. Quem abre os painéis é a página principal (eles gravam por RPC).
+  const PAINEIS_ADMIN = ['acessos', 'areas'];
+  try {
+    const adminOriginal = v42AdminView;
+    v42AdminView = (...args) => {
+      const html = adminOriginal(...args);
+      if (!ehGestor()) return html;
+      const cartao = (id, titulo, texto, botao) => `<div class="sgm-admin-cartao"><h3>${titulo}</h3><p>${texto}</p>` +
+        `<button type="button" class="action" data-sgm-painel="${id}">${botao}</button></div>`;
+      return panel('Administração do SGM (gravação no banco)', `<div class="sgm-admin-nuvem">` +
+        cartao('acessos', 'Acessos ao SGM', 'Pedidos de acesso pendentes, perfis, equipes e oficinas de cada usuário, desativação e redefinição de senha.', 'Abrir Acessos') +
+        cartao('areas', 'Áreas de manutenção', 'Em qual área fica cada prédio, prédios fora da ronda e cadastro de prédio novo (que também aparece no Nova OS).', 'Abrir Áreas de manutenção') +
+        `</div><p class="sub">Os cadastros logo abaixo (Usuários, Permissões, Auditoria e Importação) são do protótipo e ficam só neste navegador.</p>`) + html;
+    };
+  } catch {}
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest?.('[data-sgm-painel]');
+    if (!b) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (ehGestor() && PAINEIS_ADMIN.includes(b.dataset.sgmPainel)) enviar({ type: 'SGM_OP_ABRIR_PAINEL', painel: b.dataset.sgmPainel });
+  }, true);
   const podeCriarRoteiro = () => ['Gestor','Supervisor'].includes(papelRotulo);
   const podeMover = () => ['Gestor','Supervisor','Encarregado'].includes(papelRotulo);
 

@@ -1,4 +1,5 @@
 // SGM V55.40 — Administração → Áreas de manutenção (somente gestor).
+// V55.41: abre pelo Painel administrativo da interface (não tem mais botão na barra de cima).
 // Lista os prédios com a área de cada um; o gestor muda a área, o nome, tira da ronda
 // (com motivo) e cadastra prédio novo. Todo texto vindo do banco entra por textContent.
 import {
@@ -18,7 +19,7 @@ function el(tag, props = {}, ...filhos) {
 }
 
 export function montarAreasManutencao({ getClient, getSessao, avisar }) {
-  const dlg = $('painelAreas'), bt = $('areas'), msg = $('msgAreas');
+  const dlg = $('painelAreas'), msg = $('msgAreas');
   const marcar = (t, erro = false) => { msg.textContent = t; msg.dataset.erro = String(erro); };
   let areas = [], predios = [], filtro = '', carregando = false;
 
@@ -104,12 +105,12 @@ export function montarAreasManutencao({ getClient, getSessao, avisar }) {
     } catch (e) { marcar(e.message, true); } finally { carregando = false; }
   }
 
-  bt.addEventListener('click', () => {
-    if (getSessao()?.role !== 'gestor') return;
+  function abrir() {
+    if (getSessao()?.role !== 'gestor' || dlg.open) return;
     $('areasFormNovo').hidden = true;
     dlg.showModal();
     void carregar();
-  });
+  }
   $('fecharAreas').addEventListener('click', () => dlg.close());
   $('areasBusca').addEventListener('input', desenharLista);
   $('areasFiltro').addEventListener('change', e => { filtro = e.target.value; desenharResumo(); desenharLista(); });
@@ -142,8 +143,5 @@ export function montarAreasManutencao({ getClient, getSessao, avisar }) {
     } catch (e) { marcar(e.message, true); } finally { $('anSalvar').disabled = false; }
   });
 
-  return {
-    atualizar: () => { const s = getSessao(); bt.hidden = !s || s.role !== 'gestor'; },
-    fechar: () => { if (dlg.open) dlg.close(); bt.hidden = true; },
-  };
+  return { abrir, fechar: () => { if (dlg.open) dlg.close(); } };
 }

@@ -87,16 +87,34 @@ test('Nova OS: prédios novos entram no grupo do câmpus, marcados', async () =>
   assert.deepEqual(await listarEdificacoesNovas(client), [{ id: 'AE-7' }]);
 });
 
-test('tela: botão só do gestor, diálogo e ligação na página operacional', () => {
+test('V55.41: Acessos e Áreas abrem pela Administração da interface, não pela barra', () => {
   const html = ler('../operacao/index.html'), op = ler('../src/sgm_operacao.mjs'), ui = ler('../src/sgm_areas_ui.mjs');
-  assert.match(html, /<button type="button" class="acao" id="areas"[^>]*hidden>Áreas<\/button>/);
+  const ponte = ler('../src/sgm_operacao_ponte.mjs'), acesso = ler('../src/sgm_acesso_ui.mjs');
+  assert.ok(!html.includes('id="areas"'), 'botão Áreas saiu da barra');
   for (const id of ['painelAreas', 'fecharAreas', 'areasResumo', 'areasBusca', 'areasFiltro', 'areasNovo', 'areasFormNovo', 'anNome', 'anArea', 'anConfirmar', 'anSalvar', 'anCancelar', 'msgAreas', 'areasLista', 'areasTotal']) {
     assert.ok(html.includes(`id="${id}"`), id);
   }
-  assert.match(ui, /bt\.hidden = !s \|\| s\.role !== 'gestor'/);
+  assert.match(ui, /getSessao\(\)\?\.role !== 'gestor'/);
   assert.ok(!/innerHTML/.test(ui));
-  assert.ok(op.includes('areasManutencao.atualizar()') && op.includes('areasManutencao.fechar()'));
+  // Interface: cartões no Painel administrativo, só para o gestor, pedindo à página principal.
+  assert.match(ponte, /v42AdminView = \(\.\.\.args\) =>/);
+  assert.ok(ponte.includes('data-sgm-painel="${id}"') && ponte.includes("const PAINEIS_ADMIN = ['acessos', 'areas']"));
+  assert.match(ponte, /if \(ehGestor\(\) && PAINEIS_ADMIN\.includes\(b\.dataset\.sgmPainel\)\) enviar\(\{ type: 'SGM_OP_ABRIR_PAINEL'/);
+  // Página principal: abre só para o gestor e só os dois painéis conhecidos.
+  assert.match(op, /m\.type === 'SGM_OP_ABRIR_PAINEL' && s\.role === 'gestor'/);
+  assert.ok(op.includes("m.painel === 'acessos') void painel.abrir()") && op.includes("m.painel === 'areas') areasManutencao.abrir()"));
+  // Acessos na barra só como aviso de pedido pendente.
+  assert.match(acesso, /bt\.hidden = !pendentes\.length;/);
+  assert.match(acesso, /return \{ contar, abrir,/);
   assert.ok(ler('../src/sgm_os_nova_ui.mjs').includes('listarEdificacoesNovas(getClient())'));
+});
+
+test('V55.41: o cartão da Administração passa pela ponte e o clique vira pedido ao pai', async () => {
+  const { injetarPonteOperacao } = await import('../src/sgm_operacao_ponte.mjs');
+  const doc = '<html><body><div id="content"></div><script id="data">{}</script></body></html>';
+  const out = injetarPonteOperacao(doc, 'https://sgm.exemplo.br', '11111111-2222-4333-8444-555555555555', 'gestor');
+  assert.ok(out.includes('SGM_OP_ABRIR_PAINEL'));
+  assert.ok(out.includes('.sgm-admin-cartao'));
 });
 
 test('OS em prédio novo carrega na interface como "local explícito" com o nome gravado', async () => {
