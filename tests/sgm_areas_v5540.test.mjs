@@ -120,8 +120,8 @@ test('V55.44: pedidos da Administração viram RPC na página principal', async 
       return { data: {} }; },
   };
   const p = prepararAcessos({ pendentes: dadosBanco.pending, usuarios: [] });
-  assert.deepEqual(p.pendentes[0].perfis_permitidos, ['colaborador', 'tecnico']);
-  assert.equal(p.pendentes[0].perfil_sugerido, 'colaborador');
+  assert.deepEqual(p.pendentes[0].perfis_permitidos, ['colaborador', 'tecnico', 'supervisor']);
+  assert.equal(p.pendentes[0].perfil_sugerido, 'supervisor');
   let r = await executarAdmin(client, C, { acao: 'carregar', secao: 'acessos' });
   assert.equal(r.dados.pendentes.length, 1); assert.equal(r.erro, undefined);
   r = await executarAdmin(client, C, { acao: 'decidir', secao: 'acessos', request_id: R, decisao: 'recusar', obs: 'curto' });
