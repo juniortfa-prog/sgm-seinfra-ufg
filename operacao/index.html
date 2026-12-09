@@ -209,10 +209,10 @@
     <p id="abrirSolicitar" hidden>Ainda não tem acesso? <button type="button" class="link" id="btSolicitar">Solicitar acesso</button></p>
     <form id="solicitar" method="post" hidden novalidate>
       <h2 style="font-size:1.15rem;margin:.6rem 0 0">Solicitar acesso ao SGM</h2>
-      <p class="dica">Use o e-mail institucional <strong>@ufg.br</strong>. Somente o perfil <strong>Colaborador</strong> (equipe de campo) pode usar e-mail pessoal. Depois de enviar, aguarde a aprovação da gestão; você entrará com este e-mail e esta senha.</p>
+      <p class="dica">Use o e-mail institucional <strong>@ufg.br</strong>. Os perfis <strong>Colaborador</strong> e <strong>Técnico de manutenção</strong> podem usar e-mail pessoal. Depois de enviar, aguarde a aprovação da gestão; você entrará com este e-mail e esta senha.</p>
       <label for="sNome">Nome completo</label>
       <input id="sNome" autocomplete="name" maxlength="120" required>
-      <label for="sEmail">E-mail (@ufg.br; Colaborador pode usar e-mail pessoal)</label>
+      <label for="sEmail">E-mail (@ufg.br; Colaborador e Técnico de manutenção podem usar e-mail pessoal)</label>
       <input id="sEmail" type="email" autocomplete="username" required>
       <div class="rotulo-ajuda"><label for="sSenha">Crie uma senha</label>
         <button type="button" class="ajuda" id="sAjuda" aria-expanded="false" aria-controls="sAjudaTexto" title="Como deve ser a senha">?</button></div>
@@ -238,8 +238,8 @@
       <label for="sEquipe">Equipe</label>
       <select id="sEquipe">
         <option value="">Não sei / as duas</option>
-        <option>Equipe 1</option>
-        <option>Equipe 2</option>
+        <option value="Equipe 1">Equipe 1 · Campus Colemar</option>
+        <option value="Equipe 2">Equipe 2 · Campus Samambaia</option>
       </select>
       <fieldset><legend>Oficinas em que atua</legend><div class="marcas" id="sOficinas"></div></fieldset>
       <label for="sObs">Observação para a gestão (opcional)</label>
