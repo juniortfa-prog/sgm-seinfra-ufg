@@ -1253,12 +1253,43 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     try { v42Day = b.dataset.v47GoDay; v42Team = ''; v42Office = ''; v42Goto(17); } catch {}
   }, true);
 
+  // V55.51 — "Corrigir local / edifício" (Local a confirmar): a janela antiga continua a mesma, mas
+  // "Confirmar localidade" grava no banco pela página principal (gestor e supervisor).
+  let localOS = null, localPendente = false;
+  document.addEventListener('click', ev => {
+    const link = ev.target.closest?.('[data-v40-link]');
+    if (link) { localOS = link.dataset.v40Link; return; }
+    const salvar = ev.target.closest?.('#v40Save');
+    if (!salvar) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const erro = document.getElementById('v40Error');
+    if (!['Gestor', 'Supervisor'].includes(papelRotulo)) { if (erro) erro.textContent = 'Somente gestor ou supervisor corrigem o local da OS.'; return; }
+    if (localPendente || !localOS) return;
+    const site = document.getElementById('v40Site')?.value || '', edificio = (document.getElementById('v40Building')?.value || '').trim();
+    if (!site) { if (erro) erro.textContent = 'Selecione o campus.'; return; }
+    localPendente = true; salvar.disabled = true; if (erro) erro.textContent = 'Gravando no banco…';
+    enviar({ type: 'SGM_OP_CORRIGIR_LOCAL', osId: localOS, site, edificio });
+  }, true);
+  function receberLocal(m) {
+    localPendente = false;
+    const erro = document.getElementById('v40Error'), b = document.getElementById('v40Save');
+    if (b) b.disabled = false;
+    if (!m.ok) { if (erro) erro.textContent = String(m.mensagem || 'Não foi possível gravar.'); return; }
+    const row = D.rows.find(r => r.id === m.osId);
+    if (row && m.proj) Object.assign(row, m.proj);
+    try { if (typeof makeFilters === 'function') { F.site = ''; makeFilters(); } } catch {}
+    try { render(); } catch {}
+    try { if (typeof v40OriginMetric !== 'undefined' && v40OriginMetric !== null && typeof v39OpenMetric === 'function') v39OpenMetric(v40OriginMetric); else document.getElementById('detail')?.classList.add('hidden'); } catch {}
+    if (typeof v53Toast === 'function') v53Toast(String(m.mensagem || 'Local gravado.'), { type: 'success' });
+  }
+
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
     !!el.closest('[data-month-day],#monthPrev,#monthNext,#monthToday,#monthStart,#agendaPrev,#agendaNext') ||
     !!el.closest('[data-v42-goto],[data-v545-week],[data-v545-search],[data-v545-more],[data-v545-open-daily]') ||
     !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],.v33-modal [data-v]') ||
+    !!el.closest('[data-v40-link]') ||   // V55.51: abre a janela de correção; a gravação vai ao banco
     !!el.closest('#v35BulkApply,#v35SelPend,[data-v42-print],[data-v42-pdf],[data-v42-share],[data-v42-day],[data-v42-docmenu],.v510-doc,.v510-doc-menu') ||
     !!el.closest('#sgmInicio,[data-sgm-inicio-abrir],[data-sgm-inicio-fechar],[data-sgm-inicio-aplicar],#sgmInicioPop') ||
     !!el.closest('.v53-toast,[data-ui-ok],[data-ui-cancel],.ui-modal,.v52-user,[data-v59-orient],.nav-secondary,.sgm-motivos,#sgmMotivos,#sgmMapa,details,summary') ||
@@ -1291,6 +1322,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       tab = 19; render(); window.scrollTo(0, 0); return;
     }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'concluir') { receberConcluir(m); return; }
+    if (m.type === 'SGM_OP_LOCAL_RESULTADO') { receberLocal(m); return; }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'lote') {
       lotePendente = null;
       if (m.ok || m.conflito) ultimoLote = null;
