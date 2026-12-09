@@ -1,6 +1,6 @@
 // SGM V55.22 — Tela de campo (/campo/) do Colaborador. Só mostra as OS dos roteiros
 // aprovados da equipe/oficina liberada e registra "Executei"/"Não consegui", que vão
-// para conferência do encarregado. Quem e quando: gravados pelo banco.
+// direto como baixa (V55.50: sem conferência). Quem e quando: gravados pelo banco.
 import { createClient } from '@supabase/supabase-js';
 import { configurarSupabase } from './sgm_auth.mjs';
 import { CAMPAIGN_CODE } from './sgm_data_adapter.mjs';
@@ -159,7 +159,9 @@ async function enviar(i, tipo, motivo) {
   try {
     await relatarCampo(client, CAMPAIGN_CODE, { workOrderId: i.work_order_id, osId: i.os_id, tipo, motivo });
     ocupado = false; await carregar();
-    marcar($('msg'), `OS ${i.req ?? i.os_id} enviada para conferência às ${hora(Date.now())}.`);
+    // V55.50: o que o colaborador marca já vale (sem conferência).
+    marcar($('msg'), tipo === 'executada' ? `OS ${i.req ?? i.os_id} concluída às ${hora(Date.now())}.`
+      : `OS ${i.req ?? i.os_id} registrada como não executada às ${hora(Date.now())}. Ela volta para a programação.`);
   } catch (e) { ocupado = false; marcar($('msg'), e.message, true); }
 }
 

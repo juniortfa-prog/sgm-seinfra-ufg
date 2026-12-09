@@ -7,7 +7,7 @@ import { documentoV55, rolesV55 } from './sgm_v55_boot.mjs';
 import { estiloInterfaceV55 } from './sgm_estilo_v55.mjs';
 import { consultarParametros, definirInicioServico } from './sgm_parametros.mjs';
 import { injetarPonteOperacao } from './sgm_operacao_ponte.mjs';
-import { carregarOperacao, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
+import { carregarOperacao, concluirOts, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
 import { conectarBotaoLoteOriginalV557 } from './sgm_estados_operacionais_v557.mjs';
 import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
 import { situacaoAcesso, precisaTrocarSenha } from './sgm_acesso.mjs';
@@ -162,7 +162,7 @@ function abrirLinkExterno(url) {
 }
 
 const GRAVACOES = { SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban',
-  SGM_OP_LOTE_OS: 'lote', SGM_OP_TRANSICAO: 'transicao' };
+  SGM_OP_LOTE_OS: 'lote', SGM_OP_TRANSICAO: 'transicao', SGM_OP_CONCLUIR_OTS: 'concluir' };
 window.addEventListener('message', ev => {
   const s = sessao;
   if (!s || ev.source !== s.frame.contentWindow || ev.origin !== 'null') return;
@@ -230,6 +230,11 @@ window.addEventListener('message', ev => {
         desfazer_conferencia_ot: 'Conferência desfeita.', desfazer_finalizacao_ot: 'Finalização desfeita.' };
       return r.changed ? t[r.action] : 'Etapa já registrada, sem duplicidade.';
     }, 'transicao');
+  } else if (m.type === 'SGM_OP_CONCLUIR_OTS') {
+    void executar('Concluindo as OT no banco…', async () => {
+      const r = await concluirOts(client, s.campaignId, m.ids, m.dia, m.responsavel, hojeISO());
+      return `${r.ots} OT concluída(s) · ${r.os} OS com baixa em ${br(m.dia)}.` + (r.puladas ? ` ${r.puladas} OT não puderam ser concluídas (já concluídas, fora do seu acesso ou de roteiro não liberado).` : '');
+    }, 'concluir');
   } else if (m.type === 'SGM_OP_GERAR_OT') {
     void executar('Gravando as OT no banco…', async () => {
       if (s.role !== 'gestor') throw Error('Somente o gestor gera OT.');
