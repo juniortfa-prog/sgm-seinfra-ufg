@@ -146,6 +146,7 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .v545-card[data-sgm-movivel="1"]{cursor:grab !important}
     #content .v545-card[data-sgm-movivel="1"]:active{cursor:grabbing !important}
     #content .v545-column.sgm-destino-ativo{outline:2px dashed #11847f;background:#e4f7f1}
+    #content .sgm-mudar-dia{display:inline-flex;gap:4px;align-items:center;margin-left:6px;white-space:nowrap}#content .sgm-mudar-dia input{width:auto;padding:2px 4px;font-size:12px}#content .sgm-mudar-dia button{padding:2px 8px;font-size:12px}
     #content .sgm-op-status{margin:8px 0;padding:8px 12px;border-radius:6px;border:1px solid #a8d4cf;background:#edf9f7;color:#164c55;font-size:12px}
     #content .sgm-op-status[data-erro="true"]{border-color:#e5b4a5;background:#fff2ee;color:#85321e}
     #content .sgm-op-status[data-processando="true"]{background:#fff5d9}
@@ -1253,12 +1254,78 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     try { v42Day = b.dataset.v47GoDay; v42Team = ''; v42Office = ''; v42Goto(17); } catch {}
   }, true);
 
+  // V55.51 — "Corrigir local / edifício" (Local a confirmar): a janela antiga continua a mesma, mas
+  // "Confirmar localidade" grava no banco pela página principal (gestor e supervisor).
+  let localOS = null, localPendente = false;
+  document.addEventListener('click', ev => {
+    const link = ev.target.closest?.('[data-v40-link]');
+    if (link) { localOS = link.dataset.v40Link; return; }
+    const salvar = ev.target.closest?.('#v40Save');
+    if (!salvar) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const erro = document.getElementById('v40Error');
+    if (!['Gestor', 'Supervisor'].includes(papelRotulo)) { if (erro) erro.textContent = 'Somente gestor ou supervisor corrigem o local da OS.'; return; }
+    if (localPendente || !localOS) return;
+    const site = document.getElementById('v40Site')?.value || '', edificio = (document.getElementById('v40Building')?.value || '').trim();
+    if (!site) { if (erro) erro.textContent = 'Selecione o campus.'; return; }
+    localPendente = true; salvar.disabled = true; if (erro) erro.textContent = 'Gravando no banco…';
+    enviar({ type: 'SGM_OP_CORRIGIR_LOCAL', osId: localOS, site, edificio });
+  }, true);
+  function receberLocal(m) {
+    localPendente = false;
+    const erro = document.getElementById('v40Error'), b = document.getElementById('v40Save');
+    if (b) b.disabled = false;
+    if (!m.ok) { if (erro) erro.textContent = String(m.mensagem || 'Não foi possível gravar.'); return; }
+    const row = D.rows.find(r => r.id === m.osId);
+    if (row && m.proj) Object.assign(row, m.proj);
+    try { if (typeof makeFilters === 'function') { F.site = ''; makeFilters(); } } catch {}
+    try { render(); } catch {}
+    try { if (typeof v40OriginMetric !== 'undefined' && v40OriginMetric !== null && typeof v39OpenMetric === 'function') v39OpenMetric(v40OriginMetric); else document.getElementById('detail')?.classList.add('hidden'); } catch {}
+    if (typeof v53Toast === 'function') v53Toast(String(m.mensagem || 'Local gravado.'), { type: 'success' });
+  }
+
+  // V55.52 — "Mudar dia" ao lado de cada "Abrir OT" (Ordens de trabalho salvas e outras listas):
+  // mesma gravação do arrastar no Kanban, sem precisar achar o cartão.
+  function decorarMudarDia() {
+    if (!podeMover()) return;
+    for (const b of document.querySelectorAll('#content button[data-v42-openot]')) {
+      const id = b.dataset.v42Openot, it = itens.get(id), o = sdiRecords[id];
+      if (!it || !o || ['concluida', 'cancelada'].includes(it.state) || b.parentElement?.querySelector('[data-sgmm-mover]')) continue;
+      const caixa = document.createElement('span'); caixa.className = 'sgm-mudar-dia';
+      const dia = document.createElement('input'); dia.type = 'date'; dia.dataset.sgmmDia = id; dia.value = o.date || ''; dia.min = hoje();
+      dia.setAttribute('aria-label', 'Novo dia da OT');
+      const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'secondary'; bt.dataset.sgmmMover = id; bt.textContent = 'Mudar dia';
+      caixa.append(dia, bt); b.after(caixa);
+    }
+  }
+  try {
+    const renderAntesMover = render;
+    render = function (...args) { const r = renderAntesMover.apply(this, args); try { decorarMudarDia(); } catch (e) { console.error(e); } return r; };
+  } catch {}
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest?.('[data-sgmm-mover]');
+    if (!b) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const id = b.dataset.sgmmMover, it = itens.get(id), o = sdiRecords[id];
+    const dia = b.parentElement?.querySelector('[data-sgmm-dia]')?.value || '';
+    const avisar = (t, ok = false) => { if (typeof v53Toast === 'function') v53Toast(t, ok ? { type: 'success' } : {}); else uiAlert(t); };
+    if (!it || !o) return;
+    if (pendente) { avisar('Aguarde: gravando a operação anterior…'); return; }
+    if (!dia || dia === o.date) { avisar('Escolha um dia diferente do atual.'); return; }
+    if (!diaUtil(dia) || dia < hoje() || (settings.start && dia < settings.start)) { avisar('Use um dia útil, a partir de hoje e do início do serviço.'); return; }
+    if (!semAprov && it.review === 'aprovado') { avisar('Esta OT está num roteiro já aprovado. Reabra o roteiro do dia no Kanban para mudar a data.'); return; }
+    pendente = true; b.disabled = true; informar('Salvando movimentação no banco…', { processando: true });
+    avisar('Mudando o dia da OT…');
+    enviar({ type: 'SGM_OP_MOVER_DIA', movimento: { workOrderId: id, date: dia, expectedRevision: it.revision, semRoteiro: !it.routeId } });
+  }, true);
+
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
     !!el.closest('[data-month-day],#monthPrev,#monthNext,#monthToday,#monthStart,#agendaPrev,#agendaNext') ||
     !!el.closest('[data-v42-goto],[data-v545-week],[data-v545-search],[data-v545-more],[data-v545-open-daily]') ||
     !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],.v33-modal [data-v]') ||
+    !!el.closest('[data-v40-link]') ||   // V55.51: abre a janela de correção; a gravação vai ao banco
     !!el.closest('#v35BulkApply,#v35SelPend,[data-v42-print],[data-v42-pdf],[data-v42-share],[data-v42-day],[data-v42-docmenu],.v510-doc,.v510-doc-menu') ||
     !!el.closest('#sgmInicio,[data-sgm-inicio-abrir],[data-sgm-inicio-fechar],[data-sgm-inicio-aplicar],#sgmInicioPop') ||
     !!el.closest('.v53-toast,[data-ui-ok],[data-ui-cancel],.ui-modal,.v52-user,[data-v59-orient],.nav-secondary,.sgm-motivos,#sgmMotivos,#sgmMapa,details,summary') ||
@@ -1279,6 +1346,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const c = ev.target.closest?.('button,a,input[type="submit"]');
     if (!c || permitido(c)) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
+    // V55.52: avisa em vez de ficar parado sem resposta.
+    const agora = Date.now();
+    if (agora - (window.__sgmAvisoBloq || 0) > 2500) {
+      window.__sgmAvisoBloq = agora;
+      const t = 'Este botão ainda não grava no banco nesta versão. Para mudar o dia de uma OT, use "Mudar dia" ao lado de "Abrir OT" ou arraste o cartão no Kanban. Se precisar desta função, avise o gestor.';
+      if (typeof v53Toast === 'function') v53Toast(t); else uiAlert(t);
+    }
   }, true);
 
   window.addEventListener('message', ev => {
@@ -1291,6 +1365,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       tab = 19; render(); window.scrollTo(0, 0); return;
     }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'concluir') { receberConcluir(m); return; }
+    if (m.type === 'SGM_OP_LOCAL_RESULTADO') { receberLocal(m); return; }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'lote') {
       lotePendente = null;
       if (m.ok || m.conflito) ultimoLote = null;
@@ -1310,6 +1385,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (m.type === 'SGM_OP_RESULTADO') {
       pendente = false;
       informar(String(m.mensagem || 'Operação concluída.'), { erro: !m.ok });
+      if (!document.getElementById('sgm-op-status') && typeof v53Toast === 'function') v53Toast(String(m.mensagem || ''), m.ok ? { type: 'success' } : {});
+      document.querySelectorAll('[data-sgmm-mover]').forEach(x => { x.disabled = false; });
       document.querySelector('#content .sgm-op-gerar')?.remove();
       decorarKanban();
       return;

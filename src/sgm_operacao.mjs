@@ -19,6 +19,7 @@ import { montarCadastroOS } from './sgm_os_nova_ui.mjs';
 import { executarAdmin } from './sgm_admin_nuvem.mjs';
 import { executarRonda, PERFIS_RONDA_GESTAO } from './sgm_ronda_gestao.mjs';
 import { carregarBaseSgm } from './sgm_data_adapter.mjs';
+import { corrigirLocalOS, PERFIS_CORRIGIR_LOCAL } from './sgm_local_os.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 import { montarEscolhaVerComo, registrarVerComo, MSG_SO_LEITURA, PERFIS_TELA_CAMPO, rotuloPerfil, escopoTexto } from './sgm_ver_como.mjs';
 
@@ -196,6 +197,17 @@ window.addEventListener('message', ev => {
       postar({ type: 'SGM_OP_RONDA_DADOS', ...r });
       if (r.mensagem) avisar(r.mensagem);
     });
+  }
+  // V55.51 — "Corrigir local / edifício" (gestor e supervisor): grava no banco e atualiza a linha na interface.
+  else if (m.type === 'SGM_OP_CORRIGIR_LOCAL') {
+    if (s.verComo || !PERFIS_CORRIGIR_LOCAL.includes(s.role)) { postar({ type: 'SGM_OP_LOCAL_RESULTADO', ok: false, mensagem: s.verComo ? MSG_SO_LEITURA : 'Somente gestor ou supervisor corrigem o local da OS.' }); return; }
+    void corrigirLocalOS(client, s.campaignId, s.territorio, m).then(r => {
+      if (sessao !== s) return;
+      const row = s.rows.get(m.osId); if (row) Object.assign(row, r.proj);
+      const msg = `Local da OS gravado: ${r.site}${r.building ? ` · ${r.building}` : ''} (${r.team}).`;
+      postar({ type: 'SGM_OP_LOCAL_RESULTADO', ok: true, osId: m.osId, proj: r.proj, mensagem: msg });
+      avisar(msg);
+    }).catch(e => postar({ type: 'SGM_OP_LOCAL_RESULTADO', ok: false, mensagem: limpar(e.message) }));
   }
   else if (m.type === 'SGM_OP_MOVER_DIA') {
     void executar('Gravando a movimentação no banco…', async () => {
