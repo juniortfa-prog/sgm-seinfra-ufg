@@ -40,7 +40,18 @@ export function janelaAntecipada(hoje) {
   return { from: a.toISOString().slice(0, 10), to: b.toISOString().slice(0, 10) };
 }
 
-export async function carregarOperacao(client, campaignId, from, to, hoje) {
+// V55.48 — "Ver como": mesma regra de escopo do banco (par equipe + oficina liberado).
+export function dentroDoEscopo(scopes) {
+  const ok = new Set((scopes ?? []).map(s => `${s.team}|${s.office}`));
+  return (team, office) => ok.has(`${team}|${office}`);
+}
+export function filtrarProgramacao(payload, ok) {
+  const routes = payload.routes.filter(r => ok(r.team, r.office));
+  return { ...payload, routes, route_count: routes.length, item_count: routes.reduce((n, r) => n + r.items.length, 0) };
+}
+
+// escopo (opcional, V55.48): escopos da pessoa vista no "Ver como"; sem ele, tudo o que o banco devolveu.
+export async function carregarOperacao(client, campaignId, from, to, hoje, escopo = null) {
   const janela = janelaExecucao(hoje), futura = janelaAntecipada(hoje);
   const [programacao, semRoteiro, passado, adiante] = await Promise.all([
     consultarProgramacao(client, campaignId, from, to),
@@ -50,7 +61,10 @@ export async function carregarOperacao(client, campaignId, from, to, hoje) {
   ]);
   const vistos = new Set(passado.map(e => `${e.work_order_id}|${e.os_id}`));
   const execucao = [...passado, ...adiante.filter(e => !vistos.has(`${e.work_order_id}|${e.os_id}`))];
-  return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje };
+  if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje };
+  const ok = dentroDoEscopo(escopo);
+  return { programacao: montarVisoesProgramacao(filtrarProgramacao(programacao, ok)), semRoteiro: semRoteiro.filter(i => ok(i.team, i.office)),
+    execucao: execucao.filter(e => ok(e.team, e.office)), hoje };
 }
 
 // Lote de OS de uma OT (Concluída, Impedida, Não localizada, Cancelamento

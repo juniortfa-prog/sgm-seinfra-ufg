@@ -8,6 +8,7 @@ import { semanaDe, hojeLocal, montarVisao, listarCampo, relatarCampo, textoPrior
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 import { pedirNovaSenha } from './sgm_trocar_senha_ui.mjs';
 import { montarRondaCampo } from './sgm_ronda_campo.mjs';
+import { clienteVerComo, uuidValido, rotuloPerfil } from './sgm_ver_como.mjs';
 
 instalarOlhoSenha();
 
@@ -25,6 +26,9 @@ const marcar = (alvo, t, erro = false) => { alvo.textContent = t; alvo.dataset.e
 const hora = ts => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const dm = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
+// V55.48 — /campo/?ver=<pessoa>: o gestor vê a tela de campo dessa pessoa, só leitura.
+const verAlvo = (() => { const v = new URLSearchParams(location.search).get('ver'); return uuidValido(v) ? v : null; })();
+let clienteReal = null;
 let client = null, dados = null, modo = 'hoje', diaSel = null, ocupado = false, timer = null;
 
 function preencherFiltros() {
@@ -180,6 +184,8 @@ function abrir() {
 
 function fechar(texto = '') {
   document.body.classList.add('na-entrada');
+  if (clienteReal) client = clienteReal;
+  $('faixaVerComo').hidden = true;
   clearInterval(timer); dados = null;
   $('entrada').hidden = false; $('painel').hidden = true; $('ronda').hidden = true; $('ronda').replaceChildren(); $('sair').hidden = true; $('quem').textContent = ''; $('avatar').textContent = '';
   $('trocaSenha').hidden = true; $('trocaSenha').replaceChildren(); $('entrar').hidden = false;
@@ -219,12 +225,25 @@ async function entrarComSessao() {
     await pedirNovaSenha(caixa, client);
     caixa.hidden = true; $('entrar').hidden = false;
   }
+  if (verAlvo && s.role === 'gestor') { await entrarVerComo(); return; }
   if (s.role === 'tecnico') abrirRonda(); else abrir();
+}
+
+// V55.48 — troca o cliente por um que só faz as consultas da pessoa (o banco confere e registra).
+async function entrarVerComo() {
+  const proxy = clienteVerComo(clienteReal, verAlvo);
+  const r = await proxy.rpc('sgm_meu_acesso');
+  if (r.error || !r.data?.role) { marcar($('msgLogin'), String(r.error?.message ?? 'Não foi possível abrir a tela desta pessoa.').replace(/^SGM: /, ''), true); return; }
+  client = proxy;
+  const faixa = $('faixaVerComo');
+  $('textoVerComo').textContent = `Vendo como ${r.data.nome ?? r.data.email} · ${rotuloPerfil(r.data.role)} — só leitura, nada é gravado`;
+  faixa.hidden = false;
+  if (r.data.role === 'tecnico') abrirRonda(); else abrir();
 }
 $('sair').addEventListener('click', async () => { try { await client.auth.signOut({ scope: 'local' }); } finally { fechar(); } });
 
 try {
-  client = configurarSupabase(createClient, import.meta.env.VITE_SGM_SUPABASE_URL, import.meta.env.VITE_SGM_SUPABASE_PUBLISHABLE_KEY, true);
+  client = clienteReal = configurarSupabase(createClient, import.meta.env.VITE_SGM_SUPABASE_URL, import.meta.env.VITE_SGM_SUPABASE_PUBLISHABLE_KEY, true);
   const { data } = await client.auth.getSession();
   if (data?.session) await entrarComSessao(); else fechar();
 } catch (e) { marcar($('msgLogin'), e.message, true); }

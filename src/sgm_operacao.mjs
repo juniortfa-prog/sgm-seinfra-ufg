@@ -20,6 +20,7 @@ import { executarAdmin } from './sgm_admin_nuvem.mjs';
 import { executarRonda, PERFIS_RONDA_GESTAO } from './sgm_ronda_gestao.mjs';
 import { carregarBaseSgm } from './sgm_data_adapter.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
+import { montarEscolhaVerComo, registrarVerComo, MSG_SO_LEITURA, PERFIS_TELA_CAMPO, rotuloPerfil, escopoTexto } from './sgm_ver_como.mjs';
 
 instalarOlhoSenha();
 
@@ -32,12 +33,16 @@ let geracao = 0;
 let ocupado = false;
 let temporizador = null;
 let solicitacao = null;
+let souGestor = false;      // V55.48: quem entrou é gestor (o "Ver como" troca só a tela, nunca a sessão)
 const relatorio = montarRelatorioSemana({ getSessao: () => sessao, hoje: () => hojeISO() });
 const campo = montarConferenciaCampo({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t),
   aoMudar: () => recarregar() });
 const cadastro = montarCadastroOS({ getClient: () => client, getSessao: () => sessao, hoje: () => hojeISO(),
   avisar: t => avisar(t), aoCadastrar: () => recarregarBase() });
 // V55.44 — o botão Acessos (só aparece com pedido pendente) leva à aba Administração → Acessos.
+// V55.48 — "Ver como" (só o gestor, só leitura).
+const verComo = montarEscolhaVerComo({ getClient: () => client, getSessao: () => sessao, avisar: (t, e) => avisar(t, e),
+  aoEscolher: pessoa => void escolherVerComo(pessoa) });
 const painel = montarPainelAcessos({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t),
   aoAbrir: () => postar({ type: 'SGM_OP_IR_ADMIN', secao: 'acessos' }) });
 
@@ -81,7 +86,7 @@ function atualizarAprovacao() {
 async function recarregar(tipo = 'SGM_OP_PROGRAMACAO_ATUALIZADA') {
   const s = sessao;
   if (!s) return;
-  const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO());
+  const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO(), s.verComo?.scopes);
   if (sessao !== s) return;
   s.pacote = pacote;
   postar({ type: tipo, pacote });
@@ -156,12 +161,20 @@ function abrirLinkExterno(url) {
   avisar(`O navegador bloqueou a aba do ${d.nome}. Permita pop-ups para este site e clique de novo.`, true);
 }
 
+const GRAVACOES = { SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban',
+  SGM_OP_LOTE_OS: 'lote', SGM_OP_TRANSICAO: 'transicao' };
 window.addEventListener('message', ev => {
   const s = sessao;
   if (!s || ev.source !== s.frame.contentWindow || ev.origin !== 'null') return;
   const m = ev.data ?? {};
-  if (m.type === 'SGM_INICIO_SOLICITAR_V5514') { void receberInicio(m); return; }
+  if (m.type === 'SGM_INICIO_SOLICITAR_V5514') {
+    if (s.verComo) { postar({ type: 'SGM_INICIO_ERRO_V5514', mensagem: MSG_SO_LEITURA }); return; }
+    void receberInicio(m); return;
+  }
   if (m.canal !== s.canal) return;
+  // V55.48 — no "Ver como" nada é gravado: a página recusa antes de chamar o banco.
+  if (s.verComo && GRAVACOES[m.type]) { void executar('', async () => { throw Error(MSG_SO_LEITURA); }, GRAVACOES[m.type]); return; }
+  if (s.verComo && m.type === 'SGM_OP_RONDA' && m.acao !== 'carregar') { postar({ type: 'SGM_OP_RONDA_DADOS', erro: MSG_SO_LEITURA }); return; }
   if (m.type === 'SGM_OP_FRAME_PRONTO') postar({ type: 'SGM_OP_PROGRAMACAO', pacote: s.pacote });
   else if (m.type === 'SGM_OP_PRONTO') avisar(`${rolesV55[s.role]} · ${resumo()} · gravação no banco (nuvem).`);
   else if (m.type === 'SGM_OP_ERRO') avisar(`A interface não conseguiu montar a programação: ${m.mensagem}`, true);
@@ -229,6 +242,7 @@ window.addEventListener('message', ev => {
 $('aprovar').addEventListener('click', () => {
   const id = $('roteiroAprovar').value;
   if (!id || !sessao) return;
+  if (sessao.verComo) { avisar(MSG_SO_LEITURA, true); return; }
   void executar('Conferindo e aprovando o roteiro no banco…', async () => {
     const { resultado } = await aprovarRoteiroLocal(client, sessao.campaignId, sessao.pacote.programacao, id,
       { from: sessao.periodo.from, to: sessao.periodo.to });
@@ -242,8 +256,49 @@ $('atualizar').addEventListener('click', () => {
   void recarregar().then(() => avisar(`Atualizado · ${resumo()}`)).catch(e => avisar(limpar(e.message), true));
 });
 
+// V55.48 — "Ver como": troca só a tela (perfil e escopo da pessoa); a sessão continua a do gestor.
+function mostrarVerComo() {
+  const s = sessao, faixa = $('faixaVerComo');
+  $('verComo').hidden = !(souGestor && s);
+  document.body.classList.toggle('ver-como', !!s?.verComo);
+  faixa.hidden = !s?.verComo;
+  if (!s?.verComo) return;
+  $('textoVerComo').textContent = `Vendo como ${s.verComo.nome} · ${rotuloPerfil(s.verComo.role)} · ${escopoTexto({ role: s.verComo.role, scopes: s.verComo.scopes })} — só leitura, nada é gravado`;
+}
+
+async function trocarTela(role, alvo, rotulo) {
+  const s = sessao;
+  if (!s || ocupado) { avisar('Aguarde a operação em andamento.', true); return; }
+  ocupado = true; avisar(rotulo);
+  try {
+    const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO(), alvo?.scopes);
+    if (sessao !== s) return;
+    await montarInterface({ role, base: s.base }, { tentativa: s.geracao, campaignId: s.campaignId, periodo: s.periodo, pacote, inicio: s.inicio, verComo: alvo });
+    $('perfil').textContent = alvo ? `Gestor · vendo como ${rolesV55[role] ?? role}` : rolesV55[role];
+    avisar(alvo ? `Tela de ${alvo.nome} · ${resumo()}` : `De volta ao perfil Gestor · ${resumo()}`);
+  } catch (e) { avisar(limpar(e.message), true); }
+  finally { ocupado = false; atualizarAprovacao(); }
+}
+
+async function escolherVerComo(pessoa) {
+  const s = sessao;
+  if (!s || !souGestor) return;
+  if (PERFIS_TELA_CAMPO.includes(pessoa.role)) {
+    // Colaborador e técnico usam a tela de campo: abre em outra aba, já no modo Ver como.
+    const janela = window.open(`/campo/?ver=${encodeURIComponent(pessoa.user_id)}`, '_blank');
+    if (janela) { try { janela.opener = null; } catch {} avisar(`A tela de campo de ${pessoa.full_name || pessoa.email} abriu em outra aba.`); }
+    else avisar('O navegador bloqueou a nova aba. Permita pop-ups para este site e escolha a pessoa de novo.', true);
+    return;
+  }
+  try {
+    const alvo = await registrarVerComo(client, s.campaignId, pessoa.user_id);
+    await trocarTela(alvo.role, alvo, `Abrindo a tela de ${alvo.nome}…`);
+  } catch (e) { avisar(limpar(e.message), true); }
+}
+$('voltarGestor').addEventListener('click', () => { if (sessao?.verComo) void trocarTela('gestor', null, 'Voltando para o perfil Gestor…'); });
+
 // Monta (ou remonta) a interface V55 no iframe isolado. Devolve false se a sessão mudou no meio.
-async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote, inicio }) {
+async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote, inicio, verComo: alvo = null }) {
   const { default: template } = await import('../referencia/SGM_V55_14_interface_sem_dados.html?raw');
   if (tentativa !== geracao) return false;
   const canal = crypto.randomUUID();
@@ -256,9 +311,10 @@ async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote,
   frame.allow = 'web-share'; // V55.36 — no celular, "Compartilhar" envia o PDF direto para o WhatsApp
   frame.referrerPolicy = 'no-referrer';
   frame.srcdoc = html;
-  sessao = { geracao: tentativa, campaignId, role: aberto.role, frame, canal, periodo, pacote, inicio,
+  sessao = { geracao: tentativa, campaignId, role: aberto.role, frame, canal, periodo, pacote, inicio, base: aberto.base, verComo: alvo,
     territorio: aberto.base.territory, rows: new Map(aberto.base.rows.map(r => [r.id, r])) };
   $('area').replaceChildren(frame);
+  mostrarVerComo();
   cadastro.atualizar();
   return true;
 }
@@ -268,9 +324,9 @@ async function recarregarBase() {
   const s = sessao;
   if (!s) return;
   const carregado = await carregarBaseSgm(client);
-  const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO());
+  const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO(), s.verComo?.scopes);
   if (sessao !== s) return;
-  await montarInterface({ role: s.role, ...carregado }, { tentativa: s.geracao, campaignId: s.campaignId, periodo: s.periodo, pacote, inicio: s.inicio });
+  await montarInterface({ role: s.role, ...carregado }, { tentativa: s.geracao, campaignId: s.campaignId, periodo: s.periodo, pacote, inicio: s.inicio, verComo: s.verComo });
   atualizarAprovacao();
 }
 
@@ -285,6 +341,9 @@ function encerrar(msg) {
   relatorio.fechar();
   campo.fechar();
   cadastro.fechar();
+  verComo.fechar();
+  souGestor = false;
+  mostrarVerComo();
   solicitacao?.mostrarLink(true);
   status.textContent = msg;
 }
@@ -303,7 +362,7 @@ async function observar() {
   void campo.contar();
   const s = sessao, antes = JSON.stringify(s.pacote);
   try {
-    const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO());
+    const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO(), s.verComo?.scopes);
     if (sessao !== s || ocupado || JSON.stringify(pacote) === antes) return;
     s.pacote = pacote;
     postar({ type: 'SGM_OP_PROGRAMACAO_ATUALIZADA', pacote });
@@ -330,6 +389,7 @@ form.addEventListener('submit', async ev => {
     status.textContent = 'Carregando OT e roteiros do banco…';
     const pacote = await carregarOperacao(client, campaignId, periodo.from, periodo.to, hojeISO());
     if (tentativa !== geracao) return;
+    souGestor = aberto.role === 'gestor';
     if (!(await montarInterface(aberto, { tentativa, campaignId, periodo, pacote, inicio }))) return;
     document.body.classList.add('ativo');
     form.hidden = true;
