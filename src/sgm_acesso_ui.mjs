@@ -1,6 +1,6 @@
 // SGM V55.19 — Telas de solicitação de acesso (login) e painel "Acessos" do gestor.
 // Todo texto vindo do banco entra por textContent (nome e observação são digitados por terceiros).
-import { OFICINAS, EQUIPES, PERFIS_FINAIS, emailUfg, regrasSenha, redefinirSenha, solicitarAcesso, listarAcessos, decidirAcesso, alterarUsuarioAtivo } from './sgm_acesso.mjs';
+import { OFICINAS, EQUIPES, PERFIS_FINAIS, PERFIS_EMAIL_LIVRE, emailUfg, regrasSenha, redefinirSenha, solicitarAcesso, listarAcessos, decidirAcesso, alterarUsuarioAtivo } from './sgm_acesso.mjs';
 
 const $ = id => document.getElementById(id);
 function el(tag, props = {}, ...filhos) {
@@ -127,7 +127,7 @@ export function montarPainelAcessos({ getClient, getSessao, avisar, aoAbrir }) {
     const s = getSessao();
     const pedido = new Set((p.requested_offices ?? []).flatMap(o => (p.requested_team ? [p.requested_team] : EQUIPES).map(e => e + '|' + o)));
     // E-mail fora da UFG só pode ser Colaborador (o banco também confere).
-    const opcoes = Object.entries(PERFIS_FINAIS).filter(([v]) => emailUfg(p.email) || v === 'colaborador');
+    const opcoes = Object.entries(PERFIS_FINAIS).filter(([v]) => emailUfg(p.email) || PERFIS_EMAIL_LIVRE.includes(v));
     const perfil = el('select', { 'aria-label': 'Perfil a conceder' }, ...opcoes.map(([v, t]) => el('option', { value: v, text: t })));
     perfil.value = opcoes.some(([v]) => v === p.requested_role) ? p.requested_role : 'colaborador';
     const tabela = grade(pedido);

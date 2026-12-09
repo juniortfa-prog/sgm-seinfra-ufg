@@ -6,8 +6,8 @@ import { mensagemDoBanco } from './sgm_operacao_ot.mjs';
 export const OFICINAS = ['Elétrica', 'Hidráulica', 'Alvenaria', 'Marcenaria', 'Serralheria', 'Pintura/Gesso', 'Refrigeração', 'Vidraçaria'];
 export const EQUIPES = ['Equipe 1', 'Equipe 2'];
 export const PERFIS_PEDIDO = { colaborador: 'Colaborador (equipe de campo)', tecnico: 'Técnico de manutenção (rondas)', encarregado: 'Encarregado', supervisor: 'Supervisor', secretaria_os: 'Secretaria de OS' };
-// Perfis que podem usar e-mail pessoal (V55.46: o técnico de manutenção também).
-export const PERFIS_EMAIL_LIVRE = ['colaborador', 'tecnico'];
+// Perfis que podem usar e-mail pessoal (V55.46: técnico; V55.49: supervisor, até receber o @ufg.br).
+export const PERFIS_EMAIL_LIVRE = ['colaborador', 'tecnico', 'supervisor'];
 export const PERFIS_FINAIS = { gestor: 'Gestor', ...PERFIS_PEDIDO };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,7 +27,7 @@ export function validarSolicitacao(d) {
   if (nome.length < 3 || nome.length > 120) erros.push('Informe o nome completo.');
   const livre = PERFIS_EMAIL_LIVRE.includes(d.perfil);
   if (livre ? !emailValido(email) : !emailUfg(email)) {
-    erros.push(livre ? 'Informe um e-mail válido.' : 'Use o seu e-mail institucional @ufg.br (só Colaborador e Técnico de manutenção podem usar e-mail pessoal).');
+    erros.push(livre ? 'Informe um e-mail válido.' : 'Use o seu e-mail institucional @ufg.br (só Colaborador, Técnico de manutenção e Supervisor podem usar e-mail pessoal).');
   }
   const regras = regrasSenha(d.senha, d.senha2);
   if (!regras.tamanho || !regras.letra || !regras.numero) erros.push('A senha precisa ter pelo menos 8 caracteres, com pelo menos uma letra e um número.');
