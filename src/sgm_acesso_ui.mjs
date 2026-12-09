@@ -21,7 +21,13 @@ export function montarSolicitacao(getClient, formEntrar) {
   for (const o of OFICINAS) caixa.append(el('label', {}, el('input', { type: 'checkbox', value: o }), o));
   const mostrar = sim => { form.hidden = !sim; formEntrar.hidden = sim; $('abrirSolicitar').hidden = sim; if (sim) $('sNome').focus(); };
   // V55.47: Técnico de manutenção não informa oficina; o quadro some para ele.
-  const ajustarPerfil = () => { caixa.closest('fieldset').hidden = $('sPerfil').value === 'tecnico'; };
+  const ajustarPerfil = () => {
+    const tec = $('sPerfil').value === 'tecnico';
+    caixa.closest('fieldset').hidden = tec;
+    // Técnico de manutenção faz serviços gerais: sem oficina e sem equipe (a área é definida pelo gestor).
+    $('sEquipe').hidden = tec; form.querySelector('label[for="sEquipe"]').hidden = tec;
+    if (tec) $('sEquipe').value = '';
+  };
   $('sPerfil').addEventListener('change', ajustarPerfil);
   const abrirCom = perfil => {
     if (perfil && [...$('sPerfil').options].some(o => o.value === perfil)) $('sPerfil').value = perfil;
