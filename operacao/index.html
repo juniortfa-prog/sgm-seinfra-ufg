@@ -142,6 +142,21 @@
     #painelRelatorio .marca{display:flex;gap:.4rem;align-items:center;font-weight:400;margin-top:.8rem}
     #painelRelatorio .marca input{width:auto}
     #msgRelatorio[data-erro="true"]{color:var(--perigo)}
+    /* V55.48 — "Ver como" (só o gestor, só leitura) */
+    #verComo{border-color:#f2b632;--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")}
+    #faixaVerComo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fbe7b0;color:#5a3d00;padding:8px 16px;font-size:14px;border-bottom:1px solid #e9c46a}
+    #faixaVerComo[hidden]{display:none}
+    #faixaVerComo span{flex:1 1 320px}
+    #faixaVerComo button{background:#5a3d00;color:#fff;border:0;border-radius:var(--radius-md);padding:.4rem .9rem;font-weight:600;cursor:pointer}
+    body.ver-como #aprovar,body.ver-como #roteiroAprovar,body.ver-como #novaOS,body.ver-como #conferencia,body.ver-como #acessos{display:none!important}
+    #painelVerComo{width:min(620px,96vw);max-height:90vh;border:0;border-radius:var(--radius-lg);padding:0;box-shadow:var(--sombra-dialogo)}
+    #painelVerComo::backdrop{background:rgba(11,31,51,.45)}
+    #painelVerComo header{display:flex;justify-content:space-between;align-items:center;padding:.85rem 1.1rem;background:var(--superficie);color:var(--tinta-forte);border-bottom:1px solid var(--linha)}
+    #painelVerComo .corpo{padding:.6rem 1rem 1rem;overflow:auto;max-height:calc(90vh - 52px)}
+    #painelVerComo input{width:100%;margin:.4rem 0 .6rem}
+    .vc-pessoa{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:var(--superficie);color:var(--tinta);border:0;border-bottom:1px solid var(--linha);border-radius:0;padding:.55rem .3rem;cursor:pointer}
+    .vc-pessoa:hover{background:var(--superficie-2)}
+    .vc-pessoa span{font-size:13px;color:var(--tinta-suave);font-weight:400}
     #painelCampo{width:min(760px,96vw);max-height:90vh;border:0;border-radius:var(--radius-lg);padding:0;box-shadow:var(--sombra-dialogo)}
     #painelCampo::backdrop{background:rgba(11,31,51,.45)}
     #painelCampo header{display:flex;justify-content:space-between;align-items:center;padding:.85rem 1.1rem;background:var(--superficie);color:var(--tinta-forte);border-bottom:1px solid var(--linha)}
@@ -261,12 +276,22 @@
       <button type="button" class="acao" id="relatorio" title="Lista da semana por equipe e oficina, para imprimir ou salvar em PDF">Relatório da semana</button>
       <button type="button" class="acao" id="conferencia" title="Baixas marcadas pelos colaboradores na tela de campo, aguardando conferência" hidden>Conferência de campo</button>
       <button type="button" class="acao" id="acessos" title="Há pedidos de acesso pendentes: abre Administração → Acessos" hidden>Acessos</button>
+      <button type="button" class="acao" id="verComo" title="Ver o SGM como outra pessoa vê (só leitura)" hidden>Ver como</button>
       <span class="faixa__div" aria-hidden="true"></span>
       <button type="button" class="acao acao--icone" id="atualizar" title="Atualizar a programação" aria-label="Atualizar a programação"></button>
       <button type="button" class="acao acao--sair" id="sair" title="Encerrar a sessão">Sair</button>
     </div>
   </header>
+  <div id="faixaVerComo" role="status" hidden><span id="textoVerComo"></span><button type="button" id="voltarGestor">Voltar para Gestor</button></div>
   <main id="area"></main>
+  <dialog id="painelVerComo" aria-labelledby="tituloVerComo">
+    <header><strong id="tituloVerComo">Ver o SGM como…</strong><button type="button" id="fecharVerComo">Fechar</button></header>
+    <div class="corpo">
+      <p id="msgVerComo" class="dica" role="status"></p>
+      <input type="search" id="buscaVerComo" placeholder="Buscar pessoa" aria-label="Buscar pessoa">
+      <div id="listaVerComo"></div>
+    </div>
+  </dialog>
   <dialog id="painelNovaOS" aria-labelledby="tituloNovaOS">
     <header><strong id="tituloNovaOS">Nova OS</strong><button type="button" id="fecharNovaOS">Fechar</button></header>
     <form class="corpo" id="formNovaOS" novalidate>

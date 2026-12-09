@@ -209,10 +209,16 @@
     .r-regras{background:var(--superficie);border:1px solid var(--superficie-2);border-radius:12px;padding:8px 12px;margin-bottom:16px;font-size:13.5px}
     .r-regras summary{cursor:pointer;font-weight:700;color:var(--ufg-azul)}.r-regras ul{margin:8px 0 0;padding-left:18px}
     [hidden]{display:none!important}
+      /* V55.48 — "Ver como" do gestor (só leitura) */
+    #faixaVerComo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fbe7b0;color:#5a3d00;padding:8px 14px;font-size:14px;position:sticky;top:0;z-index:20}
+    #faixaVerComo[hidden]{display:none}
+    #faixaVerComo span{flex:1 1 240px}
+    #faixaVerComo a{color:#5a3d00;font-weight:700}
   </style>
   <script type="module" src="../src/sgm_campo.mjs"></script>
 </head>
 <body class="na-entrada">
+  <div id="faixaVerComo" role="status" hidden><span id="textoVerComo"></span><a href="/operacao/">Voltar para o SGM</a></div>
   <header><span class="logo">SGM <em>Campo</em></span><span class="quem" id="quem"></span><span class="avatar" id="avatar" aria-hidden="true"></span><button type="button" id="sair" hidden>Sair</button></header>
   <section id="entrada" class="entrada">
     <div class="entrada__arte">
