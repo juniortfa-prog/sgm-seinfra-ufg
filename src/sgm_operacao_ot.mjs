@@ -76,6 +76,17 @@ export async function registrarLoteOS(client, campaignId, lote, hoje) {
   return registrarLoteOSLocal(client, { ...lote, day: dia, campaignId });
 }
 
+// V55.50 — conclui várias OT de uma vez (todas as OS abertas de cada OT). O banco confere perfil e escopo.
+export async function concluirOts(client, campaignId, ids, dia, responsavel, hoje) {
+  const lista = [...new Set(Array.isArray(ids) ? ids : [])];
+  if (!UUID.test(campaignId ?? '') || !lista.length || lista.length > 200 || !lista.every(id => UUID.test(String(id)))) throw Error('Selecione de 1 a 200 OT.');
+  if (!DIA.test(dia ?? '') || dia > hoje) throw Error('A data da conclusão não pode ser futura.');
+  const resp = String(responsavel ?? '').trim().slice(0, 200);
+  const { data, error } = await client.rpc('sgm_concluir_ots', { p_campaign_id: campaignId, p_work_orders: lista, p_work_day: dia, p_responsible: resp || null, p_note: null });
+  if (error) throw mensagemDoBanco(error, 'Não foi possível concluir as OT.');
+  return data;
+}
+
 export async function transicionarOT(client, campaignId, transicao) {
   return transicionarOTLocal(client, campaignId, transicao);
 }

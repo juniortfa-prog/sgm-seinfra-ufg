@@ -1,18 +1,18 @@
 -- Execute somente em PostgreSQL local. A fixture fictícia é revertida ao final.
 -- Cobre V55.22: cadastro do Colaborador com e-mail externo, escopo, lista de campo,
--- relato com autor/horário, conferência (confirmar e devolver) e bloqueio da base completa.
+-- relato com autor/horário, conclusão direta (V55.50), conclusão de várias OT e bloqueio da base completa.
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL statement_timeout = '30s';
 DO $fixture$
 DECLARE
-  g uuid := gen_random_uuid(); col uuid := gen_random_uuid(); enc uuid := gen_random_uuid(); out uuid := gen_random_uuid();
+  g uuid := gen_random_uuid(); col uuid := gen_random_uuid(); enc uuid := gen_random_uuid(); out uuid := gen_random_uuid(); sec uuid := gen_random_uuid();
   c uuid := gen_random_uuid(); ot uuid := gen_random_uuid(); ot2 uuid := gen_random_uuid();
   r uuid := gen_random_uuid(); r2 uuid := gen_random_uuid(); hoje date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
   code text := 'qa-campo-' || gen_random_uuid();
 BEGIN
-  INSERT INTO auth.users(id,email) VALUES (g,'gestor.campo@ufg.br'),(col,'joao.encanador@gmail.com'),(enc,'enc.campo@ufg.br'),(out,'maria@gmail.com');
-  INSERT INTO public.sgm_profiles VALUES (g,'gestor',true),(enc,'encarregado',true);
+  INSERT INTO auth.users(id,email) VALUES (g,'gestor.campo@ufg.br'),(col,'joao.encanador@gmail.com'),(enc,'enc.campo@ufg.br'),(out,'maria@gmail.com'),(sec,'sec.campo@ufg.br');
+  INSERT INTO public.sgm_profiles VALUES (g,'gestor',true),(enc,'encarregado',true),(sec,'secretaria_os',true);
   INSERT INTO public.sgm_campaigns(id,code,expected_count,original_metadata,sites_catalog,staff_catalog)
     VALUES (c,code,4,'{}','[]','[]');
   INSERT INTO public.sgm_orders(campaign_id,os_id,source_position,opened_on,original_os,prepared_classification,reconciled_location,in_v549_24m_balance)
@@ -29,9 +29,9 @@ BEGIN
   INSERT INTO public.sgm_route_items(campaign_id,work_order_id,route_id,sequence,placed_by) VALUES (c,ot,r,1,g),(c,ot2,r2,1,g);
   UPDATE public.sgm_routes SET review='aprovado',approved_by=g,approved_at=now(),revision=2 WHERE campaign_id=c;
   INSERT INTO public.sgm_operational_scopes(campaign_id,user_id,team,office,valid_from,assigned_by)
-    VALUES (c,enc,'Equipe 2','Hidráulica',hoje-1,g);
+    VALUES (c,enc,'Equipe 2','Hidráulica',hoje-1,g),(c,sec,'Equipe 2','Hidráulica',hoje,g);
   PERFORM set_config('qa.c',c::text,true),set_config('qa.code',code,true),set_config('qa.g',g::text,true),
-    set_config('qa.col',col::text,true),set_config('qa.enc',enc::text,true),set_config('qa.out',out::text,true),
+    set_config('qa.col',col::text,true),set_config('qa.enc',enc::text,true),set_config('qa.out',out::text,true),set_config('qa.sec',sec::text,true),
     set_config('qa.ot',ot::text,true),set_config('qa.ot2',ot2::text,true);
 END $fixture$;
 
@@ -55,8 +55,8 @@ BEGIN
   -- Gestor: não pode dar perfil de gestão a e-mail externo; aprova como Colaborador.
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.g'))::text,true);
   SELECT (e->>'request_id')::uuid INTO req FROM jsonb_array_elements(public.sgm_listar_acessos(c)->'pending') e WHERE e->>'full_name'='João Encanador';
-  BEGIN PERFORM public.sgm_decidir_acesso(c,req,'aprovar','supervisor','[{"team":"Equipe 2","office":"Hidráulica"}]',null);
-    RAISE EXCEPTION 'Deu supervisor a e-mail externo';
+  BEGIN PERFORM public.sgm_decidir_acesso(c,req,'aprovar','encarregado','[{"team":"Equipe 2","office":"Hidráulica"}]',null);
+    RAISE EXCEPTION 'Deu encarregado a e-mail externo';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM public.sgm_decidir_acesso(c,req,'aprovar','colaborador','[{"team":"Equipe 2","office":"Hidráulica"}]',null);
 
@@ -78,41 +78,35 @@ BEGIN
   BEGIN PERFORM public.sgm_campo_listar(code,hoje,hoje+20); RAISE EXCEPTION 'Aceitou período longo';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
 
-  -- Relatos.
+  -- Relatos (V55.50): o que o colaborador marca vale na hora, sem conferência.
   BEGIN PERFORM public.sgm_campo_relatar(code,ot2,'F4','executada',null); RAISE EXCEPTION 'Relatou fora do escopo';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM public.sgm_campo_relatar(code,ot,'F2','nao_executada',''); RAISE EXCEPTION 'Impedimento sem motivo';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
-  PERFORM public.sgm_campo_relatar(code,ot,'F1','executada',null);
+  r := public.sgm_campo_relatar(code,ot,'F1','executada',null);
+  IF r->>'status' <> 'confirmado' OR r->>'outcome' <> 'concluida' THEN RAISE EXCEPTION 'Baixa direta F1: %', r; END IF;
   PERFORM public.sgm_campo_relatar(code,ot,'F2','nao_executada','Banheiro trancado');
-  PERFORM public.sgm_campo_relatar(code,ot,'F3','executada','feito');
   BEGIN PERFORM public.sgm_campo_relatar(code,ot,'F1','executada',null); RAISE EXCEPTION 'Relato duplicado';
-  EXCEPTION WHEN unique_violation THEN NULL; END;
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- O colaborador não usa o lote do encarregado nem conclui OT inteiras.
+  BEGIN PERFORM public.sgm_concluir_ots(c, ARRAY[ot], hoje, null, null); RAISE EXCEPTION 'Colaborador concluiu OT';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   r := public.sgm_campo_listar(code,hoje,hoje);
-  IF (r->'items'->0->'pending'->>'mine') <> 'true' THEN RAISE EXCEPTION 'Pendência não aparece: %', r; END IF;
-
-  -- Encarregado confere: confirma F1 e F2, devolve F3.
-  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.enc'))::text,true);
-  r := public.sgm_conferencia_campo(c);
-  IF jsonb_array_length(r) <> 3 OR r->0->>'reported_by' <> 'João Encanador' THEN RAISE EXCEPTION 'Fila: %', r; END IF;
-  SELECT (e->>'report_id')::uuid INTO rep FROM jsonb_array_elements(r) e WHERE e->>'os_id'='F1';
-  r := public.sgm_conferir_relato(c,rep,'confirmar',null);
-  IF r->>'status' <> 'confirmado' THEN RAISE EXCEPTION 'Confirmar: %', r; END IF;
-  BEGIN PERFORM public.sgm_conferir_relato(c,rep,'confirmar',null); RAISE EXCEPTION 'Conferiu duas vezes';
-  EXCEPTION WHEN serialization_failure THEN NULL; END;
-  SELECT (e->>'report_id')::uuid INTO rep FROM jsonb_array_elements(public.sgm_conferencia_campo(c)) e WHERE e->>'os_id'='F2';
-  PERFORM public.sgm_conferir_relato(c,rep,'confirmar',null);
-  SELECT (e->>'report_id')::uuid INTO rep FROM jsonb_array_elements(public.sgm_conferencia_campo(c)) e WHERE e->>'os_id'='F3';
-  BEGIN PERFORM public.sgm_conferir_relato(c,rep,'devolver',''); RAISE EXCEPTION 'Devolveu sem motivo';
-  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
-  PERFORM public.sgm_conferir_relato(c,rep,'devolver','Foto mostra vaso ainda entupido');
-
-  -- Colaborador: F1 sumiu; F2 impedida continua; F3 voltou com o motivo.
-  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.col'))::text,true);
-  r := public.sgm_campo_listar(code,hoje,hoje);
-  IF jsonb_array_length(r->'items') <> 2 THEN RAISE EXCEPTION 'Após conferência: %', r; END IF;
+  IF jsonb_array_length(r->'items') <> 2 THEN RAISE EXCEPTION 'Após baixa direta: %', r; END IF;
   IF (SELECT e->>'os_state' FROM jsonb_array_elements(r->'items') e WHERE e->>'os_id'='F2') <> 'nao_executada' THEN RAISE EXCEPTION 'F2 não impedida'; END IF;
-  IF (SELECT e->>'returned' FROM jsonb_array_elements(r->'items') e WHERE e->>'os_id'='F3') IS NULL THEN RAISE EXCEPTION 'F3 sem devolução'; END IF;
+
+  -- Fila de conferência fica vazia.
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.enc'))::text,true);
+  IF jsonb_array_length(public.sgm_conferencia_campo(c)) <> 0 THEN RAISE EXCEPTION 'Fila de conferência não vazia'; END IF;
+
+  -- Secretaria conclui várias OT de uma vez: a dela é concluída; a de outra equipe é pulada.
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.sec'))::text,true);
+  BEGIN PERFORM public.sgm_concluir_ots(c, ARRAY[ot], hoje+1, null, null); RAISE EXCEPTION 'Data futura aceita';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  r := public.sgm_concluir_ots(c, ARRAY[ot, ot2], hoje, 'Secretaria Teste', null);
+  IF (r->>'ots')::int <> 1 OR (r->>'os')::int <> 2 OR (r->>'puladas')::int <> 1 THEN RAISE EXCEPTION 'Lote de OT: %', r; END IF;
+  r := public.sgm_concluir_ots(c, ARRAY[ot], hoje, null, null);
+  IF (r->>'ots')::int <> 0 OR (r->>'puladas')::int <> 1 THEN RAISE EXCEPTION 'OT concluída duas vezes: %', r; END IF;
 END $checks$;
 
 RESET ROLE;
@@ -122,9 +116,13 @@ BEGIN
   IF (SELECT state FROM public.sgm_order_progress WHERE campaign_id=c AND os_id='F1') <> 'concluida' THEN RAISE EXCEPTION 'F1 não concluída'; END IF;
   IF (SELECT responsible_label FROM public.sgm_execution_entries WHERE campaign_id=c AND os_id='F1' ORDER BY id DESC LIMIT 1) <> 'João Encanador' THEN
     RAISE EXCEPTION 'Responsável não gravado'; END IF;
-  IF (SELECT note FROM public.sgm_execution_entries WHERE campaign_id=c AND os_id='F1' ORDER BY id DESC LIMIT 1) NOT LIKE 'Relato de campo: João Encanador em %' THEN
-    RAISE EXCEPTION 'Horário do relato não gravado'; END IF;
-  IF (SELECT count(*) FROM public.sgm_operational_events WHERE campaign_id=c AND action='relato_campo') <> 3 THEN RAISE EXCEPTION 'Auditoria relato'; END IF;
+  IF (SELECT note FROM public.sgm_execution_entries WHERE campaign_id=c AND os_id='F1' ORDER BY id DESC LIMIT 1) <> 'Marcado na tela de campo' THEN
+    RAISE EXCEPTION 'Origem da baixa não gravada'; END IF;
+  IF (SELECT closed_by FROM public.sgm_order_progress WHERE campaign_id=c AND os_id='F1') <> current_setting('qa.col')::uuid THEN RAISE EXCEPTION 'Baixa não está no nome do colaborador'; END IF;
+  IF (SELECT state FROM public.sgm_work_orders WHERE campaign_id=c AND id=current_setting('qa.ot')::uuid) <> 'concluida' THEN RAISE EXCEPTION 'OT não concluída'; END IF;
+  IF (SELECT state FROM public.sgm_work_orders WHERE campaign_id=c AND id=current_setting('qa.ot2')::uuid) <> 'programada' THEN RAISE EXCEPTION 'OT de outra equipe mexida'; END IF;
+  IF (SELECT closed_by FROM public.sgm_order_progress WHERE campaign_id=c AND os_id='F3') <> current_setting('qa.sec')::uuid THEN RAISE EXCEPTION 'Lote não está no nome da secretaria'; END IF;
+  IF (SELECT count(*) FROM public.sgm_operational_events WHERE campaign_id=c AND action='relato_campo') <> 2 THEN RAISE EXCEPTION 'Auditoria relato'; END IF;
   IF has_table_privilege('authenticated','public.sgm_field_reports','SELECT')
      OR has_function_privilege('anon','public.sgm_campo_listar(text,date,date)','EXECUTE') THEN RAISE EXCEPTION 'Exposição indevida'; END IF;
   RAISE NOTICE 'sgm_colaborador_campo_local: todas as verificações passaram';

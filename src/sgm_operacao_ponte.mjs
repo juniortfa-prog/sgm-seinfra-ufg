@@ -693,6 +693,118 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (ev.target.matches('[data-sgmr-dias]')) { rnd.dias = Number(ev.target.value) || 30; marcarRonda('Carregando…'); pedirRonda('carregar'); }
   }, true);
 
+  // V55.50 — Execução → "Concluir OT": várias OT de uma vez (secretaria, encarregado, supervisor, gestor).
+  // Lista as OT abertas de roteiros liberados até hoje; a gravação passa pela página principal e o banco confere o escopo.
+  const cot = { pagina: false, sel: new Set(), dia: '', equipe: '', oficina: '', data: '', resp: '', confirmar: false, ocupado: false, msg: '', erro: false, ajuda: false };
+  const podeConcluirOT = () => ['Gestor', 'Supervisor', 'Encarregado', 'Secretaria de OS'].includes(papelRotulo);
+  const dataBrCurta = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '—';
+  function otsParaConcluir() {
+    const lista = [];
+    for (const [id, it] of itens) {
+      const o = sdiRecords[id];
+      if (!o || !it.routeId || ['concluida', 'cancelada'].includes(it.state)) continue;
+      if (!semAprov && it.review !== 'aprovado') continue;
+      if (!o.date || o.date > hoje()) continue;
+      const abertas = (o.rows || []).filter(os => estados.get(os)?.os_state !== 'concluida').length;
+      lista.push({ id, dia: o.date, equipe: it.team, oficina: it.office, local: o.building || '', titulo: o.title || '', total: (o.rows || []).length, abertas });
+    }
+    return lista.sort((a, b) => a.dia.localeCompare(b.dia) || a.equipe.localeCompare(b.equipe) || a.oficina.localeCompare(b.oficina) || a.local.localeCompare(b.local));
+  }
+  function viewConcluirOT() {
+    const todas = otsParaConcluir();
+    for (const id of [...cot.sel]) if (!todas.some(x => x.id === id)) cot.sel.delete(id);
+    const vis = todas.filter(x => (!cot.dia || x.dia === cot.dia) && (!cot.equipe || x.equipe === cot.equipe) && (!cot.oficina || x.oficina === cot.oficina));
+    const opc = (lista, atual, rot) => `<option value="">${rot}</option>` + [...new Set(lista)].sort().map(v => `<option value="${h(v)}" ${v === atual ? 'selected' : ''}>${h(v.length === 10 && v[4] === '-' ? dataBrCurta(v) : v)}</option>`).join('');
+    const nSel = cot.sel.size, nOs = todas.filter(x => cot.sel.has(x.id)).reduce((n, x) => n + x.abertas, 0);
+    const data = cot.data || hoje();
+    let html = `<div id="sgmConcluir"><div class="sgma-head"><div><span class="sectionlabel">EXECUÇÃO</span><h2>Concluir OT <button type="button" class="sgma-ajuda" data-sgmc-ajuda aria-expanded="${cot.ajuda}" aria-label="O que é esta página">?</button></h2></div></div>` +
+      `<p class="sgma-ajuda-texto" ${cot.ajuda ? '' : 'hidden style="display:none"'}>Marque as OT cujo serviço já foi feito e clique em Concluir. Todas as OS ainda abertas dessas OT ficam concluídas (baixa) na data escolhida, no seu nome. A OT concluída sai do Kanban. Aparecem só as OT de roteiros liberados, até hoje, das equipes e oficinas do seu acesso.</p>` +
+      `<p id="sgmcMsg" class="sgma-msg" role="status" data-erro="${cot.erro}">${h(cot.msg)}</p>` +
+      `<div class="sgma-kpis"><button type="button" class="sgma-kpi" disabled><span>OT ABERTAS</span><b>${todas.length}</b></button>` +
+      `<button type="button" class="sgma-kpi" disabled><span>OS ABERTAS</span><b>${todas.reduce((n, x) => n + x.abertas, 0)}</b></button>` +
+      `<button type="button" class="sgma-kpi ${nSel ? 'sgma-kpi--alerta' : ''}" disabled><span>SELECIONADAS</span><b>${nSel}</b></button></div>` +
+      `<div class="sgma-filtros"><label class="sgma-campo">Dia <select data-sgmc-f="dia">${opc(todas.map(x => x.dia), cot.dia, 'Todos os dias')}</select></label>` +
+      `<label class="sgma-campo">Equipe <select data-sgmc-f="equipe">${opc(todas.map(x => x.equipe), cot.equipe, 'Todas')}</select></label>` +
+      `<label class="sgma-campo">Oficina <select data-sgmc-f="oficina">${opc(todas.map(x => x.oficina), cot.oficina, 'Todas')}</select></label>` +
+      `<button type="button" class="secondary" data-sgmc-todas>${vis.length && vis.every(x => cot.sel.has(x.id)) ? 'Desmarcar as visíveis' : 'Marcar as visíveis'} (${vis.length})</button></div>`;
+    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th></th><th>Dia</th><th>Equipe · oficina</th><th>Local</th><th>OS abertas</th></tr></thead><tbody>` +
+      (vis.length ? vis.map(x => `<tr><td><input type="checkbox" data-sgmc-ot="${h(x.id)}" aria-label="Concluir ${h(x.local)}" ${cot.sel.has(x.id) ? 'checked' : ''}></td><td>${h(dataBrCurta(x.dia))}</td>` +
+        `<td>${h(x.equipe)} · ${h(x.oficina)}</td><td><b>${h(x.local)}</b><small>${h(x.titulo)}</small></td><td>${x.abertas} de ${x.total}</td></tr>`).join('')
+        : `<tr><td colspan="5"><small>Nenhuma OT aberta com esses filtros.</small></td></tr>`) + `</tbody></table></div>`;
+    html += `<div class="sgma-filtros" style="margin-top:12px"><label class="sgma-campo">Data da conclusão <input type="date" data-sgmc-data value="${h(data)}" max="${h(hoje())}"></label>` +
+      `<label class="sgma-campo">Responsável / frente (opcional) <input type="text" maxlength="200" data-sgmc-resp value="${h(cot.resp)}" placeholder="Nome de quem executou"></label>` +
+      (cot.confirmar && nSel
+        ? `<button type="button" class="action" data-sgmc-confirmar ${cot.ocupado ? 'disabled' : ''}>Confirmar: concluir ${nSel} OT (${nOs} OS) em ${h(dataBrCurta(data))}</button><button type="button" class="secondary" data-sgmc-cancelar>Cancelar</button>`
+        : `<button type="button" class="action" data-sgmc-concluir ${nSel && !cot.ocupado ? '' : 'disabled'}>Concluir selecionadas (${nSel})</button>`) + `</div></div>`;
+    return html;
+  }
+  function menuConcluir() {
+    const menu = document.querySelector('.nav-secondary');
+    if (!menu || !/Execução/.test(menu.getAttribute('aria-label') || '') || menu.querySelector('[data-sgmc-pagina]')) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.sgmcPagina = '1'; b.textContent = 'Concluir OT';
+    if (cot.pagina) { b.className = 'active'; b.setAttribute('aria-current', 'page'); menu.querySelectorAll('[data-tab],[data-sgmr-pagina]').forEach(x => { x.classList.remove('active'); x.removeAttribute('aria-current'); }); }
+    const primeiro = menu.querySelector('[data-sgmr-pagina]');
+    if (primeiro) menu.insertBefore(b, primeiro); else menu.append(b);
+    const prim = document.querySelector('.nav-primary button.active small');
+    if (prim && !prim.dataset.sgmc) { const n = parseInt(prim.textContent, 10); if (n) { prim.textContent = `${n + 1} páginas`; prim.dataset.sgmc = '1'; } }
+  }
+  function posRenderConcluir() {
+    if (!podeConcluirOT()) return;
+    menuConcluir();
+    if (!cot.pagina) return;
+    const content = document.getElementById('content');
+    if (content) content.innerHTML = viewConcluirOT();
+  }
+  try {
+    const renderAnterior = render;
+    render = function (...args) { const r = renderAnterior.apply(this, args); try { posRenderConcluir(); } catch (e) { console.error(e); } return r; };
+  } catch {}
+  const marcarConcluir = (t, erro = false) => { cot.msg = t; cot.erro = erro; const p = document.getElementById('sgmcMsg'); if (p) { p.textContent = t; p.dataset.erro = String(erro); } };
+  document.addEventListener('click', ev => {
+    if (ev.target.closest?.('.nav-primary [data-tab],.nav-secondary [data-tab],[data-sgmr-pagina]')) { cot.pagina = false; cot.confirmar = false; return; }
+    const alvo = ev.target.closest?.('[data-sgmc-pagina],#sgmConcluir button,#sgmConcluir input[type=checkbox]');
+    if (!alvo) return;
+    if (!podeConcluirOT()) return;
+    const d = alvo.dataset;
+    if (alvo.matches('input[type=checkbox]')) {
+      ev.stopImmediatePropagation();
+      if (alvo.checked) cot.sel.add(d.sgmcOt); else cot.sel.delete(d.sgmcOt);
+      cot.confirmar = false; render(); return;
+    }
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (d.sgmcPagina) { cot.pagina = true; rnd.pagina = ''; rnd.aberto = null; cot.msg = ''; cot.erro = false; cot.confirmar = false; render(); window.scrollTo(0, 0); return; }
+    if ('sgmcAjuda' in d) { cot.ajuda = !cot.ajuda; render(); return; }
+    if ('sgmcTodas' in d) {
+      const vis = otsParaConcluir().filter(x => (!cot.dia || x.dia === cot.dia) && (!cot.equipe || x.equipe === cot.equipe) && (!cot.oficina || x.oficina === cot.oficina));
+      const todasMarcadas = vis.length && vis.every(x => cot.sel.has(x.id));
+      for (const x of vis) { if (todasMarcadas) cot.sel.delete(x.id); else cot.sel.add(x.id); }
+      cot.confirmar = false; render(); return;
+    }
+    if ('sgmcCancelar' in d) { cot.confirmar = false; render(); return; }
+    if ('sgmcConcluir' in d) { if (cot.sel.size) { cot.confirmar = true; render(); } return; }
+    if ('sgmcConfirmar' in d) {
+      if (cot.ocupado || !cot.sel.size) return;
+      const data = cot.data || hoje();
+      if (data > hoje()) { marcarConcluir('A data da conclusão não pode ser futura.', true); return; }
+      cot.ocupado = true; alvo.disabled = true; marcarConcluir('Concluindo as OT no banco…');
+      enviar({ type: 'SGM_OP_CONCLUIR_OTS', ids: [...cot.sel], dia: data, responsavel: cot.resp.trim() });
+    }
+  }, true);
+  document.addEventListener('change', ev => {
+    if (!ev.target.closest?.('#sgmConcluir')) return;
+    const t = ev.target;
+    if (t.matches('[data-sgmc-f]')) { cot[t.dataset.sgmcF] = t.value; cot.confirmar = false; render(); }
+    else if (t.matches('[data-sgmc-data]')) { cot.data = t.value; cot.confirmar = false; render(); }
+    else if (t.matches('[data-sgmc-resp]')) { cot.resp = t.value; }
+  }, true);
+  function receberConcluir(m) {
+    cot.ocupado = false; cot.confirmar = false;
+    if (m.ok) cot.sel.clear();
+    cot.msg = String(m.mensagem || ''); cot.erro = !m.ok;
+    if (cot.pagina) render();
+  }
+
   function receberRonda(m) {
     rnd.ocupado = false;
     if (m.dados) rnd.dados = m.dados;
@@ -772,7 +884,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     for (const route of modelo.kanban) {
       rotulos.set(route.id.toLowerCase(), curto('ROT', route.id));
       const items = [];
-      for (const ot of route.ot) { registrar(ot, route.dia, route); items.push({ otId: ot.work_order_id, start: '', end: '' }); }
+      // V55.50: OT concluída (ou cancelada) sai do Kanban; fica só o que falta fazer.
+      for (const ot of route.ot) { registrar(ot, route.dia, route); if (!['concluida', 'cancelada'].includes(ot.state)) items.push({ otId: ot.work_order_id, start: '', end: '' }); }
+      if (route.ot.length && !items.length) continue;
       routes.push({ id: route.id, date: route.dia, team: route.equipe, office: route.oficina,
         frontId: `V45-${route.equipe === 'Equipe 1' ? '1' : '2'}-1-${route.oficina}`,
         items, revision: route.revisaoRoteiro, created: '', updated: '', autoPlan: false,
@@ -1176,6 +1290,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       adm.secao = m.secao; adm.msg = ''; adm.senha = null; if (!adm[m.secao]) adm.pedido[m.secao] = false;
       tab = 19; render(); window.scrollTo(0, 0); return;
     }
+    if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'concluir') { receberConcluir(m); return; }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'lote') {
       lotePendente = null;
       if (m.ok || m.conflito) ultimoLote = null;
