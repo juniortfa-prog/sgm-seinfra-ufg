@@ -113,7 +113,8 @@ export async function carregarBaseSgm(client, { campaignCode = CAMPAIGN_CODE, pa
     revisoes: rows.filter(row => row.territoryReview).length,
   };
   if (campaign.code === CAMPAIGN_CODE) {
-    const mismatches = Object.keys(canonical).filter(key => check[key] !== canonical[key]);
+    // V55.54: "Corrigir local / edifício" (V55.51) resolve casos de revisão territorial; o número só pode diminuir.
+    const mismatches = Object.keys(canonical).filter(key => key === 'revisoes' ? check[key] > canonical[key] : check[key] !== canonical[key]);
     if (base.refdate !== '2026-11-09') mismatches.push('data de referência');
     if (rows.some(row => row.date > base.refdate ||
         (row.inLegacyBalance && row.date < '2024-11-09'))) mismatches.push('datas do balanço');
