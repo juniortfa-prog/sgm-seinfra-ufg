@@ -1,0 +1,25 @@
+name: "V55.60 - Testes e build"
+on:
+  push:
+    branches:
+      - "fix/v55-60-painel-planejado-executado"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/sgm_operacao_ponte.mjs"
+      - "tests/sgm_v5560_painel_resultados.test.mjs"
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
