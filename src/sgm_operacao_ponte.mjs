@@ -57,7 +57,7 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content [data-v42-delitem],#content [data-v42-time],#content [data-v42-assign],
     #content [data-v47-sync],#content [data-v545-edit],#content [data-v545-program]{opacity:.44;cursor:not-allowed !important}
     /* Ações locais da V55 que não gravam no banco: ocultas (use a barra "Atualizar OS selecionadas"). */
-    #content [data-ot-record],#content #sdiDelete,#content #sdiSave{display:none !important}
+    #content [data-ot-record],#content #sdiDelete{display:none !important}
     /* V55.44 — Administração (gestor): Acessos e Áreas de manutenção dentro da interface */
     #content #sgmAdmin [hidden]{display:none !important}
     #content .sgma-msg{min-height:1.2em;margin:4px 0 10px;font-size:13px;color:#164c55}
@@ -1396,6 +1396,31 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (typeof v53Toast === 'function') v53Toast(String(m.mensagem || 'Gravado.'), { type: 'success' });
   }
 
+  // V55.55 — "Salvar ordem" (Ordens de trabalho → Preparar ordem): cria no banco a OT com as OS marcadas,
+  // já no dia escolhido em "Data prevista de atendimento". Somente o gestor (o banco confere).
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest?.('#sdiSave');
+    if (!b) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const avisar = t => { if (typeof v53Toast === 'function') v53Toast(t); else uiAlert(t); };
+    if (!ehGestor()) { avisar('Somente o gestor cria OT. Peça ao gestor, ou use "Mudar dia" se a OS já estiver numa OT.'); return; }
+    if (pendente) { avisar('Aguarde: gravando a operação anterior…'); return; }
+    let g = null;
+    try { g = sdiGroups().find(x => x.key === sdiCurrentGroup); } catch {}
+    if (!g) { avisar('Escolha a equipe, a oficina e o edifício.'); return; }
+    if (!['Equipe 1', 'Equipe 2'].includes(g.team)) { avisar('Este edifício está sem equipe definida. Corrija o local da OS antes de criar a OT.'); return; }
+    let ids = [...document.querySelectorAll('#content .sdi-checkbox:checked:not(:disabled)')].map(c => c.dataset.sdiRow).filter(Boolean);
+    ids = ids.filter(id => !otAbertaDa(id) && !encerradas.has(id) && estados.get(id)?.os_state !== 'concluida');
+    if (!ids.length) { avisar('Marque as OS que vão para a ordem (as que já estão em outra OT não entram).'); return; }
+    const dia = document.getElementById('sdiDate')?.value || '';
+    if (!dia || !diaUtil(dia) || dia < hoje() || (settings.start && dia < settings.start)) { avisar('Escolha em "Data prevista de atendimento" um dia útil, a partir de hoje e do início do serviço.'); return; }
+    const local = String(g.building || 'Local sem especificação').trim().slice(0, 240);
+    pendente = true; b.disabled = true;
+    informar('Criando a OT no banco…', { processando: true });
+    avisar(`Criando a OT com ${ids.length} OS para ${dia.split('-').reverse().join('/')}…`);
+    enviar({ type: 'SGM_OP_GERAR_OT', propostas: [{ team: g.team, office: g.office, location_label: local, title: `${g.office} · ${local}`.slice(0, 240), os_ids: ids, planned_for: dia }] });
+  }, true);
+
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
@@ -1464,7 +1489,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       pendente = false;
       informar(String(m.mensagem || 'Operação concluída.'), { erro: !m.ok });
       if (!document.getElementById('sgm-op-status') && typeof v53Toast === 'function') v53Toast(String(m.mensagem || ''), m.ok ? { type: 'success' } : {});
-      document.querySelectorAll('[data-sgmm-mover]').forEach(x => { x.disabled = false; });
+      document.querySelectorAll('[data-sgmm-mover],#sdiSave').forEach(x => { x.disabled = false; });
       document.querySelector('#content .sgm-op-gerar')?.remove();
       decorarKanban();
       return;
