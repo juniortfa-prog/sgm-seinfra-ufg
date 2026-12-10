@@ -171,6 +171,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const itens = new Map();
   const rotulos = new Map();
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
+  let planoPorOS = new Map();       // V55.58: os_id -> dia programado
   let estados = new Map();          // os_id -> estado de execução vindo do banco
   let lotePendente = null, ultimoLote = null, transicaoPendente = null, ultimaTransicao = null;
   let aviso = 'Arraste a OT para um dia útil a partir do início. Sem roteiro no dia, ele é criado (gestor ou supervisor). Roteiro aprovado: use “Reabrir para ajuste”. Tudo é gravado no banco.';
@@ -1076,6 +1077,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     // V55.53: OS encerradas pela ficha (lista do banco).
     for (const id of encerradas.keys()) if (typeof execution === 'object') delete execution[id];
     encerradas = new Map((pacote.encerradas || []).filter(e => e && typeof e.os_id === 'string').map(e => [e.os_id, e]));
+    planoPorOS = new Map();          // V55.58: dia programado de cada OS (OT não cancelada em roteiro)
+    for (const route of pacote.programacao?.kanban || []) for (const ot of route.ot || [])
+      if (ot.state !== 'cancelada') for (const id of ot.os_ids || []) planoPorOS.set(id, route.dia);
     aplicarExecucao();
     rotasVisiveis = x.routes;
     v42State.routes = x.routes;
@@ -1419,6 +1423,102 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }).observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
   } catch (e) { console.error(e); }
 
+  // V55.58 — Resultados: planejado × executado por dia, e lista das OS concluídas no dia escolhido.
+  const sgmd = { dia: '', modo: 'dia', equipe: '', oficina: '' };
+  const hx = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const dBR = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '';
+  const semana = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const diaSem = d => semana[new Date(d + 'T12:00:00Z').getUTCDay()];
+  function sgmdDados() {
+    const linhas = new Map(D.rows.map(r => [r.id, r]));
+    const passa = r => r && (!sgmd.equipe || r.team === sgmd.equipe) && (!sgmd.oficina || r.office === sgmd.oficina);
+    const feitas = [], planejadas = [];
+    if (typeof execution === 'object') for (const [id, e] of Object.entries(execution)) {
+      if (e?.status !== 'Concluída' || !/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) continue;
+      const r = linhas.get(id); if (passa(r)) feitas.push({ r, dia: e.date, e });
+    }
+    for (const [id, dia] of planoPorOS) { const r = linhas.get(id); if (passa(r) && dia) planejadas.push({ r, dia }); }
+    return { feitas, planejadas };
+  }
+  function sgmdPainel() {
+    const { feitas, planejadas } = sgmdDados(), hj = hoje();
+    const porDia = (lista, d) => lista.filter(x => x.dia === d);
+    const limiteFim = (() => { const d = new Date(hj + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); })();
+    const limiteIni = (() => { const d = new Date(hj + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 45); return d.toISOString().slice(0, 10); })();
+    const marcados = [...feitas, ...planejadas].map(x => x.dia).filter(d => d >= limiteIni && d <= limiteFim).sort();
+    if (!marcados.length) return '<section class="panel" id="sgmDiaPanel"><h2>Planejado × executado por dia</h2><div class="empty">Ainda não há OS programadas nem concluídas para mostrar.</div></section>';
+    const dias = [];
+    for (let d = new Date(marcados[0] + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= marcados.at(-1); d.setUTCDate(d.getUTCDate() + 1)) {
+      const k = d.toISOString().slice(0, 10), fds = [0, 6].includes(d.getUTCDay());
+      if (!fds || marcados.includes(k)) dias.push(k);
+    }
+    let accP = 0, accE = 0;
+    const serie = dias.map(d => { const p = porDia(planejadas, d).length, e = porDia(feitas, d).length; accP += p; accE += e; return { d, p, e, ap: accP, ae: accE }; });
+    const comConclusao = serie.filter(z => z.e > 0).map(z => z.d);
+    if (!sgmd.dia || !dias.includes(sgmd.dia)) sgmd.dia = comConclusao.at(-1) || dias.filter(d => d <= hj).at(-1) || dias[0];
+    const acum = sgmd.modo === 'acum', vP = z => acum ? z.ap : z.p, vE = z => acum ? z.ae : z.e;
+    const W = Math.max(700, dias.length * 46 + 90), H = 260, max = Math.max(1, ...serie.map(z => Math.max(vP(z), vE(z))));
+    const x = i => 56 + (W - 86) * (dias.length === 1 ? .5 : i / (dias.length - 1)), y = n => H - 46 - (H - 76) * n / max;
+    const grade = [0, .25, .5, .75, 1].map(f => `<line x1="48" y1="${y(max * f)}" x2="${W - 20}" y2="${y(max * f)}" stroke="#dbe4e9"/><text x="42" y="${y(max * f) + 4}" text-anchor="end" fill="#667b89" font-size="11">${Math.round(max * f)}</text>`).join('');
+    const linha = (fn, cor, tracej, ate) => { const pts = serie.map((z, i) => ({ z, i })).filter(({ z }) => z.d <= ate);
+      return `<polyline fill="none" stroke="${cor}" stroke-width="3" ${tracej ? 'stroke-dasharray="7 5"' : ''} points="${pts.map(({ z, i }) => x(i) + ',' + y(fn(z))).join(' ')}"/>` +
+        pts.map(({ z, i }) => `<circle cx="${x(i)}" cy="${y(fn(z))}" r="4.5" fill="${cor}"><title>${dBR(z.d)}: ${fn(z)} OS</title></circle>`).join(''); };
+    const sel = dias.indexOf(sgmd.dia);
+    const alvos = serie.map((z, i) => `<rect data-sgmd-dia="${z.d}" x="${x(i) - 20}" y="20" width="40" height="${H - 40}" fill="${z.d === sgmd.dia ? '#0067ac' : 'transparent'}" fill-opacity="${z.d === sgmd.dia ? .08 : 0}" style="cursor:pointer"><title>${dBR(z.d)} · planejadas ${vP(z)} · concluídas ${vE(z)}</title></rect>`).join('');
+    const rot = serie.map((z, i) => `<text x="${x(i)}" y="${H - 22}" font-size="10" text-anchor="middle" fill="${z.d === sgmd.dia ? '#0b3d63' : '#667b89'}" font-weight="${z.d === sgmd.dia ? 700 : 400}">${dBR(z.d)}</text><text x="${x(i)}" y="${H - 9}" font-size="9" text-anchor="middle" fill="#8a9aa6">${diaSem(z.d)}</text>`).join('');
+    const hojeX = dias.includes(hj) ? `<line x1="${x(dias.indexOf(hj))}" y1="20" x2="${x(dias.indexOf(hj))}" y2="${H - 40}" stroke="#c98a00" stroke-dasharray="3 3"/><text x="${x(dias.indexOf(hj)) + 4}" y="30" font-size="10" fill="#c98a00">hoje</text>` : '';
+    const svg = `<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:${Math.min(W, 900)}px;max-height:300px" role="img" aria-label="Planejado e executado por dia">${grade}${alvos}${hojeX}${linha(vP, '#0067ac', true, dias.at(-1))}${linha(vE, '#008c83', false, hj)}${rot}</svg></div>`;
+    const equipes = [...new Set(D.rows.map(r => r.team).filter(Boolean))].sort(), oficinas = [...new Set(D.rows.map(r => r.office).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const opt = (lista, v) => '<option value="">Todas</option>' + lista.map(o => `<option ${o === v ? 'selected' : ''}>${hx(o)}</option>`).join('');
+    const z = serie[sel] || { p: 0, e: 0 };
+    const feitasDia = porDia(feitas, sgmd.dia).sort((a, b) => (a.r.team + a.r.office + a.r.building).localeCompare(b.r.team + b.r.office + b.r.building, 'pt-BR'));
+    const abertasDia = porDia(planejadas, sgmd.dia).filter(x => !feitas.some(f => f.r.id === x.r.id));
+    const noPlano = feitasDia.filter(f => planoPorOS.get(f.r.id) === sgmd.dia).length;
+    const como = f => encerradas.has(f.r.id) ? 'Encerrada pela ficha' : 'Baixa na OT';
+    const tab = (lista, cols, fn) => lista.length ? `<div class="v42-tablewrap" style="max-height:420px;overflow:auto"><table class="v42-table"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${lista.map(fn).join('')}</tbody></table></div>` : '<div class="sub">Nenhuma OS.</div>';
+    const linkOS = r => `<button type="button" class="link" data-sgmd-os="${hx(r.id)}">${hx(r.req)}</button>`;
+    const chips = comConclusao.slice(-10).reverse().map(d => `<button type="button" class="${d === sgmd.dia ? 'action' : 'secondary'}" data-sgmd-dia="${d}" style="padding:4px 10px">${dBR(d)} · ${porDia(feitas, d).length}</button>`).join(' ');
+    return `<section class="panel" id="sgmDiaPanel"><h2>Planejado × executado por dia</h2>
+      <div class="row space" style="gap:12px;align-items:flex-end;flex-wrap:wrap">
+        <div class="field"><label for="sgmdEquipe">Equipe</label><select id="sgmdEquipe">${opt(equipes, sgmd.equipe)}</select></div>
+        <div class="field"><label for="sgmdOficina">Oficina</label><select id="sgmdOficina">${opt(oficinas, sgmd.oficina)}</select></div>
+        <div class="field"><label for="sgmdDia">Dia</label><input type="date" id="sgmdDia" value="${sgmd.dia}"></div>
+        <div class="row" style="gap:6px"><button type="button" data-sgmd-modo="dia" class="${acum ? 'secondary' : 'action'}">Por dia</button><button type="button" data-sgmd-modo="acum" class="${acum ? 'action' : 'secondary'}">Acumulado</button></div>
+      </div>
+      <div class="perf-legend"><span><i style="background:#0067ac"></i> Planejado — OS programadas para o dia (tracejado)</span><span><i style="background:#008c83"></i> Executado — OS concluídas no dia</span></div>
+      ${svg}<small>Clique num dia do gráfico para ver as OS. Planejado = OS em OT programada para o dia; conta a programação atual.</small>
+      ${chips ? `<div style="margin:10px 0 4px"><strong style="font-size:12px">Dias com OS concluídas:</strong> ${chips}</div>` : ''}
+      <h3 style="margin-top:14px">${dBR(sgmd.dia)} (${diaSem(sgmd.dia)}) — ${feitasDia.length} concluída(s) · ${z.p} planejada(s)${feitasDia.length ? ` · ${noPlano} estavam programadas para o dia` : ''}</h3>
+      ${tab(feitasDia, ['OS', 'Edifício', 'Equipe · oficina', 'Como foi fechada', 'Programada para', 'Responsável / observação'], f => `<tr><td>${linkOS(f.r)}</td><td>${hx(f.r.building)}</td><td>${hx(f.r.team)} · ${hx(f.r.office)}</td><td>${como(f)}</td><td>${planoPorOS.get(f.r.id) ? dBR(planoPorOS.get(f.r.id)) : 'Fora da programação'}</td><td><small>${hx(f.e.responsible || '')}${f.e.notes ? ' — ' + hx(String(f.e.notes).slice(0, 140)) : ''}</small></td></tr>`)}
+      <details class="perf-details" ${abertasDia.length && sgmd.dia <= hj ? '' : ''}><summary>Planejadas para ${dBR(sgmd.dia)} e ainda não concluídas (${abertasDia.length})</summary>
+      ${tab(abertasDia, ['OS', 'Edifício', 'Equipe · oficina', 'Situação'], f => `<tr><td>${linkOS(f.r)}</td><td>${hx(f.r.building)}</td><td>${hx(f.r.team)} · ${hx(f.r.office)}</td><td>${hx(execution?.[f.r.id]?.status || 'Programada')}</td></tr>`)}</details>
+    </section>`;
+  }
+  function sgmdInserir() {
+    if (!instalado) return;
+    const alvo = [...document.querySelectorAll('#content section.panel > h2')].find(h => h.textContent.trim() === 'Evolução da retomada')?.parentElement;
+    if (!alvo) return;
+    const velho = document.getElementById('sgmDiaPanel');
+    const novo = document.createElement('div'); novo.innerHTML = sgmdPainel();
+    const sec = novo.firstElementChild;
+    if (velho) velho.replaceWith(sec); else alvo.before(sec);
+    const ligar = (id, k) => { const el = document.getElementById(id); if (el) el.onchange = () => { sgmd[k] = el.value; sgmdInserir(); }; };
+    ligar('sgmdEquipe', 'equipe'); ligar('sgmdOficina', 'oficina'); ligar('sgmdDia', 'dia');
+  }
+  document.addEventListener('click', ev => {
+    const d = ev.target.closest?.('[data-sgmd-dia]'), o = ev.target.closest?.('[data-sgmd-os]'), m = ev.target.closest?.('[data-sgmd-modo]');
+    if (d) { sgmd.dia = d.getAttribute('data-sgmd-dia'); sgmdInserir(); }
+    else if (m) { sgmd.modo = m.dataset.sgmdModo; sgmdInserir(); }
+    else if (o) { const r = D.rows.find(x => x.id === o.dataset.sgmdOs); if (r) { try { showDetail(r); } catch (e) { console.error(e); } } }
+  }, true);
+  try {
+    let pendDia = false;
+    new MutationObserver(() => {
+      if (pendDia || document.getElementById('sgmDiaPanel')) return; pendDia = true;
+      setTimeout(() => { pendDia = false; try { sgmdInserir(); } catch (e) { console.error('V55.58', e); } }, 0);
+    }).observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
+  } catch (e) { console.error(e); }
+
   // V55.55 — "Salvar ordem" (Ordens de trabalho → Preparar ordem): cria no banco a OT com as OS marcadas,
   // já no dia escolhido em "Data prevista de atendimento". Somente o gestor (o banco confere).
   document.addEventListener('click', ev => {
@@ -1451,7 +1551,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     !!el.closest('[data-v42-goto],[data-v545-week],[data-v545-search],[data-v545-more],[data-v545-open-daily]') ||
     !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],.v33-modal [data-v]') ||
     !!el.closest('[data-v40-link]') ||
-    !!el.closest('#sdiCheckAll,#sdiCheckNone,#sdiNew') ||   // V55.56: marcar/desmarcar OS da ordem (só tela)   // V55.51: abre a janela de correção; a gravação vai ao banco
+    !!el.closest('#sdiCheckAll,#sdiCheckNone,#sdiNew') ||
+    !!el.closest('[data-sgmd-dia],[data-sgmd-os],[data-sgmd-modo]') ||   // V55.58: planejado × executado (só tela)   // V55.56: marcar/desmarcar OS da ordem (só tela)   // V55.51: abre a janela de correção; a gravação vai ao banco
     !!el.closest('#v35BulkApply,#v35SelPend,[data-v42-print],[data-v42-pdf],[data-v42-share],[data-v42-day],[data-v42-docmenu],.v510-doc,.v510-doc-menu') ||
     !!el.closest('#sgmInicio,[data-sgm-inicio-abrir],[data-sgm-inicio-fechar],[data-sgm-inicio-aplicar],#sgmInicioPop') ||
     !!el.closest('.v53-toast,[data-ui-ok],[data-ui-cancel],.ui-modal,.v52-user,[data-v59-orient],.nav-secondary,.sgm-motivos,#sgmMotivos,#sgmMapa,details,summary') ||
