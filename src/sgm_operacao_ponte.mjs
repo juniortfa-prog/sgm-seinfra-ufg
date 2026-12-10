@@ -1396,6 +1396,21 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (typeof v53Toast === 'function') v53Toast(String(m.mensagem || 'Gravado.'), { type: 'success' });
   }
 
+  // V55.56 — a interface antiga, em modo leitura, esconde "Salvar ordem" e trava as caixas das OS.
+  // Para o gestor, devolve o botão e libera as OS que não estão em outra ordem (o banco confere ao salvar).
+  function liberarPrepararOrdem() {
+    if (!ehGestor() || tab !== 15) return;
+    const b = document.getElementById('sdiSave');
+    if (!b) return;
+    b.hidden = false; b.style.display = '';
+    document.querySelectorAll('#content .sdi-os-row:not(.sdi-used) .sdi-checkbox').forEach(x => { x.disabled = false; });
+    document.querySelectorAll('#content button').forEach(x => { if (/^Selecionar disponíveis/.test(x.textContent.trim())) x.hidden = false; });
+  }
+  try {
+    const renderAntesOrdem = render;
+    render = function (...args) { const r = renderAntesOrdem.apply(this, args); try { liberarPrepararOrdem(); } catch (e) { console.error(e); } return r; };
+  } catch {}
+
   // V55.55 — "Salvar ordem" (Ordens de trabalho → Preparar ordem): cria no banco a OT com as OS marcadas,
   // já no dia escolhido em "Data prevista de atendimento". Somente o gestor (o banco confere).
   document.addEventListener('click', ev => {
@@ -1427,7 +1442,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     !!el.closest('[data-month-day],#monthPrev,#monthNext,#monthToday,#monthStart,#agendaPrev,#agendaNext') ||
     !!el.closest('[data-v42-goto],[data-v545-week],[data-v545-search],[data-v545-more],[data-v545-open-daily]') ||
     !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],.v33-modal [data-v]') ||
-    !!el.closest('[data-v40-link]') ||   // V55.51: abre a janela de correção; a gravação vai ao banco
+    !!el.closest('[data-v40-link]') ||
+    !!el.closest('#sdiCheckAll,#sdiCheckNone,#sdiNew') ||   // V55.56: marcar/desmarcar OS da ordem (só tela)   // V55.51: abre a janela de correção; a gravação vai ao banco
     !!el.closest('#v35BulkApply,#v35SelPend,[data-v42-print],[data-v42-pdf],[data-v42-share],[data-v42-day],[data-v42-docmenu],.v510-doc,.v510-doc-menu') ||
     !!el.closest('#sgmInicio,[data-sgm-inicio-abrir],[data-sgm-inicio-fechar],[data-sgm-inicio-aplicar],#sgmInicioPop') ||
     !!el.closest('.v53-toast,[data-ui-ok],[data-ui-cancel],.ui-modal,.v52-user,[data-v59-orient],.nav-secondary,.sgm-motivos,#sgmMotivos,#sgmMapa,details,summary') ||
