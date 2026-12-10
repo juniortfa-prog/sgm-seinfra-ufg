@@ -90,10 +90,12 @@ export async function concluirOts(client, campaignId, ids, dia, responsavel, hoj
 
 // V55.53 — OS encerradas pela ficha (lista; sem a migration ainda aplicada, segue sem elas).
 export async function listarOsEncerradas(client, campaignId) {
-  try {
-    const { data, error } = await client.rpc('sgm_listar_os_encerradas', { p_campaign_id: campaignId });
-    return !error && Array.isArray(data) ? data : [];
-  } catch { return []; }
+  // V55.59 — erro de consulta não equivale a zero encerramentos.
+  // Falhar explicitamente impede substituir a posição confirmada por um pacote parcial.
+  const { data, error } = await client.rpc('sgm_listar_os_encerradas', { p_campaign_id: campaignId });
+  if (error) throw mensagemDoBanco(error, 'Não foi possível consultar as OS encerradas pela ficha.');
+  if (!Array.isArray(data)) throw Error('SGM: resposta inválida das OS encerradas pela ficha.');
+  return data;
 }
 export async function encerrarOsFicha(client, campaignId, { osId, tipo, motivo, dia }, hoje) {
   if (!UUID.test(campaignId ?? '') || typeof osId !== 'string' || !osId.trim() || osId.length > 120) throw Error('OS inválida.');
