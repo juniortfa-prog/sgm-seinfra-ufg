@@ -53,18 +53,19 @@ export function filtrarProgramacao(payload, ok) {
 // escopo (opcional, V55.48): escopos da pessoa vista no "Ver como"; sem ele, tudo o que o banco devolveu.
 export async function carregarOperacao(client, campaignId, from, to, hoje, escopo = null) {
   const janela = janelaExecucao(hoje), futura = janelaAntecipada(hoje);
-  const [programacao, semRoteiro, passado, adiante] = await Promise.all([
+  const [programacao, semRoteiro, passado, adiante, encerradas] = await Promise.all([
     consultarProgramacao(client, campaignId, from, to),
     consultarOtSemRoteiro(client, campaignId),
     consultarAlvosExecucaoLocal(client, campaignId, janela.from, janela.to),
     consultarAlvosExecucaoLocal(client, campaignId, futura.from, futura.to),
+    listarOsEncerradas(client, campaignId),
   ]);
   const vistos = new Set(passado.map(e => `${e.work_order_id}|${e.os_id}`));
   const execucao = [...passado, ...adiante.filter(e => !vistos.has(`${e.work_order_id}|${e.os_id}`))];
-  if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje };
+  if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje, encerradas };
   const ok = dentroDoEscopo(escopo);
   return { programacao: montarVisoesProgramacao(filtrarProgramacao(programacao, ok)), semRoteiro: semRoteiro.filter(i => ok(i.team, i.office)),
-    execucao: execucao.filter(e => ok(e.team, e.office)), hoje };
+    execucao: execucao.filter(e => ok(e.team, e.office)), hoje, encerradas };
 }
 
 // Lote de OS de uma OT (Concluída, Impedida, Não localizada, Cancelamento
@@ -84,6 +85,32 @@ export async function concluirOts(client, campaignId, ids, dia, responsavel, hoj
   const resp = String(responsavel ?? '').trim().slice(0, 200);
   const { data, error } = await client.rpc('sgm_concluir_ots', { p_campaign_id: campaignId, p_work_orders: lista, p_work_day: dia, p_responsible: resp || null, p_note: null });
   if (error) throw mensagemDoBanco(error, 'Não foi possível concluir as OT.');
+  return data;
+}
+
+// V55.53 — OS encerradas pela ficha (lista; sem a migration ainda aplicada, segue sem elas).
+export async function listarOsEncerradas(client, campaignId) {
+  try {
+    const { data, error } = await client.rpc('sgm_listar_os_encerradas', { p_campaign_id: campaignId });
+    return !error && Array.isArray(data) ? data : [];
+  } catch { return []; }
+}
+export async function encerrarOsFicha(client, campaignId, { osId, tipo, motivo, dia }, hoje) {
+  if (!UUID.test(campaignId ?? '') || typeof osId !== 'string' || !osId.trim() || osId.length > 120) throw Error('OS inválida.');
+  if (!['executada', 'sem_execucao'].includes(tipo)) throw Error('Escolha como a OS foi encerrada.');
+  const m = String(motivo ?? '').trim();
+  if (m.length < 5 || m.length > 500) throw Error('Escreva o motivo (de 5 a 500 caracteres).');
+  if (!DIA.test(dia ?? '') || dia > hoje) throw Error('A data não pode ser futura.');
+  const { data, error } = await client.rpc('sgm_encerrar_os_ficha', { p_campaign_id: campaignId, p_os_id: osId, p_tipo: tipo, p_motivo: m, p_dia: dia });
+  if (error) throw mensagemDoBanco(error, 'Não foi possível encerrar a OS.');
+  return data;
+}
+export async function reabrirOsFicha(client, campaignId, { osId, motivo }) {
+  const m = String(motivo ?? '').trim();
+  if (!UUID.test(campaignId ?? '') || typeof osId !== 'string' || !osId.trim()) throw Error('OS inválida.');
+  if (m.length < 5 || m.length > 500) throw Error('Escreva o motivo (de 5 a 500 caracteres).');
+  const { data, error } = await client.rpc('sgm_reabrir_os_ficha', { p_campaign_id: campaignId, p_os_id: osId, p_motivo: m });
+  if (error) throw mensagemDoBanco(error, 'Não foi possível reabrir a OS.');
   return data;
 }
 
