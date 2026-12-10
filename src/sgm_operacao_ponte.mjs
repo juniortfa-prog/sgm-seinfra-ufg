@@ -146,6 +146,7 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .v545-card[data-sgm-movivel="1"]{cursor:grab !important}
     #content .v545-card[data-sgm-movivel="1"]:active{cursor:grabbing !important}
     #content .v545-column.sgm-destino-ativo{outline:2px dashed #11847f;background:#e4f7f1}
+    #detailbox .sgm-encerrar{margin-top:16px;padding:12px 14px;border:1px solid #d6e1ea;border-radius:8px;background:#f7fafc;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}#detailbox .sgm-encerrar h3,#detailbox .sgm-encerrar p{flex-basis:100%;margin:0}#detailbox .sgm-encerrar label{display:grid;gap:2px;font-size:12px}#detailbox .sgm-encerrar .sgm-encerrar-motivo{flex:1 1 260px}#detailbox .sgm-encerrar .sgm-encerrar-ok{color:#1f7a4c;font-weight:600}#detailbox .sgm-encerrar-msg{font-size:12px;color:#85321e}
     #content .sgm-mudar-dia{display:inline-flex;gap:4px;align-items:center;margin-left:6px;white-space:nowrap}#content .sgm-mudar-dia input{width:auto;padding:2px 4px;font-size:12px}#content .sgm-mudar-dia button{padding:2px 8px;font-size:12px}
     #content .sgm-op-status{margin:8px 0;padding:8px 12px;border-radius:6px;border:1px solid #a8d4cf;background:#edf9f7;color:#164c55;font-size:12px}
     #content .sgm-op-status[data-erro="true"]{border-color:#e5b4a5;background:#fff2ee;color:#85321e}
@@ -169,6 +170,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   let rotasVisiveis = [];
   const itens = new Map();
   const rotulos = new Map();
+  let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
   let estados = new Map();          // os_id -> estado de execução vindo do banco
   let lotePendente = null, ultimoLote = null, transicaoPendente = null, ultimaTransicao = null;
   let aviso = 'Arraste a OT para um dia útil a partir do início. Sem roteiro no dia, ele é criado (gestor ou supervisor). Roteiro aprovado: use “Reabrir para ajuste”. Tudo é gravado no banco.';
@@ -1028,6 +1030,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // Situação de cada OS conforme o banco (roteiros aprovados na janela de execução).
   function aplicarExecucao() {
     if (typeof execution !== 'object') return;
+    for (const e of encerradas.values()) {
+      execution[e.os_id] = { ...execution[e.os_id], status: 'Concluída', date: e.dia || '', hours: 0, responsible: e.por || '',
+        notes: (e.tipo === 'executada' ? 'Encerrada pela ficha (feita fora da programação): ' : 'Encerrada pela ficha, sem execução: ') + (e.motivo || '') };
+    }
     const impedimentos = { nao_localizada: 'Não localizada', cancelamento_solicitado: 'Cancelamento solicitado' };
     for (const os of estados.values()) {
       const status = os.os_state === 'concluida' ? 'Concluída'
@@ -1067,6 +1073,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const x = dados(pacote);
     sdiRecords = x.records;
     estados = x.exec;
+    // V55.53: OS encerradas pela ficha (lista do banco).
+    for (const id of encerradas.keys()) if (typeof execution === 'object') delete execution[id];
+    encerradas = new Map((pacote.encerradas || []).filter(e => e && typeof e.os_id === 'string').map(e => [e.os_id, e]));
     aplicarExecucao();
     rotasVisiveis = x.routes;
     v42State.routes = x.routes;
@@ -1319,6 +1328,74 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     enviar({ type: 'SGM_OP_MOVER_DIA', movimento: { workOrderId: id, date: dia, expectedRevision: it.revision, semRoteiro: !it.routeId } });
   }, true);
 
+  // V55.53 — Encerrar OS pela ficha (gestor e supervisor), sem precisar de OT. A gravação passa pela página principal.
+  let encerrarPendente = false;
+  const dtCurta = d => d ? d.split('-').reverse().join('/') : '';
+  function otAbertaDa(osId) {
+    for (const [id, o] of Object.entries(sdiRecords || {})) {
+      const it = itens.get(id);
+      if (it && !['concluida', 'cancelada'].includes(it.state) && (o.rows || []).includes(osId)) return o;
+    }
+    return null;
+  }
+  function blocoEncerrar(r) {
+    const e = encerradas.get(r.id), ot = otAbertaDa(r.id), pode = ['Gestor', 'Supervisor'].includes(papelRotulo);
+    let html = '<div class="sgm-encerrar" data-sgme-os="' + h(r.id) + '"><h3>Encerrar esta OS</h3>';
+    if (e) {
+      html += `<p class="sgm-encerrar-ok">Encerrada em ${h(dtCurta(e.dia))} por ${h(e.por || '')} (${e.tipo === 'executada' ? 'feita fora da programação' : 'sem execução'}): ${h(e.motivo || '')}</p>`;
+      if (ehGestor()) html += '<label>Motivo da reabertura <input type="text" maxlength="500" data-sgme-motivo placeholder="Ex.: encerrada por engano"></label><button type="button" class="secondary" data-sgme-reabrir>Reabrir OS</button>';
+    } else if (estados.get(r.id)?.os_state === 'concluida') {
+      html += '<p>Esta OS já foi concluída pela OT.</p>';
+    } else if (ot) {
+      html += `<p>Esta OS está numa OT aberta (${h(ot.building || ot.title || '')}). Conclua pela página <b>Execução → Concluir OT</b> ou dentro da OT.</p>`;
+    } else if (pode) {
+      html += '<p>Use para OS que não será feita (dados confusos, duplicada, já resolvida, fora do escopo) ou que já foi feita fora da programação. Fica registrado com o seu nome; o gestor pode reabrir.</p>' +
+        '<label>Situação <select data-sgme-tipo><option value="sem_execucao">Não será feita</option><option value="executada">Já foi feita</option></select></label>' +
+        `<label>Data <input type="date" data-sgme-dia value="${hoje()}" max="${hoje()}"></label>` +
+        '<label class="sgm-encerrar-motivo">Motivo (obrigatório) <input type="text" maxlength="500" data-sgme-motivo placeholder="Ex.: OS duplicada da 1035/2026"></label>' +
+        '<button type="button" class="action" data-sgme-encerrar>Encerrar OS</button>';
+    } else {
+      html += '<p>Somente o gestor ou o supervisor encerram uma OS pela ficha.</p>';
+    }
+    return html + '<p class="sgm-encerrar-msg" role="status"></p></div>';
+  }
+  try {
+    const showDetailOriginal = showDetail;
+    showDetail = function (r) {
+      const out = showDetailOriginal.apply(this, arguments);
+      try { const box = document.getElementById('detailbox'); if (r && box && !box.querySelector('.sgm-encerrar')) box.insertAdjacentHTML('beforeend', blocoEncerrar(r)); } catch (e) { console.error(e); }
+      return out;
+    };
+  } catch {}
+  document.addEventListener('click', async ev => {
+    const b = ev.target.closest?.('[data-sgme-encerrar],[data-sgme-reabrir]');
+    if (!b) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const caixa = b.closest('[data-sgme-os]'), msg = caixa?.querySelector('.sgm-encerrar-msg');
+    if (!caixa || encerrarPendente) return;
+    const osId = caixa.dataset.sgmeOs, row = D.rows.find(x => x.id === osId);
+    const motivo = (caixa.querySelector('[data-sgme-motivo]')?.value || '').trim();
+    if (motivo.length < 5) { if (msg) msg.textContent = 'Escreva o motivo (pelo menos 5 letras).'; return; }
+    if ('sgmeEncerrar' in b.dataset) {
+      const tipo = caixa.querySelector('[data-sgme-tipo]')?.value || 'sem_execucao', dia = caixa.querySelector('[data-sgme-dia]')?.value || hoje();
+      if (dia > hoje()) { if (msg) msg.textContent = 'A data não pode ser futura.'; return; }
+      if (!await uiConfirm(`Encerrar a OS ${row?.req || osId}? Ela sai do passivo e da programação.`)) return;
+      encerrarPendente = true; b.disabled = true; if (msg) msg.textContent = 'Gravando no banco…';
+      enviar({ type: 'SGM_OP_ENCERRAR_OS', osId, tipo, motivo, dia });
+    } else {
+      encerrarPendente = true; b.disabled = true; if (msg) msg.textContent = 'Gravando no banco…';
+      enviar({ type: 'SGM_OP_REABRIR_OS', osId, motivo });
+    }
+  }, true);
+  function receberEncerrar(m) {
+    encerrarPendente = false;
+    const msg = document.querySelector('#detailbox .sgm-encerrar-msg');
+    document.querySelectorAll('[data-sgme-encerrar],[data-sgme-reabrir]').forEach(x => { x.disabled = false; });
+    if (!m.ok) { if (msg) msg.textContent = String(m.mensagem || 'Não foi possível gravar.'); return; }
+    document.getElementById('detail')?.classList.add('hidden');
+    if (typeof v53Toast === 'function') v53Toast(String(m.mensagem || 'Gravado.'), { type: 'success' });
+  }
+
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
@@ -1365,6 +1442,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       tab = 19; render(); window.scrollTo(0, 0); return;
     }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'concluir') { receberConcluir(m); return; }
+    if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'encerrar') { receberEncerrar(m); return; }
     if (m.type === 'SGM_OP_LOCAL_RESULTADO') { receberLocal(m); return; }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'lote') {
       lotePendente = null;
