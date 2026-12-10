@@ -33,6 +33,9 @@ let sessao = null;          // { geracao, campaignId, role, frame, canal, period
 let geracao = 0;
 let ocupado = false;
 let temporizador = null;
+let consultaAutomaticaEmAndamento = false;
+let ultimaSincronizacao = null;
+let sincronizacaoComErro = false;
 let solicitacao = null;
 let souGestor = false;      // V55.48: quem entrou é gestor (o "Ver como" troca só a tela, nunca a sessão)
 const relatorio = montarRelatorioSemana({ getSessao: () => sessao, hoje: () => hojeISO() });
@@ -90,6 +93,8 @@ async function recarregar(tipo = 'SGM_OP_PROGRAMACAO_ATUALIZADA') {
   const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO(), s.verComo?.scopes);
   if (sessao !== s) return;
   s.pacote = pacote;
+  ultimaSincronizacao = new Date();
+  sincronizacaoComErro = false;
   postar({ type: tipo, pacote });
   atualizarAprovacao();
 }
@@ -361,6 +366,9 @@ async function recarregarBase() {
 function encerrar(msg) {
   geracao++;
   clearInterval(temporizador);
+  consultaAutomaticaEmAndamento = false;
+  ultimaSincronizacao = null;
+  sincronizacaoComErro = false;
   sessao = null;
   $('area').replaceChildren();
   document.body.classList.remove('ativo');
@@ -385,19 +393,41 @@ $('sair').addEventListener('click', async () => {
 // Outras pessoas também alteram a programação: confere a cada 20 s, sem
 // interromper uma operação em andamento.
 async function observar() {
-  if (!sessao || ocupado || document.hidden) return;
+  if (!sessao || ocupado || document.hidden || consultaAutomaticaEmAndamento) return;
+  consultaAutomaticaEmAndamento = true;
   void painel.contar();
   void campo.contar();
   const s = sessao, antes = JSON.stringify(s.pacote);
   try {
     const pacote = await carregarOperacao(client, s.campaignId, s.periodo.from, s.periodo.to, hojeISO(), s.verComo?.scopes);
-    if (sessao !== s || ocupado || JSON.stringify(pacote) === antes) return;
+    // Uma sessão substituída, ou uma gravação iniciada durante a consulta, não deve receber resultados antigos.
+    if (sessao !== s || ocupado) return;
+    const mudou = JSON.stringify(pacote) !== antes;
     s.pacote = pacote;
-    postar({ type: 'SGM_OP_PROGRAMACAO_ATUALIZADA', pacote });
-    atualizarAprovacao();
-    avisar(`Programação atualizada por outro usuário · ${resumo()}`);
-  } catch { /* mantém o último estado confirmado */ }
+    ultimaSincronizacao = new Date();
+    const recuperou = sincronizacaoComErro;
+    sincronizacaoComErro = false;
+    if (mudou) {
+      postar({ type: 'SGM_OP_PROGRAMACAO_ATUALIZADA', pacote });
+      atualizarAprovacao();
+      avisar(`Dados sincronizados às ${ultimaSincronizacao.toLocaleTimeString('pt-BR')} · ${resumo()}`);
+    } else if (recuperou) {
+      avisar(`Conexão restabelecida · sincronizado às ${ultimaSincronizacao.toLocaleTimeString('pt-BR')} · ${resumo()}`);
+    }
+  } catch (error) {
+    if (sessao !== s || ocupado) return;
+    sincronizacaoComErro = true;
+    const horario = ultimaSincronizacao?.toLocaleTimeString('pt-BR') ?? 'não disponível';
+    avisar(`Falha na atualização automática. Dados podem estar desatualizados; última sincronização: ${horario}. Use Atualizar para tentar novamente.`, true);
+    console.warn('SGM: atualização automática não concluída', error);
+  } finally {
+    consultaAutomaticaEmAndamento = false;
+  }
 }
+// Revalida a programação assim que o usuário retorna à aba, sem esperar até 20 s.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) void observar();
+});
 
 form.addEventListener('submit', async ev => {
   ev.preventDefault();
@@ -422,6 +452,8 @@ form.addEventListener('submit', async ev => {
     document.body.classList.add('ativo');
     form.hidden = true;
     $('perfil').textContent = rolesV55[aberto.role];
+    ultimaSincronizacao = new Date();
+    sincronizacaoComErro = false;
     avisar(`Abrindo a interface · ${resumo()}`);
     solicitacao?.mostrarLink(false);
     void painel.contar();
