@@ -1410,6 +1410,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const renderAntesOrdem = render;
     render = function (...args) { const r = renderAntesOrdem.apply(this, args); try { liberarPrepararOrdem(); } catch (e) { console.error(e); } return r; };
   } catch {}
+  // A tela antiga reaplica o "modo leitura" num observador depois de cada render; liberamos logo depois dele.
+  try {
+    let pendOrdem = false;
+    new MutationObserver(() => {
+      if (pendOrdem) return; pendOrdem = true;
+      setTimeout(() => { pendOrdem = false; try { liberarPrepararOrdem(); } catch (e) { console.error(e); } }, 0);
+    }).observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
+  } catch (e) { console.error(e); }
 
   // V55.55 — "Salvar ordem" (Ordens de trabalho → Preparar ordem): cria no banco a OT com as OS marcadas,
   // já no dia escolhido em "Data prevista de atendimento". Somente o gestor (o banco confere).
