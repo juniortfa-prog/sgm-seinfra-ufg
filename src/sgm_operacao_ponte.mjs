@@ -1030,9 +1030,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   // Situação de cada OS conforme o banco (roteiros aprovados na janela de execução).
   function aplicarExecucao() {
-    if (typeof execution !== 'object') return;
+    // V55.59 — a projeção é inteiramente reconstruída a partir do pacote autenticado.
+    // Não reaproveitar o objeto legado/local: ele pode conter OS reabertas ou estados
+    // de uma consulta anterior, gerando indicadores divergentes entre usuários.
+    const atual = Object.create(null);
     for (const e of encerradas.values()) {
-      execution[e.os_id] = { ...execution[e.os_id], status: 'Concluída', date: e.dia || '', hours: 0, responsible: e.por || '',
+      atual[e.os_id] = { status: 'Concluída', date: e.dia || '', hours: 0, responsible: e.por || '',
         notes: (e.tipo === 'executada' ? 'Encerrada pela ficha (feita fora da programação): ' : 'Encerrada pela ficha, sem execução: ') + (e.motivo || '') };
     }
     const impedimentos = { nao_localizada: 'Não localizada', cancelamento_solicitado: 'Cancelamento solicitado' };
@@ -1040,9 +1043,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const status = os.os_state === 'concluida' ? 'Concluída'
         : os.os_state === 'nao_executada' ? (impedimentos[os.last_situation] ?? 'Impedida')
           : os.last_outcome ? 'Em execução' : 'Programada';
-      execution[os.os_id] = { ...execution[os.os_id], status, date: os.last_work_day ?? '',
+      atual[os.os_id] = { status, date: os.last_work_day ?? '',
         notes: os.last_note ?? '', hours: os.last_hours ?? 0, responsible: os.last_responsible ?? '' };
     }
+    execution = atual;
   }
   const podeRegistrar = () => ['Gestor','Supervisor','Encarregado'].includes(papelRotulo);
   window.sgmPodeSolicitarLoteOperacional = (otId, ids) => podeRegistrar() && Array.isArray(ids) && ids.length > 0 &&
@@ -1074,8 +1078,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const x = dados(pacote);
     sdiRecords = x.records;
     estados = x.exec;
-    // V55.53: OS encerradas pela ficha (lista do banco).
-    for (const id of encerradas.keys()) if (typeof execution === 'object') delete execution[id];
+    // V55.53/59: enceramentos pela ficha recebidos da fonte oficial.
     encerradas = new Map((pacote.encerradas || []).filter(e => e && typeof e.os_id === 'string').map(e => [e.os_id, e]));
     planoPorOS = new Map();          // V55.58: dia programado de cada OS (OT não cancelada em roteiro)
     for (const route of pacote.programacao?.kanban || []) for (const ot of route.ot || [])
