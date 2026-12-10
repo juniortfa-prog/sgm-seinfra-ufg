@@ -27,7 +27,7 @@ test('encerrar e reabrir: validam e chamam as RPCs', async () => {
   await reabrirOsFicha(cli, C, { osId: 'M-1437', motivo: 'por engano' });
   assert.equal(ch.at(-1)[0], 'sgm_reabrir_os_ficha');
   assert.deepEqual(await listarOsEncerradas(cli, C), [{ os_id: 'M-1' }]);
-  assert.deepEqual(await listarOsEncerradas({ rpc: async () => ({ data: null, error: { message: 'x' } }) }, C), []);
+  await assert.rejects(listarOsEncerradas({ rpc: async () => ({ data: null, error: { message: 'x' } }) }, C), /Não foi possível consultar as OS encerradas pela ficha/);
 });
 
 test('ficha e página: bloco de encerrar na ficha; gravação bloqueada no Ver como', () => {
