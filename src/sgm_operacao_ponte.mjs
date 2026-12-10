@@ -1495,14 +1495,31 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     </section>`;
   }
   function sgmdInserir() {
-    if (!instalado) return;
-    const alvo = [...document.querySelectorAll('#content section.panel > h2')].find(h => h.textContent.trim() === 'Evolução da retomada')?.parentElement;
-    if (!alvo) return;
-    const velho = document.getElementById('sgmDiaPanel');
-    const novo = document.createElement('div'); novo.innerHTML = sgmdPainel();
+    if (!instalado || tab !== 11) return;
+    const content = document.getElementById('content');
+    if (!content) return;
+    // V55.60: localizar o painel de Resultados pelo conteúdo, sem depender de
+    // uma única estrutura de cabeçalho. A seção pode ser recriada por render().
+    const titulo = [...content.querySelectorAll('section.panel h2, section.panel h3')]
+      .find(h => h.textContent.trim() === 'Evolução da retomada');
+    const alvo = titulo?.closest('section.panel');
+    const ancora = alvo || content.querySelector('#v549-balance')?.nextElementSibling;
+    if (!ancora || !content.contains(ancora)) {
+      console.warn('SGM V55.60: painel Resultados ainda não está disponível para inserir o comparativo.');
+      return;
+    }
+    const velho = content.querySelector('#sgmDiaPanel');
+    const novo = document.createElement('div');
+    novo.innerHTML = sgmdPainel();
     const sec = novo.firstElementChild;
-    if (velho) velho.replaceWith(sec); else alvo.before(sec);
-    const ligar = (id, k) => { const el = document.getElementById(id); if (el) el.onchange = () => { sgmd[k] = el.value; sgmdInserir(); }; };
+    if (!sec) return;
+    // Sem duplicação e sem depender de MutationObserver para o primeiro render.
+    if (velho) velho.replaceWith(sec);
+    else ancora.before(sec);
+    const ligar = (id, k) => {
+      const el = sec.querySelector('#' + id);
+      if (el) el.onchange = () => { sgmd[k] = el.value; sgmdInserir(); };
+    };
     ligar('sgmdEquipe', 'equipe'); ligar('sgmdOficina', 'oficina'); ligar('sgmdDia', 'dia');
   }
   document.addEventListener('click', ev => {
@@ -1511,12 +1528,27 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     else if (m) { sgmd.modo = m.dataset.sgmdModo; sgmdInserir(); }
     else if (o) { const r = D.rows.find(x => x.id === o.dataset.sgmdOs); if (r) { try { showDetail(r); } catch (e) { console.error(e); } } }
   }, true);
+  // V55.60: inserir imediatamente após a renderização oficial de Resultados.
+  // O MutationObserver continua como proteção para atualizações de terceiros.
+  try {
+    const renderAnteriorDia = render;
+    render = function (...args) {
+      const resultado = renderAnteriorDia.apply(this, args);
+      if (tab === 11) sgmdInserir();
+      return resultado;
+    };
+    if (tab === 11) sgmdInserir();
+  } catch (e) { console.error('SGM V55.60: falha ao instalar o painel de Resultados', e); }
   try {
     let pendDia = false;
     new MutationObserver(() => {
-      if (pendDia || document.getElementById('sgmDiaPanel')) return; pendDia = true;
-      setTimeout(() => { pendDia = false; try { sgmdInserir(); } catch (e) { console.error('V55.58', e); } }, 0);
-    }).observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
+      if (tab !== 11 || pendDia || document.getElementById('sgmDiaPanel')) return;
+      pendDia = true;
+      queueMicrotask(() => {
+        pendDia = false;
+        try { sgmdInserir(); } catch (e) { console.error('SGM V55.60', e); }
+      });
+    }).observe(document.getElementById('content') || document.body, { childList: true });
   } catch (e) { console.error(e); }
 
   // V55.55 — "Salvar ordem" (Ordens de trabalho → Preparar ordem): cria no banco a OT com as OS marcadas,
