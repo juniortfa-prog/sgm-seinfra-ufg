@@ -93,8 +93,9 @@ test('rejeita divergências de recorte, balanço e revisões', async () => {
   const rows = [...data];
   rows[2400] = { ...rows[2400], opened_on: '2018-01-01' };
   rows[0] = { ...rows[0], in_v549_24m_balance: false };
+  // V55.54: menos casos de revisão (local corrigido no SGM) é aceito; recorte e balanço continuam exatos.
   rows[3365] = { ...rows[3365], reconciled_location: { situacao: 'UNIDADE_IDENTIFICADA' } };
-  await assert.rejects(carregarBaseSgm(mock({ rows })), /recorte24, balanco24, revisoes/);
+  await assert.rejects(carregarBaseSgm(mock({ rows })), /\(recorte24, balanco24\)/);
 });
 
 test('rejeita totais de catálogo incorretos ou vínculo inválido', async () => {
