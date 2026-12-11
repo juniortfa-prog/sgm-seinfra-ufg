@@ -929,7 +929,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   // Horizonte de mobilização independente da semana exibida no Kanban.
   // A antecipação permite preparar até quatro semanas, sem criar ordens automaticamente.
-  let sgmPlanoInicio = '', sgmPlanoSemanas = 1;
+  let sgmPlanoInicio = '', sgmPlanoSemanas = 4; // Sem data fixa: avança uma semana a cada virada, continuamente.
   function diasDaSemana() {
     const referencia = sgmPlanoInicio || hoje();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(referencia)) return [];
@@ -985,9 +985,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const lista = propostas();
       const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
       const barra = document.createElement('div'); barra.className = 'sgm-op-gerar';
-      const inicio = document.createElement('label'); inicio.textContent = 'Semana inicial ';
+      const inicio = document.createElement('label'); inicio.textContent = 'Semana inicial (opcional) ';
       const calendario = document.createElement('input'); calendario.type = 'date';
-      calendario.dataset.sgmPlanoInicio = '1'; calendario.value = sgmPlanoInicio || hoje(); calendario.min = hoje();
+      calendario.dataset.sgmPlanoInicio = '1'; calendario.value = sgmPlanoInicio; calendario.min = hoje();
       calendario.setAttribute('aria-label', 'Escolher semana inicial da antecipação');
       inicio.append(calendario); barra.append(inicio);
       const periodo = document.createElement('label'); periodo.textContent = 'Antecipar ';
@@ -998,11 +998,22 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         option.selected = i === sgmPlanoSemanas; semanas.append(option);
       }
       periodo.append(semanas); barra.append(periodo);
+      if (sgmPlanoInicio) {
+        const auto = document.createElement('button'); auto.type = 'button'; auto.className = 'secondary';
+        auto.dataset.sgmPlanoAutomatico = '1'; auto.textContent = 'Voltar ao horizonte móvel';
+        barra.append(auto);
+      }
       const texto = document.createElement('span');
+      const descricao = sgmPlanoInicio ? 'Período escolhido' : 'Horizonte móvel automático';
       texto.innerHTML = lista.length
-        ? `Pré-programação de <b>${dt(dias[0])} a ${dt(dias[dias.length - 1])}</b>: <b>${lista.length} OT</b> com <b>${os} OS</b> ainda não gravadas no banco.`
-        : `Período <b>${dias.length ? dt(dias[0]) + ' a ' + dt(dias[dias.length - 1]) : ''}</b>: nenhuma OT nova para gerar (já gravadas, dias passados ou sem capacidade).`;
+        ? `${descricao} · <b>${dt(dias[0])} a ${dt(dias[dias.length - 1])}</b>: <b>${lista.length} OT</b> com <b>${os} OS</b> ainda não gravadas no banco.`
+        : `${descricao} · <b>${dias.length ? dt(dias[0]) + ' a ' + dt(dias[dias.length - 1]) : ''}</b>: nenhuma OT nova para gerar (já gravadas, dias passados ou sem capacidade).`;
       barra.append(texto);
+      if (!sgmPlanoInicio) {
+        const aviso = document.createElement('small');
+        aviso.textContent = 'O período avança automaticamente a cada semana. Novas OT só são gravadas após sua confirmação.';
+        barra.append(aviso);
+      }
       if (lista.length) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'action'; b.dataset.sgmGerarOt = '1';
         b.textContent = `Gerar ${lista.length} OT do período`; b.disabled = pendente; barra.append(b);
@@ -1145,10 +1156,31 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       }
       sgmPlanoInicio = data.value;
     }
-    if (quantidade) sgmPlanoSemanas = Math.min(4, Math.max(1, Number(quantidade.value) || 1));
+    if (quantidade) sgmPlanoSemanas = Math.min(4, Math.max(1, Number(quantidade.value) || 4));
     document.querySelector('#content .sgm-op-gerar')?.remove();
     decorarPreprogramacao();
   }, true);
+
+  document.addEventListener('click', ev => {
+    const botao = ev.target.closest?.('[data-sgm-plano-automatico]');
+    if (!botao || pendente || !ehGestor()) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    sgmPlanoInicio = '';
+    document.querySelector('#content .sgm-op-gerar')?.remove();
+    decorarPreprogramacao();
+  }, true);
+
+  // Se a página permanecer aberta na virada do dia, atualiza apenas a prévia.
+  // Nenhum pedido de criação de OT é disparado automaticamente.
+  let sgmDiaHorizonte = hoje();
+  setInterval(() => {
+    const atual = hoje();
+    if (atual === sgmDiaHorizonte) return;
+    sgmDiaHorizonte = atual;
+    if (pendente || tab !== 0 || sgmPlanoInicio) return;
+    document.querySelector('#content .sgm-op-gerar')?.remove();
+    decorarPreprogramacao();
+  }, 60000);
 
   // ---- Gerar OT (somente gestor) ----
   document.addEventListener('click', async ev => {
