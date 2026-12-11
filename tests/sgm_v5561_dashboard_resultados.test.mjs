@@ -9,6 +9,7 @@ test('V55.61: dashboard restrito à aba Resultados e sem alteração dos cálcul
   assert.match(ponte, /if \(tab !== 11\) return/);
   assert.match(ponte, /sgmdDashboard\(\);/);
   assert.match(ponte, /content\.classList\.add\('sgm-results-ui'\)/);
+  assert.match(ponte, /classList\.remove\('sgm-results-ui'\)/);
 });
 
 test('V55.61: remove somente a antiga Evolução da retomada, preservando o painel diário', () => {
