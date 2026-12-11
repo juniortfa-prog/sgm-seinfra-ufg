@@ -927,7 +927,22 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
   }
 
-  function diasDaSemana() { try { return v545Dates(); } catch { return []; } }
+  // Horizonte de mobilização independente da semana exibida no Kanban.
+  // A antecipação permite preparar até quatro semanas, sem criar ordens automaticamente.
+  let sgmPlanoInicio = '', sgmPlanoSemanas = 1;
+  function diasDaSemana() {
+    const referencia = sgmPlanoInicio || hoje();
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(referencia)) return [];
+    const base = new Date(referencia + 'T12:00:00Z');
+    if (!Number.isFinite(base.getTime())) return [];
+    const dia = base.getUTCDay();
+    base.setUTCDate(base.getUTCDate() - ((dia + 6) % 7));
+    const primeiro = base.toISOString().slice(0, 10);
+    const dias = [];
+    for (let semana = 0; semana < sgmPlanoSemanas; semana++)
+      for (let d = 0; d < 5; d++) dias.push(shiftDay(primeiro, semana * 7 + d));
+    return dias;
+  }
   // OT que o gestor pode desfazer: ainda não começou e fora de roteiro aprovado.
   function desfazivel(id) {
     const it = itens.get(id), o = sdiRecords[id];
@@ -970,19 +985,32 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const lista = propostas();
       const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
       const barra = document.createElement('div'); barra.className = 'sgm-op-gerar';
+      const inicio = document.createElement('label'); inicio.textContent = 'Semana inicial ';
+      const calendario = document.createElement('input'); calendario.type = 'date';
+      calendario.dataset.sgmPlanoInicio = '1'; calendario.value = sgmPlanoInicio || hoje(); calendario.min = hoje();
+      calendario.setAttribute('aria-label', 'Escolher semana inicial da antecipação');
+      inicio.append(calendario); barra.append(inicio);
+      const periodo = document.createElement('label'); periodo.textContent = 'Antecipar ';
+      const semanas = document.createElement('select'); semanas.dataset.sgmPlanoSemanas = '1';
+      for (let i = 1; i <= 4; i++) {
+        const option = document.createElement('option'); option.value = String(i);
+        option.textContent = i === 1 ? '1 semana' : i + ' semanas';
+        option.selected = i === sgmPlanoSemanas; semanas.append(option);
+      }
+      periodo.append(semanas); barra.append(periodo);
       const texto = document.createElement('span');
       texto.innerHTML = lista.length
-        ? `Pré-programação da semana <b>${dt(dias[0])} a ${dt(dias[4])}</b>: <b>${lista.length} OT</b> com <b>${os} OS</b> ainda não gravadas no banco.`
-        : `Semana <b>${dias.length ? dt(dias[0]) + ' a ' + dt(dias[4]) : ''}</b>: nenhuma OT nova para gerar (já gravadas, dias passados ou sem capacidade).`;
+        ? `Pré-programação de <b>${dt(dias[0])} a ${dt(dias[dias.length - 1])}</b>: <b>${lista.length} OT</b> com <b>${os} OS</b> ainda não gravadas no banco.`
+        : `Período <b>${dias.length ? dt(dias[0]) + ' a ' + dt(dias[dias.length - 1]) : ''}</b>: nenhuma OT nova para gerar (já gravadas, dias passados ou sem capacidade).`;
       barra.append(texto);
       if (lista.length) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'action'; b.dataset.sgmGerarOt = '1';
-        b.textContent = `Gerar ${lista.length} OT desta semana`; b.disabled = pendente; barra.append(b);
+        b.textContent = `Gerar ${lista.length} OT do período`; b.disabled = pendente; barra.append(b);
       }
       const desf = desfaziveisDaSemana();
       if (desf.length) {
         const d = document.createElement('button'); d.type = 'button'; d.className = 'secondary'; d.dataset.sgmDesfazerSemana = '1';
-        d.textContent = `Desfazer ${desf.length} OT desta semana`; d.disabled = pendente; barra.append(d);
+        d.textContent = `Desfazer ${desf.length} OT do período`; d.disabled = pendente; barra.append(d);
       }
       alvo.prepend(barra);
     }
@@ -1105,6 +1133,23 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
   }
 
+  // Atualiza a prévia sem gravar nada no PostgreSQL.
+  document.addEventListener('change', ev => {
+    const data = ev.target.closest?.('[data-sgm-plano-inicio]');
+    const quantidade = ev.target.closest?.('[data-sgm-plano-semanas]');
+    if (!data && !quantidade) return;
+    if (pendente || !ehGestor()) return;
+    if (data) {
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(data.value) || data.value < hoje()) {
+        informar('Escolha uma data atual ou futura para antecipar a programação.', { erro: true }); return;
+      }
+      sgmPlanoInicio = data.value;
+    }
+    if (quantidade) sgmPlanoSemanas = Math.min(4, Math.max(1, Number(quantidade.value) || 1));
+    document.querySelector('#content .sgm-op-gerar')?.remove();
+    decorarPreprogramacao();
+  }, true);
+
   // ---- Gerar OT (somente gestor) ----
   document.addEventListener('click', async ev => {
     const b = ev.target.closest?.('[data-sgm-gerar-ot]');
@@ -1112,10 +1157,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (pendente || !ehGestor()) return;
     const lista = propostas();
-    if (!lista.length) { informar('Nenhuma OT nova para gerar nesta semana.'); return; }
+    if (!lista.length) { informar('Nenhuma OT nova para gerar no período selecionado.'); return; }
     const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
     const dias = diasDaSemana();
-    const msg = `Gerar ${lista.length} OT (${os} OS) para a semana de ${dt(dias[0])} a ${dt(dias[4])}?\n\nElas serão gravadas no banco e entram nos roteiros de cada dia, aguardando aprovação. Todos os perfis passam a ver a mesma programação.`;
+    const msg = `Gerar ${lista.length} OT (${os} OS) para o período de ${dt(dias[0])} a ${dt(dias[dias.length - 1])}?\n\nElas serão gravadas no banco e entram nos roteiros de cada dia, aguardando aprovação. Todos os perfis passam a ver a mesma programação.`;
     let ok = false; try { ok = typeof uiConfirm === 'function' ? await uiConfirm(msg) : confirm(msg); } catch { ok = false; }
     if (!ok) return;
     pendente = true;
