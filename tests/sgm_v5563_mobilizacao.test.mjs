@@ -66,8 +66,8 @@ test('V55.63a: o cartão do primeiro dia só é suprimido da Mobilização', () 
   assert.match(html, /data-v47-go-day/);
 });
 
-test('V55.63a: banner de data não aparece em Mobilização, mas continua nos módulos de operação', () => {
-  assert.match(html, /if\(typeof tab==='undefined'\|\|!\[9,12,17,22\]\.includes\(tab\)\)return/);
+test('V55.66: banner de data permanece apenas na Agenda diária, sem repetição nas demais páginas', () => {
+  assert.match(html, /if\(typeof tab==='undefined'\|\|!\[17\]\.includes\(tab\)\)return/);
   assert.match(html, /id='sgmInicioFaixa'/);
   assert.match(html, /sgm-i-alerta/);
 });
