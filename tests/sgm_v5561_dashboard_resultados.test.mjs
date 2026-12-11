@@ -95,7 +95,7 @@ test('V55.62: navegação por teclado, tela cheia opcional e saída reversível'
   assert.match(ponte, /e\.key === 'ArrowRight'/);
   assert.match(ponte, /e\.key === 'PageDown'/);
   assert.match(ponte, /e\.key === 'Escape'/);
-  assert.match(ponte, /content\.requestFullscreen\(\)/);
+  assert.match(ponte, /enviar\(\{ type: 'SGM_OP_APRESENTACAO', ativo: true \}\)/);
   assert.match(ponte, /document\.exitFullscreen\(\)/);
   assert.match(ponte, /sgmr-slide-active/);
   assert.match(ponte, /sgmr-presentation-toolbar/);
@@ -106,4 +106,11 @@ test('V55.62: reutiliza os painéis operacionais sem alterar dados ou gráficos'
   assert.match(ponte, /content\.querySelector\('\.sgmr-team-office-panel'\)/);
   assert.match(ponte, /content\.querySelector\('\.sgmr-buildings-panel'\)/);
   assert.match(ponte, /document\.body\.classList\.contains\('sgmr-presenting'\)/);
+});
+
+test('V55.62: cartões e gráfico diário respeitam os filtros principais', () => {
+  assert.match(ponte, /const recorte = filtered\.filter\(isPlanningRow\)/);
+  assert.match(ponte, /const valoresRecorte = \[/);
+  assert.match(ponte, /const linhas = new Map\(filtered\.filter\(isPlanningRow\)\.map/);
+  assert.match(ponte, /fmtN\(valor\)/);
 });
