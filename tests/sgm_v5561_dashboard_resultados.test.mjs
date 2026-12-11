@@ -13,7 +13,7 @@ test('V55.61: dashboard restrito à aba Resultados e sem alteração dos cálcul
 });
 
 test('V55.61d: remove os blocos auxiliares da tela de Resultados', () => {
-  assert.match(ponte, /function removerBlocosSecundarios\(\)/);
+  assert.match(ponte, /const removerBlocosSecundarios = \(\) =>/);
   assert.match(ponte, /balanço detalhado do saldo/);
   assert.match(ponte, /referência de acompanhamento/);
   assert.match(ponte, /evolução da retomada/);
