@@ -1562,7 +1562,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     hero.innerHTML = '<div class="sgmr-eyebrow">SGM · SEINFRA / UFG</div><div class="sgmr-headrow"><div><h2>Resultados da manutenção</h2><p>Visão gerencial de execução, produtividade e pendências por equipe, oficina e edifício. Indicadores referentes ao recorte exibido nesta página.</p></div><div class="sgmr-cut"><small>Data de corte</small><strong></strong></div></div>';
     const diaCorte = referencia?.querySelector('#perfAsOf')?.value || hoje();
     const corte = hero.querySelector('.sgmr-cut strong');
-    if (corte) corte.textContent = /^\\d{4}-\\d{2}-\\d{2}$/.test(diaCorte)
+    if (corte) corte.textContent = /^\d{4}-\d{2}-\d{2}$/.test(diaCorte)
       ? diaCorte.slice(8, 10) + '/' + diaCorte.slice(5, 7) + '/' + diaCorte.slice(0, 4) : '—';
     const primeiro = kpis || diario || equipe || edificios || referencia;
     if (primeiro) primeiro.before(hero); else content.appendChild(hero);
