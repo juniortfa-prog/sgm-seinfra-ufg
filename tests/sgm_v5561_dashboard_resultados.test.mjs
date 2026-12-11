@@ -32,3 +32,23 @@ test('V55.61: interface responsiva e status contextualizado pelo recorte', () =>
   assert.match(ponte, /Indicadores referentes ao recorte exibido nesta página/);
   assert.match(ponte, /não devem ser somados sem conciliação/);
 });
+
+test('V55.61: gráficos visuais usam o recorte oficial, sem somar universos distintos', () => {
+  assert.match(ponte, /function sgmrRenderVisuals\(\)/);
+  assert.match(ponte, /const registros = filtered\.filter\(isPlanningRow\)/);
+  assert.match(ponte, /const asof = performanceAsOf \|\| localToday\(\)/);
+  assert.match(ponte, /perfClosed\(r, asof\)/);
+  assert.match(ponte, /className = 'sgmr-viz-grid'/);
+  assert.match(ponte, /Situação das ordens de serviço/);
+  assert.match(ponte, /Desempenho por equipe/);
+  assert.match(ponte, /Execução por oficina/);
+  assert.match(ponte, /conic-gradient/);
+});
+
+test('V55.61: mantém balanço histórico e linha de base, recolhidos para leitura executiva', () => {
+  assert.match(ponte, /const balanco = content\.querySelector\('#v549-balance'\)/);
+  assert.match(ponte, /folder\.appendChild\(balanco\)/);
+  assert.match(ponte, /const visual = sgmrRenderVisuals\(\)/);
+  assert.match(ponte, /if \(visual\) content\.appendChild\(visual\)/);
+  assert.match(ponte, /if \(diario\) content\.appendChild\(diario\)/);
+});
