@@ -1615,6 +1615,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         #content.sgm-results-ui .sgmr-reference[open]>summary{border-bottom:1px solid #e2ebf0}
         #content.sgm-results-ui .sgmr-reference>section.panel{padding:20px 0;border:0;box-shadow:none;margin:0;background:transparent}
         #content.sgm-results-ui .sgmr-reference>section.panel h2{display:none}
+        #content.sgm-results-ui .sgmr-balance-fold>#v549-balance{margin:6px 0 20px}
+        #content.sgm-results-ui .sgmr-balance-fold .v549-overview{border:0;box-shadow:none}
+        #content.sgm-results-ui .sgmr-viz-grid+.sgmr-viz-grid{display:none}
         #content.sgm-results-ui .sgmr-notice{font-size:12px;color:#667d8d;margin:-8px 2px 17px;line-height:1.5}
 
         #content.sgm-results-ui .sgmr-viz-grid{display:grid;grid-template-columns:minmax(320px,1fr) minmax(320px,1.15fr);gap:16px;margin:0 0 19px}
@@ -1687,6 +1690,16 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       wrapper.innerHTML = '<summary>Parâmetros de acompanhamento e linha de base</summary>';
       wrapper.appendChild(referencia);
       content.appendChild(wrapper);
+    }
+    // O histórico do balanço permanece integral e acessível, mas não ocupa
+    // a primeira dobra do dashboard. A posição é só visual; nenhuma OS é alterada.
+    const balanco = content.querySelector('#v549-balance');
+    if (balanco && !balanco.closest('.sgmr-balance-fold')) {
+      const folder = document.createElement('details');
+      folder.className = 'sgmr-reference sgmr-balance-fold';
+      folder.innerHTML = '<summary>Balanço histórico detalhado · base de referência e saldo a executar</summary>';
+      folder.appendChild(balanco);
+      content.appendChild(folder);
     }
     const aviso = document.createElement('p');
     aviso.className = 'sgmr-notice';
