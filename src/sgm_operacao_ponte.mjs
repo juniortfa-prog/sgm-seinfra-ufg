@@ -1815,7 +1815,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const cards = [...visuais.querySelectorAll('.sgmr-viz-card')];
       cards.forEach((card, i) => {
         const heading = card.querySelector('h3');
-        if (heading) heading.textContent = heading.textContent.replace(/^\\d{2} · /, '');
+        if (heading) heading.textContent = heading.textContent.replace(/^\d{2} · /, '');
         if (heading) heading.textContent = String(i + 1).padStart(2, '0') + ' · ' + heading.textContent;
       });
     }
