@@ -932,7 +932,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   let sgmPlanoInicio = '', sgmPlanoSemanas = 1;
   function diasDaSemana() {
     const referencia = sgmPlanoInicio || hoje();
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(referencia)) return [];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(referencia)) return [];
     const base = new Date(referencia + 'T12:00:00Z');
     if (!Number.isFinite(base.getTime())) return [];
     const dia = base.getUTCDay();
@@ -1140,7 +1140,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (!data && !quantidade) return;
     if (pendente || !ehGestor()) return;
     if (data) {
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(data.value) || data.value < hoje()) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(data.value) || data.value < hoje()) {
         informar('Escolha uma data atual ou futura para antecipar a programação.', { erro: true }); return;
       }
       sgmPlanoInicio = data.value;
