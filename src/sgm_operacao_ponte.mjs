@@ -1704,22 +1704,23 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     content.classList.add('sgm-results-ui');
     const panels = [...content.querySelectorAll(':scope > section.panel')];
     const nome = el => el?.querySelector('h2')?.textContent?.trim();
-    // Retira o gráfico acumulado antigo; mantém o comparativo diário mais útil.
-    panels.find(el => nome(el) === 'Evolução da retomada')?.remove();
+    // V55.61c: retirar definitivamente o gráfico antigo e os parâmetros de
+    // acompanhamento/linha de base da página executiva de Resultados.
+    panels.filter(el => ['Evolução da retomada','Referência de acompanhamento'].includes(nome(el))).forEach(el => el.remove());
+    content.querySelectorAll('.sgmr-reference,.sgmr-balance-fold,#v549-balance').forEach(el => el.remove());
     if (content.querySelector('.sgmr-hero')) return;
     const kpis = content.querySelector(':scope > .kpis');
     const diario = content.querySelector('#sgmDiaPanel');
     const equipe = panels.find(el => nome(el) === 'Desempenho por equipe e oficina');
     const edificios = panels.find(el => nome(el) === 'Avanço por edifício');
-    const referencia = panels.find(el => nome(el) === 'Referência de acompanhamento');
     const hero = document.createElement('div');
     hero.className = 'sgmr-hero';
     hero.innerHTML = '<div class="sgmr-eyebrow">SGM · SEINFRA / UFG</div><div class="sgmr-headrow"><div><h2>Resultados da manutenção</h2><p>Visão gerencial de execução, produtividade e pendências por equipe, oficina e edifício. Indicadores referentes ao recorte exibido nesta página.</p></div><div class="sgmr-cut"><small>Data de corte</small><strong></strong></div></div>';
-    const diaCorte = referencia?.querySelector('#perfAsOf')?.value || hoje();
+    const diaCorte = document.querySelector('#perfAsOf')?.value || hoje();
     const corte = hero.querySelector('.sgmr-cut strong');
     if (corte) corte.textContent = /^\d{4}-\d{2}-\d{2}$/.test(diaCorte)
       ? diaCorte.slice(8, 10) + '/' + diaCorte.slice(5, 7) + '/' + diaCorte.slice(0, 4) : '—';
-    const primeiro = kpis || diario || equipe || edificios || referencia;
+    const primeiro = kpis || diario || equipe || edificios;
     if (primeiro) primeiro.before(hero); else content.appendChild(hero);
     if (kpis) content.appendChild(kpis);
     const visual = sgmrRenderVisuals();
@@ -1727,23 +1728,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (diario) content.appendChild(diario);
     if (equipe) content.appendChild(equipe);
     if (edificios) content.appendChild(edificios);
-    if (referencia) {
-      const wrapper = document.createElement('details');
-      wrapper.className = 'sgmr-reference';
-      wrapper.innerHTML = '<summary>Parâmetros de acompanhamento e linha de base</summary>';
-      wrapper.appendChild(referencia);
-      content.appendChild(wrapper);
-    }
-    // O histórico do balanço permanece integral e acessível, mas não ocupa
-    // a primeira dobra do dashboard. A posição é só visual; nenhuma OS é alterada.
-    const balanco = content.querySelector('#v549-balance');
-    if (balanco && !balanco.closest('.sgmr-balance-fold')) {
-      const folder = document.createElement('details');
-      folder.className = 'sgmr-reference sgmr-balance-fold';
-      folder.innerHTML = '<summary>Balanço histórico detalhado · base de referência e saldo a executar</summary>';
-      folder.appendChild(balanco);
-      content.appendChild(folder);
-    }
+    // A página executiva não exibe linha de base nem balanço histórico detalhado.
     const aviso = document.createElement('p');
     aviso.className = 'sgmr-notice';
     aviso.textContent = 'Os indicadores seguem o recorte operacional exibido. Totais de conclusão por OT e por ficha podem abranger universos diferentes; não devem ser somados sem conciliação.';
@@ -1762,6 +1747,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     // selecionados: 4 KPIs, situação/equipes, oficinas, comparativo, edifícios
     // e detalhamento por equipe/oficina.
     content.querySelectorAll('.sgmr-reference,.sgmr-balance-fold,#v549-balance,.manual-shortcut').forEach(el => el.remove());
+    [...content.querySelectorAll(':scope > section.panel')].filter(el =>
+      ['Evolução da retomada','Referência de acompanhamento'].includes(el.querySelector('h2')?.textContent?.trim())
+    ).forEach(el => el.remove());
 
     const hero = content.querySelector('.sgmr-hero');
     hero.querySelector('.sgmr-present-btn')?.remove();
