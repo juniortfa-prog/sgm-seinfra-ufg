@@ -1184,7 +1184,25 @@ td,th{font-variant-numeric:tabular-nums}
 /* V55.63a — Mobilização enxuta: seis ferramentas e sem elementos redundantes.
    Não remove o seletor de data nem os avisos das outras páginas. */
 .v542-pane[data-v542-pane="resumo"] #pickDate,
-.v542-pane[data-v542-pane="resumo"] #dateHint{display:none!important}
+.v542-pane[data-v542-pane="resumo"] #dateHint,
+.v542-pane[data-v542-pane="resumo"] #applyDate{display:none!important}
+.v542-pane[data-v542-pane="resumo"] #start{max-width:260px}
+.v542-pane[data-v542-pane="resumo"] .v563-edit-date{margin:8px 0 0;font-size:12px}
+.v563-rota-day{padding:14px 16px;border:1px solid #dce7ef;border-radius:12px;background:#fff;margin-bottom:10px}
+.v563-rota-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:7px}
+.v563-rota-head strong{color:#154c6c;font-size:15px}
+.v563-rota-day p{color:#657d90;font-size:12px;margin:4px 0}
+.v563-rota-ot{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid #eef2f5;padding:9px 0;font-size:12px}
+.v563-rota-ot:last-child{padding-bottom:0}
+.v563-rota-ot b{color:#124b69}
+.v563-datebar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 15px;background:#f2f7fa;border:1px solid #dce8ef;border-radius:11px;margin-bottom:14px}
+.v563-datebar label{font-weight:750;color:#294e65;font-size:12px}
+.v563-datebar input{max-width:190px}
+.v563-empty{border:1px dashed #cbdce6;border-radius:11px;padding:23px 20px;background:#f9fcff;color:#5e788b}
+.v563-gantt-table{width:100%;border-collapse:collapse;font-size:12px}
+.v563-gantt-table td,.v563-gantt-table th{padding:11px;border-bottom:1px solid #e1eaf0;text-align:left}
+.v563-gantt-table th{background:#f2f7fa;color:#315c75}
+.v563-datebar small{font-size:11px;color:#6d8291}
 .v542-pane[data-v542-pane="resumo"] #customCalendar{display:none!important}
 .v563-hero{background:linear-gradient(118deg,#0b304a 0%,#145172 70%,#116f77 100%)!important;border:0!important;color:#fff!important;box-shadow:0 13px 30px rgba(12,49,74,.13);padding:26px 29px!important;gap:22px 26px;align-items:center!important;margin-bottom:16px!important}
 .v563-hero .v563-hero-copy{flex:1 1 420px;min-width:0}
@@ -3193,11 +3211,61 @@ let v542MobilCollapsed=false;
 const v542MobilMenu=[
   {id:'resumo',group:'PREPARAR',icon:'1',title:'Visão inicial',sub:'Data de início e parâmetros',desc:'Defina quando os trabalhos começam, ajuste os parâmetros e confira a proposta inicial de mobilização.'},
   {id:'capacidade',group:'PREPARAR',icon:'2',title:'Capacidade',sub:'Profissionais por oficina',desc:'Confira a quantidade real de profissionais e a disponibilidade das frentes de manutenção.'},
-  {id:'prioridades',group:'PREPARAR',icon:'3',title:'Prioridades das OS',sub:'H1, H2, H3 e pendências',desc:'Confira as hierarquias de atendimento e as OS que necessitam de providências antes da programação.'},
-  {id:'escala',group:'PROGRAMAR',icon:'4',title:'Escala inicial',sub:'Primeiro dia de atuação',desc:'Confira a ocupação proposta para o primeiro dia e as atividades de apoio previstas.'},
+  {id:'prioridades',group:'PREPARAR',icon:'3',title:'Prioridades das OS',sub:'Ordem de atendimento',desc:'Confira os critérios de prioridade e as OS que necessitam de providências antes da programação.'},
+  {id:'escala',group:'PROGRAMAR',icon:'4',title:'Escala por data',sub:'Escolha um dia',desc:'Consulte os roteiros e ordens de trabalho previstos para a data selecionada.'},
   {id:'kanban',group:'PROGRAMAR',icon:'5',title:'Kanban semanal',sub:'Programar OT e horários',desc:'Distribua as OT entre os dias, frentes e horários. As alterações alimentam os roteiros da Execução.'},
-  {id:'gantt',group:'CONFERIR',icon:'6',title:'Sequência / Gantt',sub:'Cronograma por oficina',desc:'Visualize a sequência de edifícios e a permanência prevista para cada frente.'},
+  {id:'gantt',group:'CONFERIR',icon:'6',title:'Sequência / Gantt',sub:'Roteiros programados',desc:'Confira as datas e frentes reais das OT, atualizadas a partir da programação gravada no Kanban.'},
 ];
+
+/* V55.64 — consultas por dia e cronograma alimentados pelos mesmos roteiros
+   que o Kanban operacional. Apenas leitura; nenhuma OS/OT é modificada. */
+let v564EscalaDia='';
+let v564GanttInicio='';
+function v564DiaConsulta(){return v564EscalaDia || (typeof localToday==='function'?localToday():new Date().toISOString().slice(0,10))}
+function v564Rotas(){return typeof v42RouteList==='function' ? v42RouteList().filter(r=>r&&/^\\d{4}-\\d{2}-\\d{2}$/.test(r.date||'')) : []}
+function v564Ativas(rota){return (rota.items||[]).filter(it=>sdiRecords[it.otId] && typeof v53OTActiveCount==='function' && v53OTActiveCount(sdiRecords[it.otId])>0)}
+function v564LabelOT(id){const o=sdiRecords[id];if(!o)return 'OT não disponível';const m=v42OTMeta(o);return [m.building||'Edifício não informado',m.office||'',v53OTActiveCount(o)+' OS pendentes'].filter(Boolean).join(' · ')}
+function v564EscalaPorData(){
+ const dia=v564DiaConsulta(),routes=v564Rotas().filter(r=>r.date===dia&&v564Ativas(r).length);
+ const linhas=routes.slice().sort((a,b)=>String(a.team).localeCompare(String(b.team))||String(a.office).localeCompare(String(b.office)));
+ const cards=linhas.map(r=>{
+   const its=v564Ativas(r);
+   return `<article class="v563-rota-day"><div class="v563-rota-head"><strong>${esc(r.team)} · ${esc(r.office)}</strong><span>${its.length} OT · ${r.review==='Aprovado'?'Aprovado':'Em conferência'}</span></div>
+   ${its.map(it=>`<div class="v563-rota-ot"><span>${esc(v564LabelOT(it.otId))}</span><b>${esc(it.start||'—')}–${esc(it.end||'—')}</b></div>`).join('')}</article>`;
+ }).join('');
+ return `<section class="v563-escala">
+ <div class="v563-datebar"><label for="v564EscalaDia">Data da escala</label><input id="v564EscalaDia" type="date" value="${esc(dia)}" aria-label="Escolher data da escala"><button type="button" class="secondary" data-v564-dia="hoje">Hoje</button><span>${linhas.length} roteiros com OS pendentes</span></div>
+ ${cards||'<div class="v563-empty">Não há roteiros com OS pendentes para esta data. Escolha outro dia ou consulte o Kanban.</div>'}
+ <p class="sub">Dados dos roteiros efetivamente programados. Ajustes devem ser realizados no Kanban; OS concluídas não entram no saldo.</p>
+ </section>`;
+}
+function v564GanttPorRoteiros(){
+ const inicio=v564GanttInicio||v564DiaConsulta();
+ // Quatro semanas corridas, somente linhas com OS ainda pendentes.
+ const fim=typeof shiftDay==='function'?shiftDay(inicio,27):inicio;
+ const rotas=v564Rotas().filter(r=>r.date>=inicio&&r.date<=fim&&v564Ativas(r).length)
+   .sort((a,b)=>a.date.localeCompare(b.date)||String(a.team).localeCompare(String(b.team))||String(a.office).localeCompare(String(b.office)));
+ const linhas=rotas.map(r=>`<tr><td>${esc(dt(r.date))}</td><td>${esc(r.team)}</td><td>${esc(r.office)}</td><td>${esc(v42Front(r.frontId)?.name||'Frente')}</td><td>${v564Ativas(r).length}</td><td>${r.review==='Aprovado'?'Aprovado':'Em conferência'}</td></tr>`).join('');
+ return `<section class="v563-gantt">
+ <div class="v563-datebar"><label for="v564GanttInicio">Início do período</label><input id="v564GanttInicio" type="date" value="${esc(inicio)}" aria-label="Início do período do Gantt"><small>28 dias · baseado nos roteiros efetivamente gravados</small></div>
+ ${linhas?`<div class="tablewrap"><table class="v563-gantt-table"><thead><tr><th>Data</th><th>Equipe</th><th>Oficina</th><th>Frente</th><th>OT pendentes</th><th>Situação</th></tr></thead><tbody>${linhas}</tbody></table></div>`:
+ '<div class="v563-empty">Nenhum roteiro com OS pendentes no intervalo selecionado.</div>'}
+ <p class="sub">As datas acompanham a programação atual do Kanban após sincronização com o banco. Histórico de atendimento e aprovações anteriores permanece preservado.</p>
+ </section>`;
+}
+document.addEventListener('change',e=>{
+ if(typeof tab==='undefined'||tab!==0)return;
+ if(e.target?.id==='v564EscalaDia'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(e.target.value)){
+   v564EscalaDia=e.target.value;render();
+ }else if(e.target?.id==='v564GanttInicio'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(e.target.value)){
+   v564GanttInicio=e.target.value;render();
+ }
+});
+document.addEventListener('click',e=>{
+ if(typeof tab!=='undefined'&&tab===0&&e.target?.closest?.('[data-v564-dia="hoje"]')){
+   v564EscalaDia=typeof localToday==='function'?localToday():new Date().toISOString().slice(0,10);render();
+ }
+});
 function v542MobilizationLayout(raw){
  const scratch=document.createElement('div');scratch.innerHTML=raw;
  const sections=Object.fromEntries(v542MobilMenu.map(x=>[x.id,[]]));
@@ -3221,6 +3289,10 @@ function v542MobilizationLayout(raw){
    if(node.classList.contains('columns')&&afterTeam){push('frentes',node.outerHTML);afterTeam=false;continue}
    push('resumo',node.outerHTML);afterTeam=false;
  }
+  // V55.64: a escala e o Gantt consultam os roteiros efetivos do banco.
+  // Não usar o cronograma estimado do motor legado como execução real.
+  sections.escala=[v564EscalaPorData()];
+  sections.gantt=[v564GanttPorRoteiros()];
   // V55.63: a referência de início fica somente na configuração original.
   // A programação sugerida vira um único cartão de conferência acima das etapas.
   // Campos, ações e IDs originais continuam intactos (inclusive #start).
@@ -3229,6 +3301,10 @@ function v542MobilizationLayout(raw){
   // O acesso ao Kanban já consta no cabeçalho e no cartão de conferência.
   // Não repetir a faixa textual herdada do layout antigo.
   sections.resumo=sections.resumo.filter(x=>!x.includes('Quadro de programação:'));
+  // Ações de alteração da data precisam utilizar a confirmação autenticada
+  // (a versão com PostgreSQL não deve aplicar uma data apenas no navegador).
+  sections.resumo=sections.resumo.map(x=>x.includes('id="start"') ?
+    x.replace('</div></div>', '<button type="button" class="secondary v563-edit-date" data-sgm-inicio-abrir>Alterar data de início</button></div></div>') : x);
   const startPanel=sections.resumo.findIndex(x=>x.includes('id="start"'));
   if(startPanel>=0){
     const [panelOriginal]=sections.resumo.splice(startPanel,1);
