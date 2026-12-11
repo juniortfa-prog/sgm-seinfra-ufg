@@ -159,6 +159,10 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgm-horizonte-tabela th{background:#eaf3f9;color:#173b56}
     #content .sgm-horizonte-tabela button{font-size:11px;white-space:nowrap}
     #content .sgm-horizonte>small{line-height:1.5;color:#526b7d}
+    #content .sgm-horizonte details{border:1px solid #d4e3ef;border-radius:6px;padding:6px 9px;background:#fff}
+    #content .sgm-horizonte summary{cursor:pointer;font-weight:650;color:#174c70}
+    #content .sgm-horizonte ul{margin:7px 0 3px;padding-left:19px;line-height:1.6}
+
     @media(max-width:850px){#content .sgm-horizonte-tabela{display:block;overflow-x:auto;white-space:nowrap}}
 
     #content .sgm-reabrir-painel{margin-top:8px;display:grid;gap:6px;font-size:12px}
@@ -1058,6 +1062,36 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       corpo.append(linha);
     }
     tabela.append(corpo); quadro.append(tabela);
+    for (const semana of dados.semanas) {
+      if (!semana.sugeridas.length && !semana.novas.length) continue;
+      const detalhe = document.createElement('details');
+      const sumario = document.createElement('summary');
+      sumario.textContent = dt(semana.inicio) + ' a ' + dt(semana.fim)
+        + ' · ' + semana.sugeridas.length + ' OT existente(s) a programar e '
+        + semana.novas.length + ' nova(s) OT proposta(s)';
+      detalhe.append(sumario);
+      const lista = document.createElement('ul');
+      for (const ot of semana.sugeridas.slice(0, 25)) {
+        const item = document.createElement('li');
+        item.textContent = 'OT existente ' + String(ot.id).slice(0, 8).toUpperCase()
+          + ' · ' + ot.team + ' / ' + ot.office + ' · sugestão ' + dt(ot.dia)
+          + ' (ainda sem roteiro futuro)';
+        lista.append(item);
+      }
+      for (const nova of semana.novas.slice(0, 25)) {
+        const item = document.createElement('li');
+        item.textContent = 'Nova OT proposta · ' + nova.team + ' / ' + nova.office
+          + ' · ' + dt(nova.planned_for) + ' · ' + nova.os_ids.length + ' OS · ' + nova.location_label;
+        lista.append(item);
+      }
+      const omitidas = Math.max(0, semana.sugeridas.length - 25) + Math.max(0, semana.novas.length - 25);
+      if (omitidas) {
+        const item = document.createElement('li');
+        item.textContent = 'Mais ' + omitidas + ' propostas neste período.';
+        lista.append(item);
+      }
+      detalhe.append(lista); quadro.append(detalhe);
+    }
     const nota = document.createElement('small');
     nota.textContent = 'Em roteiro = OT registrada nessa semana, inclusive dias passados. A programar = OT pendente sem roteiro futuro (data apenas sugerida). Nova OT = proposta ainda não gravada. A confirmação do gestor é obrigatória; nenhuma proposta é salva automaticamente.'
       + (dados.semData ? ' Há ainda ' + dados.semData + ' OT existente(s) sem data sugerida nesse horizonte, disponíveis na fila A programar.' : '');
