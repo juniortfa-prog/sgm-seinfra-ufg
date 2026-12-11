@@ -1650,6 +1650,49 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         #content.sgm-results-ui .sgmr-offices .sgmr-track{height:9px}
         #content.sgm-results-ui .sgmr-offices .sgmr-fill{background:linear-gradient(90deg,#2c78a0,#35a9b1)}
         #content.sgm-results-ui .sgmr-offices .sgmr-viz-sub{margin-bottom:15px}
+
+        /* V55.61b — linguagem visual para apresentação executiva */
+        #content.sgm-results-ui{background:linear-gradient(180deg,#eef4f8 0%,#f7fafc 260px,#f6f9fc 100%);padding:8px 12px 28px;border-radius:18px}
+        #content.sgm-results-ui .sgmr-hero{margin:0 0 14px;min-height:158px;padding:28px 32px;background:linear-gradient(114deg,#082940 0%,#0c4165 47%,#11697a 100%);border:1px solid rgba(255,255,255,.08);box-shadow:0 16px 36px rgba(9,45,70,.17)}
+        #content.sgm-results-ui .sgmr-hero h2{font-size:clamp(28px,3.5vw,42px);max-width:750px;font-weight:800;letter-spacing:-1.2px}
+        #content.sgm-results-ui .sgmr-hero .sgmr-eyebrow{letter-spacing:2.2px;color:#a2d7d6}
+        #content.sgm-results-ui .sgmr-present-btn{border:1px solid #b3d9e1;border-radius:10px;padding:11px 17px;background:rgba(255,255,255,.13);color:white;font-weight:700;cursor:pointer;position:relative;z-index:2}
+        #content.sgm-results-ui .sgmr-present-btn:hover{background:rgba(255,255,255,.23)}
+        #content.sgm-results-ui>.sgmr-top-kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;margin:0 0 18px!important}
+        #content.sgm-results-ui .sgmr-kpi-card{background:white;text-align:left;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;border:1px solid #dfE7ee;border-radius:14px;padding:20px 21px 16px;min-height:157px;cursor:pointer;box-shadow:0 6px 17px rgba(10,50,72,.055);transition:transform .16s,box-shadow .16s}
+        #content.sgm-results-ui .sgmr-kpi-card:hover{transform:translateY(-3px);box-shadow:0 13px 24px rgba(10,50,72,.12)}
+        #content.sgm-results-ui .sgmr-kpi-label{text-transform:uppercase;font-size:11px;letter-spacing:1px;color:#647d90;font-weight:800;max-width:85%}
+        #content.sgm-results-ui .sgmr-kpi-card strong{font-size:clamp(27px,3.4vw,44px);font-weight:830;letter-spacing:-1.2px;line-height:1.15;color:#123b59;margin:9px 0 1px}
+        #content.sgm-results-ui .sgmr-kpi-card small{font-size:11px;color:#708899;line-height:1.45}
+        #content.sgm-results-ui .sgmr-kpi-action{font-size:11px;font-weight:750;color:#146c89;margin-top:auto;padding-top:9px}
+        #content.sgm-results-ui .sgmr-kpi-icon{position:absolute;right:16px;top:16px;display:grid;place-items:center;width:33px;height:33px;border-radius:9px;background:#e8f3f5;color:#167c85;font-size:17px;font-weight:900}
+        #content.sgm-results-ui .sgmr-kpi-0{background:linear-gradient(135deg,#0b3655,#145b83);border-color:#1d5e7e}
+        #content.sgm-results-ui .sgmr-kpi-0 strong,#content.sgm-results-ui .sgmr-kpi-0 .sgmr-kpi-label,#content.sgm-results-ui .sgmr-kpi-0 small,#content.sgm-results-ui .sgmr-kpi-0 .sgmr-kpi-action{color:#fff}
+        #content.sgm-results-ui .sgmr-kpi-0 .sgmr-kpi-icon{background:rgba(255,255,255,.14);color:#fff}
+        #content.sgm-results-ui .sgmr-kpi-2{background:#eff9f6;border-color:#c7e8df}
+        #content.sgm-results-ui .sgmr-kpi-2 strong{color:#086b59}
+        #content.sgm-results-ui .sgmr-kpi-3{background:#fffaf3;border-color:#f0e2ca}
+        #content.sgm-results-ui .sgmr-kpi-3 strong{color:#9c6224}
+        #content.sgm-results-ui .sgmr-viz-grid{gap:14px}
+        #content.sgm-results-ui .sgmr-viz-card{border-radius:16px;box-shadow:0 6px 24px rgba(20,58,85,.055)}
+        #content.sgm-results-ui .sgmr-viz-card h3{font-size:19px;font-weight:790}
+        #content.sgm-results-ui #sgmDiaPanel{border-top:0;border-left:5px solid #0d8992}
+        #content.sgm-results-ui .sgmr-feature-panel>h2{font-size:21px!important;font-weight:800!important;padding-bottom:11px;border-bottom:1px solid #e7edf1}
+        #content.sgm-results-ui .sgmr-show-buildings,#content.sgm-results-ui .sgmr-show-team-office{display:block;margin:16px auto 4px;padding:10px 20px;border-radius:9px;font-weight:750;cursor:pointer}
+        #content.sgm-results-ui .sgmr-buildings-panel:not(.sgmr-all-buildings) .sgmr-row-extra{display:none}
+        #content.sgm-results-ui .sgmr-team-office-panel:not(.sgmr-all-team-office) .sgmr-card-extra{display:none}
+        #content.sgm-results-ui .sgmr-building-table{max-height:none!important;overflow:visible!important}
+        #content.sgm-results-ui .sgmr-team-office-panel .perf-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+        #content.sgm-results-ui .sgmr-team-office-panel .perf-card{padding:13px 15px;background:#f9fcfd;border-radius:11px}
+        #content.sgm-results-ui .sgmr-team-office-panel .perf-card>strong{font-size:12px}
+        #content.sgm-results-ui .sgmr-team-office-panel .perf-mini{font-size:10px}
+        body.sgmr-presenting #content.sgm-results-ui{font-size:105%}
+        body.sgmr-presenting #content.sgm-results-ui .sgmr-hero{min-height:185px}
+        body.sgmr-presenting .nav{display:none!important}
+        body.sgmr-presenting header{display:none!important}
+        @media(max-width:1050px){#content.sgm-results-ui>.sgmr-top-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}#content.sgm-results-ui .sgmr-team-office-panel .perf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:620px){#content.sgm-results-ui>.sgmr-top-kpis{grid-template-columns:1fr!important}#content.sgm-results-ui .sgmr-team-office-panel .perf-grid{grid-template-columns:1fr}#content.sgm-results-ui{padding:5px}#content.sgm-results-ui .sgmr-present-btn{width:100%}}
+        @media(prefers-reduced-motion:reduce){#content.sgm-results-ui .sgmr-kpi-card{transition:none}#content.sgm-results-ui .sgmr-kpi-card:hover{transform:none}}
         @media(max-width:980px){#content.sgm-results-ui .sgmr-viz-grid{grid-template-columns:1fr}}
         @media(max-width:650px){#content.sgm-results-ui .sgmr-viz-card{padding:18px 16px}#content.sgm-results-ui .sgmr-office-grid{grid-template-columns:1fr}#content.sgm-results-ui .sgmr-donut{width:158px;height:158px}#content.sgm-results-ui .sgmr-donut:before{inset:23px}#content.sgm-results-ui .sgmr-donut-center{inset:28px}}
         @media(max-width:920px){#content.sgm-results-ui>.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -1706,6 +1749,131 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     aviso.textContent = 'Os indicadores seguem o recorte operacional exibido. Totais de conclusão por OT e por ficha podem abranger universos diferentes; não devem ser somados sem conciliação.';
     if (kpis) kpis.after(aviso);
   }
+
+  // V55.61b — composição executiva para reuniões. Usa exclusivamente indicadores
+  // já calculados pelo SGM, mantém filtros, sem gravar nem reclassificar OS.
+  function sgmrExecutivePolish() {
+    if (tab !== 11) return;
+    const content = document.getElementById('content');
+    if (!content || !content.querySelector('.sgmr-hero')) return;
+
+    // Não repetir indicadores técnicos e tabelas que já aparecem nos módulos
+    // de planejamento/consulta. A página Resultados exibe apenas os 7 painéis
+    // selecionados: 4 KPIs, situação/equipes, oficinas, comparativo, edifícios
+    // e detalhamento por equipe/oficina.
+    content.querySelectorAll('.sgmr-reference,.sgmr-balance-fold,#v549-balance,.manual-shortcut').forEach(el => el.remove());
+
+    const hero = content.querySelector('.sgmr-hero');
+    hero.querySelector('.sgmr-present-btn')?.remove();
+    const presentationBtn = document.createElement('button');
+    presentationBtn.className = 'sgmr-present-btn';
+    presentationBtn.type = 'button';
+    presentationBtn.textContent = '▣ Modo reunião';
+    presentationBtn.setAttribute('aria-pressed', String(document.body.classList.contains('sgmr-presenting')));
+    presentationBtn.onclick = () => {
+      const ativado = document.body.classList.toggle('sgmr-presenting');
+      presentationBtn.textContent = ativado ? '↩ Voltar à visualização' : '▣ Modo reunião';
+      presentationBtn.setAttribute('aria-pressed', String(ativado));
+    };
+    hero.querySelector('.sgmr-headrow')?.appendChild(presentationBtn);
+
+    // Mesmas contagens do cabeçalho oficial, sem introduzir cálculos paralelos.
+    // As posições dos índices correspondem ao array de updateHeader().
+    const metricas = window.__v33metrics;
+    const indices = [2, 3, 4, 5];
+    const kpis = content.querySelector(':scope > .kpis');
+    const fmtN = n => typeof n === 'number' ? n.toLocaleString('pt-BR') : String(n ?? '—');
+    if (kpis && Array.isArray(metricas) && metricas.length >= 6) {
+      kpis.classList.add('sgmr-top-kpis');
+      const descricoes = [
+        'Em aberto · todas as oficinas',
+        'Disponíveis para programação',
+        'Concluídas no balanço operacional',
+        'Demandas fora de Goiânia'
+      ];
+      kpis.innerHTML = indices.map((idx, ordem) => {
+        const m = metricas[idx];
+        const icon = ['◫', '▦', '✓', '↗'][ordem];
+        return "<button type='button' class='sgmr-kpi-card sgmr-kpi-" + ordem +
+          "' data-v39-kpi='" + idx + "' aria-label='" + hx(m[0] + ': ' + fmtN(m[1]) + '. Consultar OS') +
+          "'><span class='sgmr-kpi-label'>" + hx(m[0]) + "</span><span class='sgmr-kpi-icon' aria-hidden='true'>" +
+          icon + "</span><strong>" + fmtN(m[1]) + "</strong><small>" +
+          hx(descricoes[ordem]) + "</small><span class='sgmr-kpi-action'>Ver ordens →</span></button>";
+      }).join('');
+    }
+    content.querySelector('.sgmr-notice')?.remove();
+
+    const visuais = content.querySelector('#sgmrVisuals');
+    const diario = content.querySelector('#sgmDiaPanel');
+    const titulos = [...content.querySelectorAll(':scope > section.panel')];
+    const nome = el => el.querySelector('h2')?.textContent?.trim();
+    const equipes = titulos.find(el => nome(el) === 'Desempenho por equipe e oficina');
+    const edificios = titulos.find(el => nome(el) === 'Avanço por edifício');
+
+    if (visuais) {
+      // Headings consistentes e apelo visual de BI, mantendo os mesmos dados.
+      visuais.querySelector('.sgmr-viz-card h3')?.prepend(document.createTextNode('01 · '));
+      const cards = [...visuais.querySelectorAll('.sgmr-viz-card')];
+      if (cards[1]) cards[1].querySelector('h3')?.prepend(document.createTextNode('02 · '));
+      if (cards[2]) cards[2].querySelector('h3')?.prepend(document.createTextNode('03 · '));
+    }
+    if (diario) {
+      diario.classList.add('sgmr-feature-panel');
+      const h = diario.querySelector('h2');
+      if (h) h.textContent = '04 · Ritmo de execução — planejado × realizado';
+    }
+    if (edificios) {
+      edificios.classList.add('sgmr-feature-panel','sgmr-buildings-panel');
+      const h = edificios.querySelector('h2');
+      if (h) h.textContent = '05 · Evolução por edifício';
+      const wrap = edificios.querySelector('.v42-tablewrap') || edificios.querySelector('table')?.parentElement;
+      if (wrap) wrap.classList.add('sgmr-building-table');
+      const table = edificios.querySelector('table');
+      if (table) {
+        const rows = [...table.querySelectorAll('tbody tr')];
+        rows.forEach((tr,i) => tr.classList.toggle('sgmr-row-extra',i>=8));
+        if (rows.length > 8 && !edificios.querySelector('.sgmr-show-buildings')) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sgmr-show-buildings secondary';
+          btn.textContent = 'Ver todos os ' + rows.length + ' edifícios';
+          btn.onclick = () => {
+            const full = edificios.classList.toggle('sgmr-all-buildings');
+            btn.textContent = full ? 'Mostrar apenas os 8 principais' : 'Ver todos os ' + rows.length + ' edifícios';
+          };
+          (wrap || table).after(btn);
+        }
+      }
+    }
+    if (equipes) {
+      equipes.classList.add('sgmr-feature-panel','sgmr-team-office-panel');
+      const h = equipes.querySelector('h2');
+      if (h) h.textContent = '06 · Detalhamento por equipe e especialidade';
+      const grade = equipes.querySelector('.perf-grid');
+      if (grade) {
+        const cards = [...grade.querySelectorAll('.perf-card')];
+        cards.forEach((card, i) => card.classList.toggle('sgmr-card-extra', i >= 8));
+        if (cards.length > 8 && !equipes.querySelector('.sgmr-show-team-office')) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sgmr-show-team-office secondary';
+          btn.textContent = 'Explorar todas as ' + cards.length + ' combinações de equipe e oficina';
+          btn.onclick = () => {
+            const full = equipes.classList.toggle('sgmr-all-team-office');
+            btn.textContent = full ? 'Mostrar visão resumida' : 'Recolher detalhamento';
+          };
+          grade.after(btn);
+        }
+      }
+      // O comparativo tabular completo é redundante no dashboard executivo.
+      equipes.querySelectorAll('.perf-details').forEach(el => el.remove());
+    }
+
+    // Ordem de leitura de uma apresentação: contexto, KPIs, composição do
+    // passivo, resultado diário, locais e detalhamento operacional.
+    [hero, kpis, visuais, diario, edificios, equipes].filter(Boolean)
+      .forEach(el => content.appendChild(el));
+  }
   function sgmdInserir() {
     if (!instalado || tab !== 11) return;
     const content = document.getElementById('content');
@@ -1734,6 +1902,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     };
     ligar('sgmdEquipe', 'equipe'); ligar('sgmdOficina', 'oficina'); ligar('sgmdDia', 'dia');
     sgmdDashboard();
+    sgmrExecutivePolish();
   }
   document.addEventListener('click', ev => {
     const d = ev.target.closest?.('[data-sgmd-dia]'), o = ev.target.closest?.('[data-sgmd-os]'), m = ev.target.closest?.('[data-sgmd-modo]');
