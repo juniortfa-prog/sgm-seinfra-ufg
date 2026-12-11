@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as __vm from 'node:vm';
 
 const html = readFileSync(new URL('../referencia/SGM_V55_14_interface_sem_dados.html', import.meta.url), 'utf8');
 
@@ -132,3 +133,24 @@ test('V55.64: no banco, a data inicial não deve ser aplicada localmente pelo ca
   assert.match(html, /D\.integration\?'readonly title=/);
   assert.match(html, /data-sgm-inicio-abrir/);
 });
+
+test('V55.64: situação vencida é derivada das rotas, sem exclusão nem alteração', () => {
+  const vm = requireVm();
+  const start = html.indexOf('function v564PendenteDeDiaAnterior(otId){');
+  const end = html.indexOf('\nfunction v545Board(){',start);
+  assert.ok(start>0 && end>start);
+  const fn = vm.runInNewContext(html.slice(start,end) + '\n v564PendenteDeDiaAnterior;', {
+    v42State: { routes: [
+      {date:'2026-12-09',items:[{otId:'ot-passada'}]},
+      {date:'2026-12-09',items:[{otId:'ot-movida'}]},
+      {date:'2026-12-12',items:[{otId:'ot-movida'}]},
+      {date:'2026-12-11',items:[{otId:'ot-hoje'}]}
+    ] },
+    localToday:()=> '2026-12-11'
+  });
+  assert.equal(fn('ot-passada'),true);
+  assert.equal(fn('ot-movida'),false);
+  assert.equal(fn('ot-hoje'),false);
+  assert.equal(fn('ot-inexistente'),false);
+});
+function requireVm(){return __vm;}
