@@ -12,18 +12,18 @@ test('V55.61: dashboard restrito à aba Resultados e sem alteração dos cálcul
   assert.match(ponte, /classList\.remove\('sgm-results-ui'\)/);
 });
 
-test('V55.61: remove somente a antiga Evolução da retomada, preservando o painel diário', () => {
-  assert.match(ponte, /panels\.find\(el => nome\(el\) === 'Evolução da retomada'\)\?\.remove\(\)/);
+test('V55.61c: remove a Evolução da retomada e a Referência de acompanhamento', () => {
+  assert.match(ponte, /panels\.filter\(el => \['Evolução da retomada','Referência de acompanhamento'\]\.includes\(nome\(el\)\)\)\.forEach\(el => el\.remove\(\)\)/);
   assert.match(ponte, /const diario = content\.querySelector\('#sgmDiaPanel'\)/);
   assert.match(ponte, /if \(diario\) content\.appendChild\(diario\)/);
-  assert.match(ponte, /const ancora = alvo \|\| content\.querySelector\('#sgmDiaPanel'\)/);
+  assert.match(ponte, /content\.querySelectorAll\('\.sgmr-reference,\.sgmr-balance-fold,#v549-balance'\)/);
 });
 
-test('V55.61: KPIs oficiais continuam visíveis e linha de base preserva seus controles', () => {
+test('V55.61c: KPIs oficiais permanecem e a linha de base não é recriada', () => {
   assert.match(ponte, /const kpis = content\.querySelector\(':scope > \.kpis'\)/);
   assert.match(ponte, /if \(kpis\) content\.appendChild\(kpis\)/);
-  assert.match(ponte, /const referencia = panels\.find\(el => nome\(el\) === 'Referência de acompanhamento'\)/);
-  assert.match(ponte, /wrapper\.appendChild\(referencia\)/);
+  assert.doesNotMatch(ponte, /wrapper\.appendChild\(referencia\)/);
+  assert.doesNotMatch(ponte, /const referencia = panels\.find/);
 });
 
 test('V55.61: interface responsiva e status contextualizado pelo recorte', () => {
@@ -45,12 +45,11 @@ test('V55.61: gráficos visuais usam o recorte oficial, sem somar universos dist
   assert.match(ponte, /conic-gradient/);
 });
 
-test('V55.61: mantém balanço histórico e linha de base, recolhidos para leitura executiva', () => {
-  assert.match(ponte, /const balanco = content\.querySelector\('#v549-balance'\)/);
-  assert.match(ponte, /folder\.appendChild\(balanco\)/);
+test('V55.61c: mantém gráficos executivos selecionados sem exibir balanço histórico', () => {
   assert.match(ponte, /const visual = sgmrRenderVisuals\(\)/);
   assert.match(ponte, /if \(visual\) content\.appendChild\(visual\)/);
   assert.match(ponte, /if \(diario\) content\.appendChild\(diario\)/);
+  assert.doesNotMatch(ponte, /folder\.appendChild\(balanco\)/);
 });
 
 test('V55.61b: modo reunião e KPIs oficiais em destaque', () => {
