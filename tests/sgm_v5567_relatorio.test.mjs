@@ -8,7 +8,7 @@ const host = readFileSync(new URL('../src/sgm_operacao.mjs', import.meta.url), '
 test('V55.67: relatório permite visualizar as 4 semanas do horizonte mesmo sem OT', () => {
   assert.match(ui, /length: 4/);
   assert.match(ui, /semanasComOT\(kanban\), \.\.\.futuro/);
-  assert.match(ui, /sem OT gravada/);
+  assert.match(ui, /sem OT em roteiro/);
   assert.equal(segundaDaSemana('2026-12-11'),'2026-12-07');
   assert.deepEqual(diasDaSemana('2026-12-14'),['2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18']);
 });
