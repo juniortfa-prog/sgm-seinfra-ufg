@@ -1430,7 +1430,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const semana = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const diaSem = d => semana[new Date(d + 'T12:00:00Z').getUTCDay()];
   function sgmdDados() {
-    const linhas = new Map(D.rows.map(r => [r.id, r]));
+    // Respeitar todos os filtros principais da página Resultados.
+    // O filtro local de equipe/oficina continua sendo um refinamento adicional.
+    const linhas = new Map(filtered.filter(isPlanningRow).map(r => [r.id, r]));
     const passa = r => r && (!sgmd.equipe || r.team === sgmd.equipe) && (!sgmd.oficina || r.office === sgmd.oficina);
     const feitas = [], planejadas = [];
     if (typeof execution === 'object') for (const [id, e] of Object.entries(execution)) {
@@ -1837,6 +1839,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
   function sgmrSairApresentacao() {
     document.body.classList.remove('sgmr-presenting');
+    enviar({ type: 'SGM_OP_APRESENTACAO', ativo: false });
     document.getElementById('content')?.querySelector('.sgmr-presentation-toolbar')?.remove();
     document.getElementById('content')?.querySelectorAll('[data-sgmr-slide]').forEach(el => {
       el.classList.remove('sgmr-slide-active');
@@ -1858,6 +1861,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (!content || tab !== 11) return;
     sgmrPaginaAtual = 0;
     document.body.classList.add('sgmr-presenting');
+    enviar({ type: 'SGM_OP_APRESENTACAO', ativo: true });
     let bar = content.querySelector('.sgmr-presentation-toolbar');
     if (!bar) {
       bar = document.createElement('nav');
@@ -1880,9 +1884,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (btn) { btn.textContent = '↩ Sair da apresentação'; btn.setAttribute('aria-pressed','true'); }
     // API de tela cheia pode ser bloqueada pelo sandbox do iframe; o modo
     // imersivo CSS já está ativo e sempre funciona como alternativa.
-    if (content.requestFullscreen) {
-      try { void content.requestFullscreen().catch(() => {}); } catch (_) {}
-    }
+    // O iframe é sandboxed: o host recebe a solicitação por um canal validado.
+    // Evitar solicitar fullscreen do iframe, que não possui permissão específica.
   }
   document.addEventListener('keydown', e => {
     if (!document.body.classList.contains('sgmr-presenting')) return;
@@ -1922,7 +1925,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     presentationBtn.type = 'button';
     presentationBtn.textContent = '▣ Apresentar resultados';
     presentationBtn.setAttribute('aria-pressed', String(document.body.classList.contains('sgmr-presenting')));
-    presentationBtn.onclick = () => sgmrAlternarApresentacao();
+    presentationBtn.onclick = e => { e.preventDefault(); sgmrAlternarApresentacao(); };
     hero.querySelector('.sgmr-headrow')?.appendChild(presentationBtn);
 
     // Mesmas contagens do cabeçalho oficial, sem introduzir cálculos paralelos.
@@ -1931,6 +1934,18 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const indices = [2, 3, 4, 5];
     const kpis = content.querySelector(':scope > .kpis');
     const fmtN = n => typeof n === 'number' ? n.toLocaleString('pt-BR') : String(n ?? '—');
+    // Filtrar os cartões no mesmo universo dos gráficos; os dados globais do
+    // cabeçalho permanecem inalterados em outras páginas do SGM.
+    const recorte = filtered.filter(isPlanningRow);
+    const asofRecorte = performanceAsOf || localToday();
+    const concluidasRecorte = recorte.filter(r => perfClosed(r, asofRecorte));
+    const pendentesRecorte = recorte.filter(r => !perfClosed(r, asofRecorte));
+    const valoresRecorte = [
+      pendentesRecorte.length,
+      pendentesRecorte.filter(canSchedule).length,
+      concluidasRecorte.length,
+      pendentesRecorte.filter(hasTrip).length
+    ];
     if (kpis && Array.isArray(metricas) && metricas.length >= 6) {
       kpis.classList.add('sgmr-top-kpis');
       const descricoes = [
@@ -1941,11 +1956,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       ];
       kpis.innerHTML = indices.map((idx, ordem) => {
         const m = metricas[idx];
+        const valor = valoresRecorte[ordem];
         const icon = ['◫', '▦', '✓', '↗'][ordem];
         return "<button type='button' class='sgmr-kpi-card sgmr-kpi-" + ordem +
-          "' data-v39-kpi='" + idx + "' aria-label='" + hx(m[0] + ': ' + fmtN(m[1]) + '. Consultar OS') +
+          "' data-v39-kpi='" + idx + "' aria-label='" + hx(m[0] + ': ' + fmtN(valor) + '. Consultar OS') +
           "'><span class='sgmr-kpi-label'>" + hx(m[0]) + "</span><span class='sgmr-kpi-icon' aria-hidden='true'>" +
-          icon + "</span><strong>" + fmtN(m[1]) + "</strong><small>" +
+          icon + "</span><strong>" + fmtN(valor) + "</strong><small>" +
           hx(descricoes[ordem]) + "</small><span class='sgmr-kpi-action'>Ver ordens →</span></button>";
       }).join('');
     }
