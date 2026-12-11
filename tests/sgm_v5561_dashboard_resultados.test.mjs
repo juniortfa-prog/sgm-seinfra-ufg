@@ -71,3 +71,10 @@ test('V55.61b: preserva os visuais selecionados e compacta tabelas extensas', ()
   assert.match(ponte, /sgmr-all-buildings/);
   assert.match(ponte, /sgmr-all-team-office/);
 });
+
+test('V55.61e: Avanço por edifício permanece como último painel executivo', () => {
+  assert.match(ponte, /\[hero, kpis, visuais, diario, equipes, edificios\]\.filter\(Boolean\)/);
+  assert.match(ponte, /05 · Detalhamento por equipe e especialidade/);
+  assert.match(ponte, /06 · Evolução por edifício/);
+  assert.match(ponte, /const edificios = titulos\.find\(el => nome\(el\) === 'Avanço por edifício'\)/);
+});
