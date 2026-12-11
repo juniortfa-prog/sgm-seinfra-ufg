@@ -1497,6 +1497,82 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // V55.61 — Dashboard gerencial de Resultados: somente apresentação.
   // Reutiliza os indicadores oficiais do módulo e o comparativo diário,
   // sem modificar o cálculo, registros, filtros institucionais ou permissões.
+
+  // V55.61: três visuais resumidos extraídos do MESMO recorte do painel oficial.
+  // Os denominadores preservam performanceView(filtered), evitando misturar
+  // o balanço de referência (100) com OS encerradas fora do recorte (118).
+  function sgmrRenderVisuals() {
+    if (tab !== 11) return null;
+    const registros = filtered.filter(isPlanningRow);
+    const asof = performanceAsOf || localToday();
+    const total = registros.length;
+    const concluidas = registros.filter(r => perfClosed(r, asof));
+    const emExecucao = registros.filter(r => !perfClosed(r, asof) && executionStatus(r) === 'Em execução');
+    const impedidas = registros.filter(r => !perfClosed(r, asof) &&
+      !['Programada', 'Em execução', 'Concluída'].includes(executionStatus(r)));
+    const pendentes = Math.max(0, total - concluidas.length - emExecucao.length - impedidas.length);
+    const proporcao = n => total ? (100 * n / total) : 0;
+    const fmtN = n => Number(n).toLocaleString('pt-BR');
+    const fmtPct = (n, d) => d ? (100 * n / d).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
+    const classes = [
+      { label: 'Concluídas', n: concluidas.length, cor: '#13978b' },
+      { label: 'Em execução', n: emExecucao.length, cor: '#2d83ba' },
+      { label: 'Impedidas', n: impedidas.length, cor: '#e4a34f' },
+      { label: 'Demais pendentes', n: pendentes, cor: '#e1e9ef' }
+    ];
+    let inicio = 0;
+    const trechos = classes.map(c => {
+      const fim = inicio + proporcao(c.n);
+      const trecho = c.cor + ' ' + inicio + '% ' + fim + '%';
+      inicio = fim;
+      return trecho;
+    }).join(', ');
+    const dadosEquipe = ['Equipe 1','Equipe 2'].map(nome => {
+      const rs = registros.filter(r => r.team === nome);
+      return { nome, total: rs.length, concluidas: rs.filter(r => perfClosed(r, asof)).length };
+    });
+    const oficinas = [...new Set(registros.map(r => r.office).filter(Boolean))].map(nome => {
+      const rs = registros.filter(r => r.office === nome);
+      return { nome, total: rs.length, concluidas: rs.filter(r => perfClosed(r, asof)).length };
+    }).sort((a,b) => b.total - a.total || a.nome.localeCompare(b.nome, 'pt-BR'));
+    const e = v => hx(v);
+    const segmento = classes.map(c =>
+      "<div class='sgmr-legend-item'><span class='sgmr-legend-label'><i class='sgmr-legend-swatch' style='background:"+
+      c.cor + "'></i>" + e(c.label) + "</span><strong>" + fmtN(c.n) + "</strong></div>"
+    ).join('');
+    const equipeHTML = dadosEquipe.map(t =>
+      "<div class='sgmr-team-block'><div class='sgmr-team-top'><span>" + e(t.nome) +
+      "</span><span>" + fmtPct(t.concluidas,t.total) + "</span></div><div class='sgmr-track'><span class='sgmr-fill' style='width:" +
+      (t.total ? 100*t.concluidas/t.total : 0) + "%'></span></div><div class='sgmr-team-meta'>" +
+      fmtN(t.concluidas) + " concluídas de " + fmtN(t.total) + " OS no recorte</div></div>"
+    ).join('');
+    const oficinaHTML = oficinas.map(o =>
+      "<div class='sgmr-office'><div class='sgmr-office-top'><span title='" + e(o.nome) + "'>" + e(o.nome) +
+      "</span><b>" + fmtN(o.concluidas) + " / " + fmtN(o.total) +
+      "</b></div><div class='sgmr-track'><span class='sgmr-fill' style='width:" +
+      (o.total ? 100*o.concluidas/o.total : 0) + "%'></span></div></div>"
+    ).join('');
+    const section = document.createElement('div');
+    section.id = 'sgmrVisuals';
+    section.className = 'sgmr-viz-grid';
+    section.innerHTML =
+      "<section class='sgmr-viz-card'><h3>Situação das ordens de serviço</h3><p class='sgmr-viz-sub'>Distribuição das OS no recorte selecionado · até a data de corte</p>" +
+      "<div class='sgmr-donut-wrap'><div class='sgmr-donut' role='img' aria-label='Concluídas: " + fmtN(concluidas.length) +
+      "; em execução: " + fmtN(emExecucao.length) + "; impedidas: " + fmtN(impedidas.length) +
+      "; demais pendentes: " + fmtN(pendentes) +
+      "'><div class='sgmr-donut-center'><strong>" + fmtPct(concluidas.length,total) +
+      "</strong><span>concluídas</span></div></div><div class='sgmr-legend'>" + segmento +
+      "</div></div></section>" +
+      "<section class='sgmr-viz-card'><h3>Desempenho por equipe</h3><p class='sgmr-viz-sub'>Percentual de conclusão dentro do recorte de resultados</p>" +
+      equipeHTML +
+      "<div class='sgmr-team-foot'>A comparação considera OS vinculadas às respectivas equipes, não quantidade de funcionários ou horas trabalhadas.</div></section>" +
+      "<section class='sgmr-viz-card sgmr-offices'><h3>Execução por oficina</h3><p class='sgmr-viz-sub'>OS concluídas / total de OS por especialidade. Barras representam o percentual concluído.</p><div class='sgmr-office-grid'>" +
+      (oficinaHTML || "<p class='sgmr-viz-sub'>Sem OS no recorte atual.</p>") +
+      "</div></section>";
+    section.querySelector('.sgmr-donut').style.background = total
+      ? 'conic-gradient(' + trechos + ')' : '#e7edf1';
+    return section;
+  }
   function sgmdDashboard() {
     if (tab !== 11) return;
     const content = document.getElementById('content');
@@ -1540,6 +1616,39 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         #content.sgm-results-ui .sgmr-reference>section.panel{padding:20px 0;border:0;box-shadow:none;margin:0;background:transparent}
         #content.sgm-results-ui .sgmr-reference>section.panel h2{display:none}
         #content.sgm-results-ui .sgmr-notice{font-size:12px;color:#667d8d;margin:-8px 2px 17px;line-height:1.5}
+
+        #content.sgm-results-ui .sgmr-viz-grid{display:grid;grid-template-columns:minmax(320px,1fr) minmax(320px,1.15fr);gap:16px;margin:0 0 19px}
+        #content.sgm-results-ui .sgmr-viz-card{background:#fff;border:1px solid #dfE7ef;border-radius:17px;box-shadow:0 7px 24px rgba(15,43,68,.055);padding:22px 23px;min-width:0}
+        #content.sgm-results-ui .sgmr-viz-card h3{font-size:18px;letter-spacing:-.35px;color:#173c57;margin:0 0 5px;font-weight:760}
+        #content.sgm-results-ui .sgmr-viz-sub{color:#718596;font-size:11.5px;line-height:1.5;margin:0 0 19px}
+        #content.sgm-results-ui .sgmr-donut-wrap{display:flex;align-items:center;justify-content:center;gap:30px;flex-wrap:wrap}
+        #content.sgm-results-ui .sgmr-donut{width:190px;height:190px;border-radius:50%;position:relative;flex-shrink:0;background:#e8eef2;box-shadow:inset 0 0 0 1px rgba(0,0,0,.035)}
+        #content.sgm-results-ui .sgmr-donut:before{content:'';position:absolute;inset:26px;border-radius:50%;background:#fff}
+        #content.sgm-results-ui .sgmr-donut-center{position:absolute;inset:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1;gap:4px}
+        #content.sgm-results-ui .sgmr-donut-center strong{font-size:31px;letter-spacing:-1px;color:#133c58;line-height:1;font-variant-numeric:tabular-nums}
+        #content.sgm-results-ui .sgmr-donut-center span{font-size:11px;color:#7b8c9a;font-weight:650}
+        #content.sgm-results-ui .sgmr-legend{min-width:170px;flex:1;max-width:290px;display:flex;flex-direction:column;gap:12px}
+        #content.sgm-results-ui .sgmr-legend-item{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:#5a6e7f}
+        #content.sgm-results-ui .sgmr-legend-label{display:flex;align-items:center;gap:9px;min-width:0}
+        #content.sgm-results-ui .sgmr-legend-swatch{width:10px;height:10px;display:inline-block;border-radius:3px;flex-shrink:0}
+        #content.sgm-results-ui .sgmr-legend-item strong{font-size:13px;color:#1c425d;font-variant-numeric:tabular-nums}
+        #content.sgm-results-ui .sgmr-team-block{margin:18px 0 21px}
+        #content.sgm-results-ui .sgmr-team-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#2b5068;font-weight:750;margin-bottom:9px}
+        #content.sgm-results-ui .sgmr-team-top span:last-child{color:#157a72;font-variant-numeric:tabular-nums}
+        #content.sgm-results-ui .sgmr-track{height:12px;border-radius:8px;overflow:hidden;background:#e7eef3}
+        #content.sgm-results-ui .sgmr-fill{height:100%;display:block;border-radius:8px;background:linear-gradient(90deg,#148e89,#4fb6aa);min-width:0;max-width:100%}
+        #content.sgm-results-ui .sgmr-team-meta{font-size:11px;color:#778b9a;margin-top:8px}
+        #content.sgm-results-ui .sgmr-team-foot{padding-top:13px;border-top:1px solid #edf0f4;color:#718596;font-size:11px;line-height:1.45}
+        #content.sgm-results-ui .sgmr-offices{grid-column:1/-1}
+        #content.sgm-results-ui .sgmr-office-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 24px}
+        #content.sgm-results-ui .sgmr-office-top{display:flex;justify-content:space-between;gap:12px;font-size:12px;margin-bottom:8px}
+        #content.sgm-results-ui .sgmr-office-top span{font-weight:650;color:#30516a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        #content.sgm-results-ui .sgmr-office-top b{color:#1c6376;white-space:nowrap;font-variant-numeric:tabular-nums}
+        #content.sgm-results-ui .sgmr-offices .sgmr-track{height:9px}
+        #content.sgm-results-ui .sgmr-offices .sgmr-fill{background:linear-gradient(90deg,#2c78a0,#35a9b1)}
+        #content.sgm-results-ui .sgmr-offices .sgmr-viz-sub{margin-bottom:15px}
+        @media(max-width:980px){#content.sgm-results-ui .sgmr-viz-grid{grid-template-columns:1fr}}
+        @media(max-width:650px){#content.sgm-results-ui .sgmr-viz-card{padding:18px 16px}#content.sgm-results-ui .sgmr-office-grid{grid-template-columns:1fr}#content.sgm-results-ui .sgmr-donut{width:158px;height:158px}#content.sgm-results-ui .sgmr-donut:before{inset:23px}#content.sgm-results-ui .sgmr-donut-center{inset:28px}}
         @media(max-width:920px){#content.sgm-results-ui>.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:620px){#content.sgm-results-ui .sgmr-hero{padding:20px 18px}#content.sgm-results-ui>.kpis{grid-template-columns:1fr}#content.sgm-results-ui>section.panel{padding:17px 14px}#content.sgm-results-ui .sgmr-headrow{align-items:flex-start}}
         @media print{#content.sgm-results-ui .sgmr-hero{background:#123653!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}#content.sgm-results-ui .sgmr-reference{display:none}}
@@ -1567,6 +1676,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const primeiro = kpis || diario || equipe || edificios || referencia;
     if (primeiro) primeiro.before(hero); else content.appendChild(hero);
     if (kpis) content.appendChild(kpis);
+    const visual = sgmrRenderVisuals();
+    if (visual) content.appendChild(visual);
     if (diario) content.appendChild(diario);
     if (equipe) content.appendChild(equipe);
     if (edificios) content.appendChild(edificios);
