@@ -56,7 +56,7 @@ test('V55.63a: menus redundantes não aparecem entre as ferramentas da Mobiliza�
     assert.match(nav, new RegExp("id:'" + id + "'"));
   }
   assert.match(html, /ETAPA \$\{esc\(item\.icon\)\} DE 6/);
-  assert.match(html, /prioridades:'escala',escala:'kanban',kanban:'gantt'/);
+  assert.match(html, /resumo:'kanban',kanban:'prioridades',prioridades:'capacidade',capacidade:'escala',escala:'gantt'/);
 });
 
 test('V55.63a: o cartão do primeiro dia só é suprimido da Mobilização', () => {
@@ -154,3 +154,13 @@ test('V55.64: situação vencida é derivada das rotas, sem exclusão nem altera
   assert.equal(fn('ot-inexistente'),false);
 });
 function requireVm(){return __vm;}
+
+test('V55.64: menu lateral prioriza visão, Kanban, prioridades e mantém próximos passos coerentes', () => {
+  const inicio = html.indexOf('const v542MobilMenu=[');
+  const fim = html.indexOf('];',inicio);
+  const menu = html.slice(inicio,fim);
+  const ids = [...menu.matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]);
+  assert.deepEqual(ids,['resumo','kanban','prioridades','capacidade','escala','gantt']);
+  assert.match(html, /const after=\{resumo:'kanban',kanban:'prioridades',prioridades:'capacidade',capacidade:'escala',escala:'gantt'\}/);
+  assert.match(menu, /title:'Kanban semanal',sub:'Programar e reprogramar OT'/);
+});
