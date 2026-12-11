@@ -366,7 +366,7 @@ async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote,
     location.origin, canal, aberto.role);
   const frame = document.createElement('iframe');
   frame.title = 'SGM V55.14 — operação com banco';
-  frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups allow-downloads allow-top-navigation-to-custom-protocols');
+  frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-top-navigation-to-custom-protocols');
   frame.allow = 'web-share'; // V55.36 — no celular, "Compartilhar" envia o PDF direto para o WhatsApp
   frame.referrerPolicy = 'no-referrer';
   frame.srcdoc = html;
