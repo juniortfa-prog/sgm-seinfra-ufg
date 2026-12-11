@@ -1768,7 +1768,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const kpis = content.querySelector(':scope > .kpis');
     const diario = content.querySelector('#sgmDiaPanel');
     const equipe = panels.find(el => nome(el) === 'Desempenho por equipe e oficina');
-    const edificios = panels.find(el => nome(el) === 'Avanço por edifício');
+    const edificios = panels.find(el => (nome(el) || '').startsWith('Avanço por edifício'));
     const hero = document.createElement('div');
     hero.className = 'sgmr-hero';
     hero.innerHTML = '<div class="sgmr-eyebrow">SGM · SEINFRA / UFG</div><div class="sgmr-headrow"><div><h2>Resultados da manutenção</h2><p>Visão gerencial de execução, produtividade e pendências por equipe, oficina e edifício. Indicadores referentes ao recorte exibido nesta página.</p></div><div class="sgmr-cut"><small>Data de corte</small><strong></strong></div></div>';
@@ -1977,7 +1977,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const equipes = titulos.find(el => el.classList.contains('sgmr-team-office-panel') ||
       ['Desempenho por equipe e oficina', '05 · Detalhamento por equipe e especialidade'].includes(nome(el)));
     const edificios = titulos.find(el => el.classList.contains('sgmr-buildings-panel') ||
-      ['Avanço por edifício', '06 · Evolução por edifício'].includes(nome(el)));
+      ['Avanço por edifício', '06 · Evolução por edifício'].some(titulo => (nome(el) || '').startsWith(titulo)));
 
     if (visuais) {
       // Headings consistentes e apelo visual de BI, mantendo os mesmos dados.
