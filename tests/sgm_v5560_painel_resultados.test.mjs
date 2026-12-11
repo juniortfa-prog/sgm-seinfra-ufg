@@ -12,7 +12,7 @@ test('V55.60: comparativo é montado na aba Resultados em cada render', () => {
 test('V55.60: ancoragem na Evolução da retomada não exige h2 filho direto', () => {
   assert.match(ponte, /querySelectorAll\('section\.panel h2, section\.panel h3'\)/);
   assert.match(ponte, /titulo\?\.closest\('section\.panel'\)/);
-  assert.match(ponte, /const ancora = alvo \|\| content\.querySelector\('#v549-balance'\)/);
+  assert.match(ponte, /const ancora = alvo \|\| content\.querySelector\('#sgmDiaPanel'\) \|\| content\.querySelector\('#v549-balance'\)/);
 });
 test('V55.60: o painel mantém seleção e substitui a instância anterior', () => {
   assert.match(ponte, /const velho = content\.querySelector\('#sgmDiaPanel'\)/);

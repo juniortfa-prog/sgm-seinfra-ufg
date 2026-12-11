@@ -170,6 +170,27 @@ function abrirLinkExterno(url) {
 const GRAVACOES = { SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban',
   SGM_OP_LOTE_OS: 'lote', SGM_OP_TRANSICAO: 'transicao', SGM_OP_CONCLUIR_OTS: 'concluir',
   SGM_OP_ENCERRAR_OS: 'encerrar', SGM_OP_REABRIR_OS: 'encerrar' };
+// V55.62 — o iframe isolado não consegue sobrepor o cabeçalho do host.
+// O host ativa o modo imersivo somente após receber mensagem autenticada
+// da sessão/iframe/canal já verificados na rotina abaixo.
+function alternarApresentacaoHost(ativo) {
+  let css = document.getElementById('sgm-apresentacao-host-css');
+  if (!css) {
+    css = document.createElement('style');
+    css.id = 'sgm-apresentacao-host-css';
+    css.textContent = `
+      body.sgm-apresentacao-host #area {
+        position:fixed!important;inset:0!important;z-index:2147483500!important;
+        width:100vw!important;height:100dvh!important;max-width:none!important;
+        margin:0!important;padding:0!important;background:#eff5f9!important
+      }
+      body.sgm-apresentacao-host #area iframe{width:100%!important;height:100%!important}
+      body.sgm-apresentacao-host{overflow:hidden!important}
+    `;
+    document.head.appendChild(css);
+  }
+  document.body.classList.toggle('sgm-apresentacao-host', Boolean(ativo));
+}
 window.addEventListener('message', ev => {
   const s = sessao;
   if (!s || ev.source !== s.frame.contentWindow || ev.origin !== 'null') return;
@@ -179,6 +200,11 @@ window.addEventListener('message', ev => {
     void receberInicio(m); return;
   }
   if (m.canal !== s.canal) return;
+  if (m.type === 'SGM_OP_APRESENTACAO') {
+    if (typeof m.ativo !== 'boolean') return;
+    alternarApresentacaoHost(m.ativo);
+    return;
+  }
   // V55.48 — no "Ver como" nada é gravado: a página recusa antes de chamar o banco.
   if (s.verComo && GRAVACOES[m.type]) { void executar('', async () => { throw Error(MSG_SO_LEITURA); }, GRAVACOES[m.type]); return; }
   if (s.verComo && m.type === 'SGM_OP_RONDA' && m.acao !== 'carregar') { postar({ type: 'SGM_OP_RONDA_DADOS', erro: MSG_SO_LEITURA }); return; }
@@ -346,6 +372,7 @@ async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote,
   frame.srcdoc = html;
   sessao = { geracao: tentativa, campaignId, role: aberto.role, frame, canal, periodo, pacote, inicio, base: aberto.base, verComo: alvo,
     territorio: aberto.base.territory, rows: new Map(aberto.base.rows.map(r => [r.id, r])) };
+  alternarApresentacaoHost(false);
   $('area').replaceChildren(frame);
   mostrarVerComo();
   cadastro.atualizar();
@@ -364,6 +391,7 @@ async function recarregarBase() {
 }
 
 function encerrar(msg) {
+  alternarApresentacaoHost(false);
   geracao++;
   clearInterval(temporizador);
   consultaAutomaticaEmAndamento = false;
