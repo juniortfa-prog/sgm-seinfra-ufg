@@ -120,3 +120,15 @@ test('V55.64: serviço não concluído de dia anterior aparece em A programar', 
   assert.match(html, /reabra o roteiro antes de remarcar/);
   assert.match(html, /SGM_INICIO_SOLICITAR_V5514/);
 });
+
+test('V55.64: o Gantt representa os dias programados numa linha do tempo', () => {
+  assert.match(html, /class="v564-track"/);
+  assert.match(html, /class="v564-tick"/);
+  assert.match(html, /Linha do tempo \(28 dias\)/);
+  assert.match(html, /Date\.parse\(r\.date/);
+});
+
+test('V55.64: no banco, a data inicial não deve ser aplicada localmente pelo campo legado', () => {
+  assert.match(html, /D\.integration\?'readonly title=/);
+  assert.match(html, /data-sgm-inicio-abrir/);
+});
