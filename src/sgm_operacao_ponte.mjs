@@ -1624,6 +1624,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     render = function (...args) {
       const resultado = renderAnteriorDia.apply(this, args);
       if (tab === 11) sgmdInserir();
+      else document.getElementById('content')?.classList.remove('sgm-results-ui');
       return resultado;
     };
     if (tab === 11) sgmdInserir();
