@@ -27,7 +27,7 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
       contagem.set(chave, (contagem.get(chave) || 0) + rota.ot.filter(o => o.state !== 'cancelada').length);
     }
     const sel = $('rSemana'), anterior = sel.value;
-    sel.replaceChildren(...semanas.map(seg => opcao(seg, `${br(seg).slice(0, 5)} a ${br(diasDaSemana(seg)[4])}${seg === atual ? ' (esta semana)' : ''}${!contagem.get(seg) ? ' · sem OT gravada' : ' · ' + contagem.get(seg) + ' OT'}`)));
+    sel.replaceChildren(...semanas.map(seg => opcao(seg, `${br(seg).slice(0, 5)} a ${br(diasDaSemana(seg)[4])}${seg === atual ? ' (esta semana)' : ''}${!contagem.get(seg) ? ' · sem OT em roteiro' : ' · ' + contagem.get(seg) + ' OT'}`)));
     if (!semanas.length) sel.append(opcao('', 'Nenhuma semana com OT programada'));
     sel.value = semanas.includes(anterior) ? anterior : (semanas.find(x => x >= atual) ?? semanas.at(-1) ?? '');
     const ofs = [...new Set(kanban.filter(r => r.ot?.length).map(r => r.oficina))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
