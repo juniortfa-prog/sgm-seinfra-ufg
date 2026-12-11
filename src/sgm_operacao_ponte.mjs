@@ -1875,10 +1875,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       equipes.querySelectorAll('.perf-details').forEach(el => el.remove());
     }
 
-    // O detalhamento territorial é o último bloco do dashboard: fica disponível
-    // para consulta sem interromper o fluxo executivo da reunião.
-    [hero, kpis, visuais, diario, equipes, edificios].filter(Boolean)
-      .forEach(el => content.appendChild(el));
+    // V55.61f: a visão executiva abre a página, mesmo que o HTML de origem
+    // contenha outros painéis antes dela. O detalhamento por edifício fica
+    // efetivamente no rodapé, depois dos resultados e demais elementos.
+    [hero, kpis, visuais, diario, equipes].filter(Boolean).reverse()
+      .forEach(el => content.prepend(el));
+    if (edificios) content.appendChild(edificios);
   }
   function sgmdInserir() {
     if (!instalado || tab !== 11) return;
