@@ -3211,12 +3211,12 @@ sfFlowLocateSelector=function(role,step){
 let v542MobilSection='resumo';
 let v542MobilCollapsed=false;
 const v542MobilMenu=[
-  {id:'resumo',group:'PREPARAR',icon:'1',title:'Visão inicial',sub:'Data de início e parâmetros',desc:'Defina quando os trabalhos começam, ajuste os parâmetros e confira a proposta inicial de mobilização.'},
-  {id:'capacidade',group:'PREPARAR',icon:'2',title:'Capacidade',sub:'Profissionais por oficina',desc:'Confira a quantidade real de profissionais e a disponibilidade das frentes de manutenção.'},
-  {id:'prioridades',group:'PREPARAR',icon:'3',title:'Prioridades das OS',sub:'Ordem de atendimento',desc:'Confira os critérios de prioridade e as OS que necessitam de providências antes da programação.'},
-  {id:'escala',group:'PROGRAMAR',icon:'4',title:'Escala por data',sub:'Escolha um dia',desc:'Consulte os roteiros e ordens de trabalho previstos para a data selecionada.'},
-  {id:'kanban',group:'PROGRAMAR',icon:'5',title:'Kanban semanal',sub:'Programar OT e horários',desc:'Distribua as OT entre os dias, frentes e horários. As alterações alimentam os roteiros da Execução.'},
-  {id:'gantt',group:'CONFERIR',icon:'6',title:'Sequência / Gantt',sub:'Roteiros programados',desc:'Confira as datas e frentes reais das OT, atualizadas a partir da programação gravada no Kanban.'},
+  {id:'resumo',group:'INÍCIO',icon:'1',title:'Visão inicial',sub:'Data e visão do plano',desc:'Consulte a situação geral e os parâmetros de mobilização.'},
+  {id:'kanban',group:'PROGRAMAÇÃO',icon:'2',title:'Kanban semanal',sub:'Programar e reprogramar OT',desc:'Organize os atendimentos por dia e acompanhe as ordens pendentes. Use o Kanban como ponto principal de programação.'},
+  {id:'prioridades',group:'PROGRAMAÇÃO',icon:'3',title:'Prioridades das OS',sub:'Ordem de atendimento',desc:'Consulte os critérios institucionais de prioridade e as OS que precisam de providências.'},
+  {id:'capacidade',group:'AJUSTES',icon:'4',title:'Capacidade',sub:'Profissionais por oficina',desc:'Confira a capacidade disponível das oficinas e as frentes de manutenção.'},
+  {id:'escala',group:'AJUSTES',icon:'5',title:'Escala por data',sub:'Escolha um dia',desc:'Consulte os roteiros e ordens de trabalho previstos para a data selecionada.'},
+  {id:'gantt',group:'ACOMPANHAMENTO',icon:'6',title:'Sequência / Gantt',sub:'Roteiros programados',desc:'Confira a linha do tempo da programação real, sincronizada com os roteiros do Kanban.'},
 ];
 
 /* V55.64 — consultas por dia e cronograma alimentados pelos mesmos roteiros
@@ -3331,7 +3331,7 @@ function v542MobilizationLayout(raw){
  }).join('');
  const panes=v542MobilMenu.map(item=>{
    const active=item.id===v542MobilSection;
-   const after={resumo:'capacidade',capacidade:'prioridades',prioridades:'escala',escala:'kanban',kanban:'gantt'};
+   const after={resumo:'kanban',kanban:'prioridades',prioridades:'capacidade',capacidade:'escala',escala:'gantt'};
    const next=after[item.id];
    const nextButton=next?`<button type="button" class="secondary" data-v542-section="${next}">Próxima etapa →</button>`:'';
    const extra=nextButton+(item.id==='kanban'?'<button type="button" class="secondary" data-tab="9">Relatório semanal ↗</button>':'');
