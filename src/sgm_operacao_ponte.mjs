@@ -1704,10 +1704,23 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     content.classList.add('sgm-results-ui');
     const panels = [...content.querySelectorAll(':scope > section.panel')];
     const nome = el => el?.querySelector('h2')?.textContent?.trim();
-    // V55.61c: retirar definitivamente o gráfico antigo e os parâmetros de
-    // acompanhamento/linha de base da página executiva de Resultados.
-    panels.filter(el => ['Evolução da retomada','Referência de acompanhamento'].includes(nome(el))).forEach(el => el.remove());
-    content.querySelectorAll('.sgmr-reference,.sgmr-balance-fold,#v549-balance').forEach(el => el.remove());
+    // V55.61d: limpeza robusta dos três blocos que não farão parte da tela
+    // executiva. Abrange painéis diretos, wrappers e detalhes recolhidos.
+    const removerBlocosSecundarios = () => {
+      content.querySelectorAll('summary,h2,h3').forEach(titulo => {
+        const texto = (titulo.textContent || '').replace(/\\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+        const alvo = texto.includes('evolução da retomada') ||
+          texto.includes('referência de acompanhamento') ||
+          texto.includes('balanço detalhado do saldo') ||
+          texto.includes('balanço histórico detalhado');
+        if (!alvo) return;
+        const bloco = titulo.closest('details') || titulo.closest('section.panel') || titulo.parentElement;
+        if (bloco && bloco !== content) bloco.remove();
+      });
+      content.querySelectorAll('.sgmr-reference,.sgmr-balance-fold,#v549-balance').forEach(el => el.remove());
+    };
+    removerBlocosSecundarios();
+    // Mantém a função disponível para a segunda passagem, após a composição visual.
     if (content.querySelector('.sgmr-hero')) return;
     const kpis = content.querySelector(':scope > .kpis');
     const diario = content.querySelector('#sgmDiaPanel');
@@ -1747,9 +1760,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     // selecionados: 4 KPIs, situação/equipes, oficinas, comparativo, edifícios
     // e detalhamento por equipe/oficina.
     content.querySelectorAll('.sgmr-reference,.sgmr-balance-fold,#v549-balance,.manual-shortcut').forEach(el => el.remove());
-    [...content.querySelectorAll(':scope > section.panel')].filter(el =>
-      ['Evolução da retomada','Referência de acompanhamento'].includes(el.querySelector('h2')?.textContent?.trim())
-    ).forEach(el => el.remove());
+    content.querySelectorAll('summary,h2,h3').forEach(titulo => {
+      const texto = (titulo.textContent || '').replace(/\\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+      if (!['evolução da retomada','referência de acompanhamento','balanço detalhado do saldo','balanço histórico detalhado'].some(rotulo => texto.includes(rotulo))) return;
+      const bloco = titulo.closest('details') || titulo.closest('section.panel') || titulo.parentElement;
+      if (bloco && bloco !== content) bloco.remove();
+    });
 
     const hero = content.querySelector('.sgmr-hero');
     hero.querySelector('.sgmr-present-btn')?.remove();
