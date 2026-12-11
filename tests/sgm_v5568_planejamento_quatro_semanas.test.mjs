@@ -12,7 +12,7 @@ test('V55.68: prévia de quatro semanas distingue OT existente, agendada e nova 
   assert.match(bridge, /v53OTActiveCount\(ot\)/);
   assert.match(bridge, /planoOriginal\(\)\.all/);
   assert.match(bridge, /for \(const proposta of propostas\(\)\)/);
-  assert.match(bridge, /Programada = OT já vinculada a roteiro no PostgreSQL/);
+  assert.match(bridge, /Em roteiro = OT registrada nessa semana/);
   assert.match(bridge, /OT existentes a programar/);
   assert.match(bridge, /Novas OT propostas/);
 });
