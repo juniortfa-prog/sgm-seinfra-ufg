@@ -1494,6 +1494,94 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       ${tab(abertasDia, ['OS', 'Edifício', 'Equipe · oficina', 'Situação'], f => `<tr><td>${linkOS(f.r)}</td><td>${hx(f.r.building)}</td><td>${hx(f.r.team)} · ${hx(f.r.office)}</td><td>${hx(execution?.[f.r.id]?.status || 'Programada')}</td></tr>`)}</details>
     </section>`;
   }
+  // V55.61 — Dashboard gerencial de Resultados: somente apresentação.
+  // Reutiliza os indicadores oficiais do módulo e o comparativo diário,
+  // sem modificar o cálculo, registros, filtros institucionais ou permissões.
+  function sgmdDashboard() {
+    if (tab !== 11) return;
+    const content = document.getElementById('content');
+    if (!content) return;
+    if (!document.getElementById('sgmResultStyle')) {
+      const style = document.createElement('style');
+      style.id = 'sgmResultStyle';
+      style.textContent = `
+        #content.sgm-results-ui{--sgmr-blue:#175b89;--sgmr-navy:#143a55;--sgmr-green:#147968;--sgmr-line:#e2e9f0}
+        #content.sgm-results-ui .sgmr-hero{margin:10px 0 20px;padding:25px 28px;border-radius:17px;background:linear-gradient(115deg,#123653 0%,#174e73 64%,#206d81 100%);color:#fff;box-shadow:0 12px 26px rgba(20,58,85,.13);position:relative;overflow:hidden}
+        #content.sgm-results-ui .sgmr-hero:after{content:'';position:absolute;right:-75px;top:-120px;width:310px;height:310px;border-radius:50%;border:55px solid rgba(255,255,255,.045);pointer-events:none}
+        #content.sgm-results-ui .sgmr-eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:750;color:#b7e4ea;margin-bottom:10px}
+        #content.sgm-results-ui .sgmr-headrow{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap}
+        #content.sgm-results-ui .sgmr-hero h2{font-size:clamp(23px,3vw,34px);line-height:1.17;margin:0 0 8px;font-weight:760;letter-spacing:-.8px;color:#fff}
+        #content.sgm-results-ui .sgmr-hero p{font-size:13px;color:#dbe8f0;line-height:1.55;max-width:690px;margin:0}
+        #content.sgm-results-ui .sgmr-cut{border:1px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(255,255,255,.08);padding:10px 14px;min-width:135px;position:relative;z-index:1}
+        #content.sgm-results-ui .sgmr-cut small{display:block;color:#b7d5e1;margin-bottom:4px;font-size:11px}
+        #content.sgm-results-ui .sgmr-cut strong{display:block;font-size:17px;font-variant-numeric:tabular-nums;color:white}
+        #content.sgm-results-ui>.kpis{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px!important;margin:0 0 20px}
+        #content.sgm-results-ui>.kpis .kpi{min-width:0;padding:18px 19px;background:#fff;border:1px solid var(--sgmr-line);border-radius:13px;box-shadow:0 3px 13px rgba(20,58,85,.035);position:relative;overflow:hidden}
+        #content.sgm-results-ui>.kpis .kpi:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:#92abbc}
+        #content.sgm-results-ui>.kpis .kpi:nth-child(1):before{background:#188877}
+        #content.sgm-results-ui>.kpis .kpi:nth-child(2):before{background:#d48b36}
+        #content.sgm-results-ui>.kpis .kpi:nth-child(3):before{background:#2f7fa7}
+        #content.sgm-results-ui>.kpis .kpi .label{font-size:12px;letter-spacing:.1px;color:#657786;font-weight:650;margin-bottom:10px}
+        #content.sgm-results-ui>.kpis .kpi strong{display:block;color:#183e58;font-weight:790;font-size:clamp(24px,2.4vw,33px);letter-spacing:-.6px;line-height:1.15;font-variant-numeric:tabular-nums}
+        #content.sgm-results-ui>.kpis .kpi small{display:block;font-size:11px;color:#708291;line-height:1.5;margin-top:8px}
+        #content.sgm-results-ui>section.panel{border:1px solid var(--sgmr-line);border-radius:15px;background:#fff;box-shadow:0 4px 16px rgba(20,58,85,.035);padding:22px 23px;margin:0 0 18px}
+        #content.sgm-results-ui>section.panel>h2{color:#173c57;font-size:19px;letter-spacing:-.3px;margin:0 0 15px}
+        #content.sgm-results-ui #sgmDiaPanel{border-top:4px solid #237e91}
+        #content.sgm-results-ui #sgmDiaPanel .row.space{background:#f6f9fb;border:1px solid #e4ebef;padding:14px 16px;border-radius:11px}
+        #content.sgm-results-ui #sgmDiaPanel svg{background:#fff;border-radius:8px}
+        #content.sgm-results-ui #sgmDiaPanel .perf-legend{margin:14px 0}
+        #content.sgm-results-ui .perf-card{border:1px solid #e1e9ee;border-radius:12px;background:#fbfdff;padding:17px}
+        #content.sgm-results-ui .perf-card>strong{color:#214a66;font-size:14px}
+        #content.sgm-results-ui .perf-grid{gap:14px}
+        #content.sgm-results-ui .v42-tablewrap{border-radius:10px;border:1px solid #e5ecf0}
+        #content.sgm-results-ui .sgmr-reference{border:1px solid #d7e5ec;border-radius:14px;background:#f8fafc;padding:0 20px;margin:9px 0 18px}
+        #content.sgm-results-ui .sgmr-reference>summary{padding:17px 4px;cursor:pointer;color:#1c4c6a;font-size:14px;font-weight:750;list-style-position:inside}
+        #content.sgm-results-ui .sgmr-reference[open]>summary{border-bottom:1px solid #e2ebf0}
+        #content.sgm-results-ui .sgmr-reference>section.panel{padding:20px 0;border:0;box-shadow:none;margin:0;background:transparent}
+        #content.sgm-results-ui .sgmr-reference>section.panel h2{display:none}
+        #content.sgm-results-ui .sgmr-notice{font-size:12px;color:#667d8d;margin:-8px 2px 17px;line-height:1.5}
+        @media(max-width:920px){#content.sgm-results-ui>.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:620px){#content.sgm-results-ui .sgmr-hero{padding:20px 18px}#content.sgm-results-ui>.kpis{grid-template-columns:1fr}#content.sgm-results-ui>section.panel{padding:17px 14px}#content.sgm-results-ui .sgmr-headrow{align-items:flex-start}}
+        @media print{#content.sgm-results-ui .sgmr-hero{background:#123653!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}#content.sgm-results-ui .sgmr-reference{display:none}}
+      `;
+      document.head.appendChild(style);
+    }
+    content.classList.add('sgm-results-ui');
+    const panels = [...content.querySelectorAll(':scope > section.panel')];
+    const nome = el => el?.querySelector('h2')?.textContent?.trim();
+    // Retira o gráfico acumulado antigo; mantém o comparativo diário mais útil.
+    panels.find(el => nome(el) === 'Evolução da retomada')?.remove();
+    if (content.querySelector('.sgmr-hero')) return;
+    const kpis = content.querySelector(':scope > .kpis');
+    const diario = content.querySelector('#sgmDiaPanel');
+    const equipe = panels.find(el => nome(el) === 'Desempenho por equipe e oficina');
+    const edificios = panels.find(el => nome(el) === 'Avanço por edifício');
+    const referencia = panels.find(el => nome(el) === 'Referência de acompanhamento');
+    const hero = document.createElement('div');
+    hero.className = 'sgmr-hero';
+    hero.innerHTML = '<div class="sgmr-eyebrow">SGM · SEINFRA / UFG</div><div class="sgmr-headrow"><div><h2>Resultados da manutenção</h2><p>Visão gerencial de execução, produtividade e pendências por equipe, oficina e edifício. Indicadores referentes ao recorte exibido nesta página.</p></div><div class="sgmr-cut"><small>Data de corte</small><strong></strong></div></div>';
+    const diaCorte = referencia?.querySelector('#perfAsOf')?.value || hoje();
+    const corte = hero.querySelector('.sgmr-cut strong');
+    if (corte) corte.textContent = /^\\d{4}-\\d{2}-\\d{2}$/.test(diaCorte)
+      ? diaCorte.slice(8, 10) + '/' + diaCorte.slice(5, 7) + '/' + diaCorte.slice(0, 4) : '—';
+    const primeiro = kpis || diario || equipe || edificios || referencia;
+    if (primeiro) primeiro.before(hero); else content.appendChild(hero);
+    if (kpis) content.appendChild(kpis);
+    if (diario) content.appendChild(diario);
+    if (equipe) content.appendChild(equipe);
+    if (edificios) content.appendChild(edificios);
+    if (referencia) {
+      const wrapper = document.createElement('details');
+      wrapper.className = 'sgmr-reference';
+      wrapper.innerHTML = '<summary>Parâmetros de acompanhamento e linha de base</summary>';
+      wrapper.appendChild(referencia);
+      content.appendChild(wrapper);
+    }
+    const aviso = document.createElement('p');
+    aviso.className = 'sgmr-notice';
+    aviso.textContent = 'Os indicadores seguem o recorte operacional exibido. Totais de conclusão por OT e por ficha podem abranger universos diferentes; não devem ser somados sem conciliação.';
+    if (kpis) kpis.after(aviso);
+  }
   function sgmdInserir() {
     if (!instalado || tab !== 11) return;
     const content = document.getElementById('content');
@@ -1503,7 +1591,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const titulo = [...content.querySelectorAll('section.panel h2, section.panel h3')]
       .find(h => h.textContent.trim() === 'Evolução da retomada');
     const alvo = titulo?.closest('section.panel');
-    const ancora = alvo || content.querySelector('#v549-balance')?.nextElementSibling;
+    const ancora = alvo || content.querySelector('#sgmDiaPanel') || content.querySelector('#v549-balance')?.nextElementSibling;
     if (!ancora || !content.contains(ancora)) {
       console.warn('SGM V55.60: painel Resultados ainda não está disponível para inserir o comparativo.');
       return;
@@ -1521,6 +1609,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       if (el) el.onchange = () => { sgmd[k] = el.value; sgmdInserir(); };
     };
     ligar('sgmdEquipe', 'equipe'); ligar('sgmdOficina', 'oficina'); ligar('sgmdDia', 'dia');
+    sgmdDashboard();
   }
   document.addEventListener('click', ev => {
     const d = ev.target.closest?.('[data-sgmd-dia]'), o = ev.target.closest?.('[data-sgmd-os]'), m = ev.target.closest?.('[data-sgmd-modo]');
