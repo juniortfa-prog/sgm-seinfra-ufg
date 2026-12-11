@@ -993,12 +993,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const hojeISO = hoje();
     const rotasFuturas = new Set();
     for (const rota of v42State.routes || []) {
-      if (rota.date < hojeISO) continue;
-      for (const it of rota.items || []) rotasFuturas.add(it.otId);
+      // Relatório considera roteiros históricos; a fila de pendências considera apenas futuros.
+      if (rota.date >= hojeISO)
+        for (const it of rota.items || []) rotasFuturas.add(it.otId);
       for (const semana of semanas) if (semana.dias.has(rota.date))
         for (const it of rota.items || []) {
           const ot = sdiRecords[it.otId];
-          if (ot && v53OTActiveCount(ot) > 0 && !ot.validatedAt) semana.agendadas.add(it.otId);
+          if (ot && itens.get(it.otId)?.state !== 'cancelada') semana.agendadas.add(it.otId);
         }
     }
     // As propostas existentes são derivadas do planejamento calculado por OS.
@@ -1045,7 +1046,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const linha = document.createElement('tr');
       const td = valor => { const cel = document.createElement('td'); cel.textContent = String(valor); linha.append(cel); };
       td(dt(semana.inicio) + ' a ' + dt(semana.fim));
-      td(semana.agendadas.size + ' programada(s)');
+      td(semana.agendadas.size + ' OT em roteiro(s)');
       td(semana.sugeridas.length + ' aguardando data/roteiro');
       td(semana.novas.length + ' proposta(s) sem OT');
       const acao = document.createElement('td');
@@ -1058,7 +1059,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     tabela.append(corpo); quadro.append(tabela);
     const nota = document.createElement('small');
-    nota.textContent = 'Programada = OT já vinculada a roteiro no PostgreSQL. A programar = OT existente sem roteiro futuro (data apenas sugerida). Nova OT = proposta ainda não gravada. A confirmação do gestor é obrigatória; nenhuma proposta é salva automaticamente.'
+    nota.textContent = 'Em roteiro = OT registrada nessa semana, inclusive dias passados. A programar = OT pendente sem roteiro futuro (data apenas sugerida). Nova OT = proposta ainda não gravada. A confirmação do gestor é obrigatória; nenhuma proposta é salva automaticamente.'
       + (dados.semData ? ' Há ainda ' + dados.semData + ' OT existente(s) sem data sugerida nesse horizonte, disponíveis na fila A programar.' : '');
     quadro.append(nota);
     return quadro;
