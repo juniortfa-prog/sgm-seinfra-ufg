@@ -78,3 +78,45 @@ test('V55.63a: não mostrar calendário auxiliar e primeiro dia útil na visão 
   assert.match(html, /id="start"/);
   assert.match(html, /id="applyDate"/);
 });
+
+test('V55.64: retirar Aplicar apenas da apresentação de mobilização', () => {
+  assert.match(html, /\.v542-pane\[data-v542-pane="resumo"\] #applyDate\{display:none!important\}/);
+  assert.match(html, /data-sgm-inicio-abrir>Alterar data de início/);
+  assert.match(html, /id="applyDate"/);
+  assert.match(html, /SGM_INICIO_SOLICITAR_V5514/);
+});
+
+test('V55.64: simplificar prioridade sem apagar a classificação do motor', () => {
+  assert.match(html, /title:'Prioridades das OS',sub:'Ordem de atendimento'/);
+  const i = html.indexOf('const v542MobilMenu=[');
+  const j = html.indexOf('];',i);
+  assert.doesNotMatch(html.slice(i,j), /H1, H2, H3 e pendências/);
+  assert.match(html, /function v545TierLabel\(o\)/);
+});
+
+test('V55.64: escala dinâmica permite escolher o dia e usa as rotas existentes', () => {
+  assert.match(html, /function v564EscalaPorData\(\)/);
+  assert.match(html, /id="v564EscalaDia" type="date"/);
+  assert.match(html, /v564EscalaDia=e\.target\.value;render\(\)/);
+  assert.match(html, /sections\.escala=\[v564EscalaPorData\(\)\]/);
+  assert.match(html, /v42RouteList\(\)\.filter/);
+});
+
+test('V55.64: Gantt é derivado de roteiros existentes, não do plano estimado', () => {
+  assert.match(html, /function v564GanttPorRoteiros\(\)/);
+  assert.match(html, /sections\.gantt=\[v564GanttPorRoteiros\(\)\]/);
+  assert.match(html, /v564Rotas\(\)\.filter/);
+  assert.match(html, /id="v564GanttInicio"/);
+  assert.match(html, /v564GanttInicio=e\.target\.value;render\(\)/);
+});
+
+test('V55.64: serviço não concluído de dia anterior aparece em A programar', () => {
+  assert.match(html, /function v564PendenteDeDiaAnterior\(otId\)/);
+  assert.match(html, /v53OTActiveCount\(o\)>0/);
+  assert.match(html, /rotas\.some\(r=>r\.date<hojeISO\) && !rotas\.some\(r=>r\.date>=hojeISO\)/);
+  assert.match(html, /v42State\.routes\.filter\(r=>r\.date>=dataAtual\)/);
+  assert.match(html, /Atendimento anterior não concluído/);
+  assert.match(html, /A programar/);
+  assert.match(html, /reabra o roteiro antes de remarcar/);
+  assert.match(html, /SGM_INICIO_SOLICITAR_V5514/);
+});
