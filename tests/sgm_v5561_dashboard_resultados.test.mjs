@@ -12,11 +12,13 @@ test('V55.61: dashboard restrito à aba Resultados e sem alteração dos cálcul
   assert.match(ponte, /classList\.remove\('sgm-results-ui'\)/);
 });
 
-test('V55.61c: remove a Evolução da retomada e a Referência de acompanhamento', () => {
-  assert.match(ponte, /panels\.filter\(el => \['Evolução da retomada','Referência de acompanhamento'\]\.includes\(nome\(el\)\)\)\.forEach\(el => el\.remove\(\)\)/);
+test('V55.61d: remove os blocos auxiliares da tela de Resultados', () => {
+  assert.match(ponte, /function removerBlocosSecundarios\(\)/);
+  assert.match(ponte, /balanço detalhado do saldo/);
+  assert.match(ponte, /referência de acompanhamento/);
+  assert.match(ponte, /evolução da retomada/);
   assert.match(ponte, /const diario = content\.querySelector\('#sgmDiaPanel'\)/);
   assert.match(ponte, /if \(diario\) content\.appendChild\(diario\)/);
-  assert.match(ponte, /content\.querySelectorAll\('\.sgmr-reference,\.sgmr-balance-fold,#v549-balance'\)/);
 });
 
 test('V55.61c: KPIs oficiais permanecem e a linha de base não é recriada', () => {
