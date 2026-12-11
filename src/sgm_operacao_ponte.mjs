@@ -153,6 +153,14 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgm-op-status[data-processando="true"]{background:#fff5d9}
     #content .sgm-op-gerar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0;padding:10px 12px;border:1px solid #c9d8e4;border-radius:8px;background:#f6fafc;font-size:12.5px;color:#203c52}
     #content .sgm-op-gerar b{color:#0b4f7a}
+    #content .sgm-horizonte{flex:1 1 100%;display:grid;gap:7px;min-width:0;margin-top:4px}
+    #content .sgm-horizonte-tabela{width:100%;border-collapse:collapse;background:#fff;font-size:12px}
+    #content .sgm-horizonte-tabela th,#content .sgm-horizonte-tabela td{border:1px solid #d4e3ef;padding:7px 9px;text-align:left}
+    #content .sgm-horizonte-tabela th{background:#eaf3f9;color:#173b56}
+    #content .sgm-horizonte-tabela button{font-size:11px;white-space:nowrap}
+    #content .sgm-horizonte>small{line-height:1.5;color:#526b7d}
+    @media(max-width:850px){#content .sgm-horizonte-tabela{display:block;overflow-x:auto;white-space:nowrap}}
+
     #content .sgm-reabrir-painel{margin-top:8px;display:grid;gap:6px;font-size:12px}
     #content .sgm-reabrir-painel textarea{width:100%;font:inherit;border:1px solid #b4c7d5;border-radius:6px;padding:6px}
     #content .sgm-reabrir-acoes{display:flex;gap:6px;justify-content:flex-end}
@@ -975,6 +983,87 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     return montarPropostasOT(jobs, { dias, inicio: settings.start || '', hoje: hoje(), usadas });
   }
 
+  function resumoHorizonte() {
+    const dias = diasDaSemana();
+    const semanas = Array.from({ length: Math.ceil(dias.length / 5) }, (_, i) => {
+      const grupo = dias.slice(i * 5, i * 5 + 5);
+      return { inicio: grupo[0], fim: grupo[grupo.length - 1], dias: new Set(grupo),
+        agendadas: new Set(), sugeridas: [], novas: [], semData: 0 };
+    });
+    const hojeISO = hoje();
+    const rotasFuturas = new Set();
+    for (const rota of v42State.routes || []) {
+      if (rota.date < hojeISO) continue;
+      for (const it of rota.items || []) rotasFuturas.add(it.otId);
+      for (const semana of semanas) if (semana.dias.has(rota.date))
+        for (const it of rota.items || []) {
+          const ot = sdiRecords[it.otId];
+          if (ot && v53OTActiveCount(ot) > 0 && !ot.validatedAt) semana.agendadas.add(it.otId);
+        }
+    }
+    // As propostas existentes são derivadas do planejamento calculado por OS.
+    // Nunca altera a data da OT, o roteiro ou a aprovação na base de dados.
+    const sugestaoPorOS = new Map();
+    for (const job of planoOriginal().all) {
+      const dia = isoDay(calendarDate(job.start));
+      if (dia < hojeISO || !dias.includes(dia) || isClosedDay(dia)) continue;
+      for (const os of job.r || []) if (!sugestaoPorOS.has(os.id)) sugestaoPorOS.set(os.id, dia);
+    }
+    let semData = 0;
+    const naoProgramadas = [];
+    for (const ot of Object.values(sdiRecords)) {
+      const item = itens.get(ot.id);
+      if (ot.validatedAt || !v53OTActiveCount(ot) || item?.state === 'cancelada' ||
+          item?.state === 'concluida' || rotasFuturas.has(ot.id)) continue;
+      const datas = (ot.rows || []).map(id => sugestaoPorOS.get(id)).filter(Boolean).sort();
+      const dia = datas[0] || (ot.date >= hojeISO && dias.includes(ot.date) && !isClosedDay(ot.date) ? ot.date : '');
+      const semana = semanas.find(w => w.dias.has(dia));
+      if (semana) semana.sugeridas.push({ id: ot.id, dia, team: ot.team, office: ot.office });
+      else { semData++; naoProgramadas.push(ot.id); }
+    }
+    for (const proposta of propostas()) {
+      const semana = semanas.find(w => w.dias.has(proposta.planned_for));
+      if (semana) semana.novas.push(proposta);
+    }
+    return { semanas, semData, naoProgramadas };
+  }
+
+  function painelHorizonte(dados) {
+    const quadro = document.createElement('div');
+    quadro.className = 'sgm-horizonte';
+    quadro.setAttribute('aria-label', 'Planejamento antecipado de quatro semanas');
+    const titulo = document.createElement('strong');
+    titulo.textContent = 'Planejamento antecipado · propostas e programação registrada';
+    quadro.append(titulo);
+    const tabela = document.createElement('table');
+    tabela.className = 'sgm-horizonte-tabela';
+    const cabecalho = document.createElement('thead');
+    cabecalho.innerHTML = '<tr><th>Semana</th><th>OT em roteiros</th><th>OT existentes a programar</th><th>Novas OT propostas</th><th>Ação</th></tr>';
+    tabela.append(cabecalho);
+    const corpo = document.createElement('tbody');
+    for (const semana of dados.semanas) {
+      const linha = document.createElement('tr');
+      const td = valor => { const cel = document.createElement('td'); cel.textContent = String(valor); linha.append(cel); };
+      td(dt(semana.inicio) + ' a ' + dt(semana.fim));
+      td(semana.agendadas.size + ' programada(s)');
+      td(semana.sugeridas.length + ' aguardando data/roteiro');
+      td(semana.novas.length + ' proposta(s) sem OT');
+      const acao = document.createElement('td');
+      const abrir = document.createElement('button');
+      abrir.type = 'button'; abrir.className = 'secondary';
+      abrir.dataset.sgmHorizonteSemana = semana.inicio;
+      abrir.textContent = 'Ver no Kanban';
+      acao.append(abrir); linha.append(acao);
+      corpo.append(linha);
+    }
+    tabela.append(corpo); quadro.append(tabela);
+    const nota = document.createElement('small');
+    nota.textContent = 'Programada = OT já vinculada a roteiro no PostgreSQL. A programar = OT existente sem roteiro futuro (data apenas sugerida). Nova OT = proposta ainda não gravada. A confirmação do gestor é obrigatória; nenhuma proposta é salva automaticamente.'
+      + (dados.semData ? ' Há ainda ' + dados.semData + ' OT existente(s) sem data sugerida nesse horizonte, disponíveis na fila A programar.' : '');
+    quadro.append(nota);
+    return quadro;
+  }
+
   function decorarPreprogramacao() {
     // A geração/desfazimento de OT pertence à Mobilização, não ao quadro Kanban.
     if (tab !== 0) return;
@@ -1009,6 +1098,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         ? `${descricao} · <b>${dt(dias[0])} a ${dt(dias[dias.length - 1])}</b>: <b>${lista.length} OT</b> com <b>${os} OS</b> ainda não gravadas no banco.`
         : `${descricao} · <b>${dias.length ? dt(dias[0]) + ' a ' + dt(dias[dias.length - 1]) : ''}</b>: nenhuma OT nova para gerar (já gravadas, dias passados ou sem capacidade).`;
       barra.append(texto);
+      barra.append(painelHorizonte(resumoHorizonte()));
       if (!sgmPlanoInicio) {
         const aviso = document.createElement('small');
         aviso.textContent = 'O período avança automaticamente a cada semana. Novas OT só são gravadas após sua confirmação.';
@@ -1159,6 +1249,17 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (quantidade) sgmPlanoSemanas = Math.min(4, Math.max(1, Number(quantidade.value) || 4));
     document.querySelector('#content .sgm-op-gerar')?.remove();
     decorarPreprogramacao();
+  }, true);
+
+  document.addEventListener('click', ev => {
+    const botao = ev.target.closest?.('[data-sgm-horizonte-semana]');
+    if (!botao) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const semana = botao.dataset.sgmHorizonteSemana;
+    const base = v545Base();
+    const indice = Math.round((Date.parse(semana + 'T12:00:00Z') - Date.parse(base + 'T12:00:00Z')) / 604800000);
+    if (!Number.isFinite(indice)) return;
+    v545Week = indice; tab = 22; render();
   }, true);
 
   document.addEventListener('click', ev => {
