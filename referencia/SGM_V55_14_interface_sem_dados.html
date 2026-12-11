@@ -3222,7 +3222,7 @@ const v542MobilMenu=[
 let v564EscalaDia='';
 let v564GanttInicio='';
 function v564DiaConsulta(){return v564EscalaDia || (typeof localToday==='function'?localToday():new Date().toISOString().slice(0,10))}
-function v564Rotas(){return typeof v42RouteList==='function' ? v42RouteList().filter(r=>r&&/^\\d{4}-\\d{2}-\\d{2}$/.test(r.date||'')) : []}
+function v564Rotas(){return typeof v42RouteList==='function' ? v42RouteList().filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')) : []}
 function v564Ativas(rota){return (rota.items||[]).filter(it=>sdiRecords[it.otId] && typeof v53OTActiveCount==='function' && v53OTActiveCount(sdiRecords[it.otId])>0)}
 function v564LabelOT(id){const o=sdiRecords[id];if(!o)return 'OT não disponível';const m=v42OTMeta(o);return [m.building||'Edifício não informado',m.office||'',v53OTActiveCount(o)+' OS pendentes'].filter(Boolean).join(' · ')}
 function v564EscalaPorData(){
@@ -3255,9 +3255,9 @@ function v564GanttPorRoteiros(){
 }
 document.addEventListener('change',e=>{
  if(typeof tab==='undefined'||tab!==0)return;
- if(e.target?.id==='v564EscalaDia'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(e.target.value)){
+ if(e.target?.id==='v564EscalaDia'&&/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){
    v564EscalaDia=e.target.value;render();
- }else if(e.target?.id==='v564GanttInicio'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(e.target.value)){
+ }else if(e.target?.id==='v564GanttInicio'&&/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){
    v564GanttInicio=e.target.value;render();
  }
 });
@@ -3431,12 +3431,20 @@ function v545Card(o,placement=null){
   <div class="v545-card-top">${v545Badge(o)} <span>${esc(o.id)}</span>${v545CanEdit()?'<span class="v545-grip" aria-hidden="true">⠿</span>':''}</div>
   <strong>${esc(m.building||'Edifício não identificado')}</strong>
   <div class="v545-card-sub">${esc(m.team)} · ${esc(m.office)} · ${count} ${count===1?'OS pendente':'OS pendentes'}</div>${v55PrecheckForOT(o).done?`<small class="v55-status">Pré-vistoria: ${v55PrecheckForOT(o).done}/${v55PrecheckForOT(o).total}${v55PrecheckForOT(o).problems?' · ⚠ Impedimentos: '+v55PrecheckForOT(o).problems:''}</small>`:''}
-  ${it?`<div class="v545-card-time">◷ ${esc(it.start)}–${esc(it.end)} · ${esc(v42Front(r.frontId)?.name||'Frente')}</div><small class="v545-card-status">${status}</small>`:'<small class="v545-card-status">Ainda sem data e horário</small>'}
+  ${it?`<div class="v545-card-time">◷ ${esc(it.start)}–${esc(it.end)} · ${esc(v42Front(r.frontId)?.name||'Frente')}</div><small class="v545-card-status">${status}</small>`:v564PendenteDeDiaAnterior(o.id)?`<small class="v545-card-status" style="color:#a26212;font-weight:750">⚠ Atendimento anterior não concluído · reprogramar saldo pendente</small>`:'<small class="v545-card-status">Ainda sem data e horário</small>'}
   <div class="v545-card-actions"><button class="secondary" type="button" data-v545-edit="${esc(editKey)}">${editing?'Fechar':'✎ '+(it?'Ajustar':'Programar')}</button><button class="link" data-v42-openot="${esc(o.id)}">Conferir OT</button></div>
   ${editing?v545EditControls(o.id,placement):''}
  </article>`;
 }
 function v545ListOT(){return Object.values(sdiRecords).filter(o=>!o.validatedAt&&v53OTActiveCount(o)>0&&v42InScope(v42OTMeta(o).team,v42OTMeta(o).office));}
+// V55.64: o saldo pendente de OT de dia encerrado entra na fila visual
+// "A programar". O roteiro anterior continua intacto e auditável no banco.
+// A reprogramação efetiva exige ação autorizada e, se aprovado, reabertura.
+function v564PendenteDeDiaAnterior(otId){
+ const hojeISO=typeof localToday==='function'?localToday():new Date().toISOString().slice(0,10);
+ const rotas=v42State.routes.filter(r=>r.items?.some(it=>it.otId===otId));
+ return rotas.some(r=>r.date<hojeISO) && !rotas.some(r=>r.date>=hojeISO);
+}
 function v545Board(){
  v545Prepare();
  const days=v545Dates(),all=v545ListOT(),active=all.filter(o=>{
@@ -3449,8 +3457,13 @@ function v545Board(){
  const placementMap=new Map();for(const p of rawPlacements){const prior=placementMap.get(p.item.otId);if(!prior||Boolean(p.route.manualEdited)>Boolean(prior.route.manualEdited)||p.route.updated>prior.route.updated)placementMap.set(p.item.otId,p)}
  const placements=[...placementMap.values()];
  const matchingIds=new Set(active.map(o=>o.id));
- const planned=new Set(v42State.routes.flatMap(r=>(r.items||[]).map(it=>it.otId)));
- const waiting=active.filter(o=>!planned.has(o.id)).sort((a,b)=>v545Tier(a)-v545Tier(b)||String(a.id).localeCompare(String(b.id)));
+ // A data antiga não bloqueia a fila de reprogramação: preservar histórico
+ // sem considerar a OT pendente como efetivamente agendada no futuro.
+ const dataAtual=typeof localToday==='function'?localToday():new Date().toISOString().slice(0,10);
+ const planned=new Set(v42State.routes.filter(r=>r.date>=dataAtual).flatMap(r=>(r.items||[]).map(it=>it.otId)));
+ const waiting=active.filter(o=>!planned.has(o.id)).sort((a,b)=>
+   Number(v564PendenteDeDiaAnterior(b.id))-Number(v564PendenteDeDiaAnterior(a.id))||
+   v545Tier(a)-v545Tier(b)||String(a.id).localeCompare(String(b.id)));
  const dateFmt=d=>dt(d).slice(0,5);
  const toDisplay=waiting.slice(0,v545ShowAll?100:16);
   let h=`<section class="v545-flow" aria-label="Fluxo de gestão operacional"><span>01 · <b>Conferir OS</b></span><b>→</b><span>02 · <b>Formar / conferir OT</b></span><b>→</b><span class="active">03 · <b>Programar no Kanban</b></span><b>→</b><span>04 · <b>Aprovar roteiro</b></span><b>→</b><span>05 · <b>Executar</b></span></section>`;
@@ -3459,7 +3472,7 @@ function v545Board(){
  const visible=placements.filter(p=>matchingIds.has(p.item.otId));
  h+=`<div class="v545-metrics"><span><b>${active.length}</b> OT no recorte</span><span><b>${waiting.length}</b> OT aguardando programação</span><span><b>${visible.length}</b> atendimentos nesta semana</span><span><b>${visible.filter(p=>p.route.review!=='Aprovado').length}</b> aguardando aprovação</span><span class="v545-legend">● H1 institucional &nbsp; ● H2 emergência &nbsp; ● H3 passivo</span></div>`;
  if(!v545CanEdit())h+='<div class="note warn">Seu perfil permite apenas consultar a programação no Kanban. Para modificar os cartões, solicite permissão ao gestor.</div>';
- h+=`<div class="v545-board" aria-label="Quadro de programação semanal"><section class="v545-column backlog" data-v545-drop="" aria-label="OT ainda não programadas"><header><b>📥 A programar</b><em>${waiting.length}</em></header><p>OT sem roteiro. ${v545CanEdit()?'Arraste para um dia ou clique em Programar.':'Consulte antes de encaminhar.'}</p><div class="v545-column-body">${toDisplay.map(o=>v545Card(o)).join('')||'<div class="v545-empty">Nenhuma OT aguardando neste recorte.</div>'}</div>${waiting.length>16?`<button class="secondary v545-more" type="button" data-v545-more="1">${v545ShowAll?'Mostrar menos':'Mostrar até 100 OT'} · ${waiting.length}</button>`:''}</section>`;
+ h+=`<div class="v545-board" aria-label="Quadro de programação semanal"><section class="v545-column backlog" data-v545-drop="" aria-label="OT ainda não programadas"><header><b>📥 A programar</b><em>${waiting.length}</em></header><p>OT sem data futura, incluindo serviços que permaneceram pendentes após o dia previsto. ${v545CanEdit()?'Para OT de roteiro aprovado, reabra o roteiro antes de remarcar.':'Consulte antes de encaminhar.'}</p><div class="v545-column-body">${toDisplay.map(o=>v545Card(o)).join('')||'<div class="v545-empty">Nenhuma OT aguardando neste recorte.</div>'}</div>${waiting.length>16?`<button class="secondary v545-more" type="button" data-v545-more="1">${v545ShowAll?'Mostrar menos':'Mostrar até 100 OT'} · ${waiting.length}</button>`:''}</section>`;
  const daynames=['Segunda','Terça','Quarta','Quinta','Sexta'];
  days.forEach((day,i)=>{
   const rows=visible.filter(p=>p.route.date===day).sort((a,b)=>a.item.start.localeCompare(b.item.start)||v545Tier(sdiRecords[a.item.otId])-v545Tier(sdiRecords[b.item.otId]));
