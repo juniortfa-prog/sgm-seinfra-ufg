@@ -960,18 +960,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     return montarPropostasOT(jobs, { dias, inicio: settings.start || '', hoje: hoje(), usadas });
   }
 
-  function decorarKanban() {
-    trocarRotulos();
-    if (tab !== 22) return;
-    const shell = document.querySelector('#content .v545-shell');
-    if (!shell) return;
-    let box = shell.querySelector('#sgm-op-status');
-    if (!box) {
-      box = document.createElement('p'); box.id = 'sgm-op-status'; box.className = 'sgm-op-status'; box.setAttribute('role', 'status');
-      shell.insertBefore(box, shell.querySelector('.v545-board') || shell.firstChild);
-    }
-    box.textContent = aviso; box.dataset.processando = String(pendente);
-    if (ehGestor() && !shell.querySelector('.sgm-op-gerar')) {
+  function decorarPreprogramacao() {
+    // A geração/desfazimento de OT pertence à Mobilização, não ao quadro Kanban.
+    if (tab !== 0) return;
+    const alvo = document.querySelector('#content');
+    if (!alvo) return;
+    if (ehGestor() && !alvo.querySelector('.sgm-op-gerar')) {
       const dias = diasDaSemana();
       const lista = propostas();
       const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
@@ -990,8 +984,22 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         const d = document.createElement('button'); d.type = 'button'; d.className = 'secondary'; d.dataset.sgmDesfazerSemana = '1';
         d.textContent = `Desfazer ${desf.length} OT desta semana`; d.disabled = pendente; barra.append(d);
       }
-      shell.insertBefore(barra, box.nextSibling);
+      alvo.prepend(barra);
     }
+  }
+
+  function decorarKanban() {
+    trocarRotulos();
+    decorarPreprogramacao();
+    if (tab !== 22) return;
+    const shell = document.querySelector('#content .v545-shell');
+    if (!shell) return;
+    let box = shell.querySelector('#sgm-op-status');
+    if (!box) {
+      box = document.createElement('p'); box.id = 'sgm-op-status'; box.className = 'sgm-op-status'; box.setAttribute('role', 'status');
+      shell.insertBefore(box, shell.querySelector('.v545-board') || shell.firstChild);
+    }
+    box.textContent = aviso; box.dataset.processando = String(pendente);
     for (const card of shell.querySelectorAll('.v545-card[data-v545-card]')) {
       const item = itens.get(card.dataset.v545Card);
       const movivel = Boolean(item && podeMover() && (semAprov || item.review !== 'aprovado') &&
