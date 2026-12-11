@@ -77,7 +77,8 @@ test('V55.61e: Avanço por edifício permanece como último painel executivo', (
   assert.match(ponte, /if \(edificios\) content\.appendChild\(edificios\)/);
   assert.match(ponte, /05 · Detalhamento por equipe e especialidade/);
   assert.match(ponte, /06 · Evolução por edifício/);
-  assert.match(ponte, /const edificios = titulos\.find\(el => nome\(el\) === 'Avanço por edifício'\)/);
+  assert.match(ponte, /el\.classList\.contains\('sgmr-buildings-panel'\)/);
+  assert.match(ponte, /'06 · Evolução por edifício'\]\.includes\(nome\(el\)\)/);
 });
 
 test('V55.62: modo apresentação possui cinco seções e navegação acessível', () => {
@@ -122,4 +123,12 @@ test('V55.62: o bloqueador legado permite clicar Apresentar Resultados antes do 
   assert.match(ponte, /if \(!c \|\| permitido\(c\)\) return/);
   assert.match(ponte, /ev\.preventDefault\(\); ev\.stopImmediatePropagation\(\)/);
   assert.match(ponte, /presentationBtn\.onclick = e =>/);
+});
+
+test('V55.62a: abas de equipes e edifícios continuam resolvidas após renomear títulos', () => {
+  assert.match(ponte, /el\.classList\.contains\('sgmr-team-office-panel'\)/);
+  assert.match(ponte, /'05 · Detalhamento por equipe e especialidade'\]\.includes\(nome\(el\)\)/);
+  assert.match(ponte, /el\.classList\.contains\('sgmr-buildings-panel'\)/);
+  assert.match(ponte, /'06 · Evolução por edifício'\]\.includes\(nome\(el\)\)/);
+  assert.match(ponte, /content\.querySelector\('\.sgmr-buildings-panel'\)/);
 });
