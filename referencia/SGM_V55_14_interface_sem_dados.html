@@ -1181,7 +1181,11 @@ td,th{font-variant-numeric:tabular-nums}
 </style>
 <!-- SGM_V557_ETAPA2_ACERVO: escopo de arquivo e modo consulta -->
 <style id="sgm-v563-mobil-clean">
-/* V55.63 — apresentação da Mobilização: somente layout, sem alterar lógica. */
+/* V55.63a — Mobilização enxuta: seis ferramentas e sem elementos redundantes.
+   Não remove o seletor de data nem os avisos das outras páginas. */
+.v542-pane[data-v542-pane="resumo"] #pickDate,
+.v542-pane[data-v542-pane="resumo"] #dateHint{display:none!important}
+.v542-pane[data-v542-pane="resumo"] #customCalendar{display:none!important}
 .v563-hero{background:linear-gradient(118deg,#0b304a 0%,#145172 70%,#116f77 100%)!important;border:0!important;color:#fff!important;box-shadow:0 13px 30px rgba(12,49,74,.13);padding:26px 29px!important;gap:22px 26px;align-items:center!important;margin-bottom:16px!important}
 .v563-hero .v563-hero-copy{flex:1 1 420px;min-width:0}
 .v563-hero small{color:#a8dfe9!important;letter-spacing:1.8px!important;font-size:10.5px!important}
@@ -3190,12 +3194,9 @@ const v542MobilMenu=[
   {id:'resumo',group:'PREPARAR',icon:'1',title:'Visão inicial',sub:'Data de início e parâmetros',desc:'Defina quando os trabalhos começam, ajuste os parâmetros e confira a proposta inicial de mobilização.'},
   {id:'capacidade',group:'PREPARAR',icon:'2',title:'Capacidade',sub:'Profissionais por oficina',desc:'Confira a quantidade real de profissionais e a disponibilidade das frentes de manutenção.'},
   {id:'prioridades',group:'PREPARAR',icon:'3',title:'Prioridades das OS',sub:'H1, H2, H3 e pendências',desc:'Confira as hierarquias de atendimento e as OS que necessitam de providências antes da programação.'},
-  {id:'frentes',group:'PROGRAMAR',icon:'4',title:'Frentes e equipes',sub:'Distribuição dos recursos',desc:'Confira a distribuição das equipes e a organização das frentes de trabalho.'},
-  {id:'escala',group:'PROGRAMAR',icon:'5',title:'Escala inicial',sub:'Primeiro dia de atuação',desc:'Confira a ocupação proposta para o primeiro dia e as atividades de apoio previstas.'},
-  {id:'kanban',group:'PROGRAMAR',icon:'6',title:'Kanban semanal',sub:'Programar OT e horários',desc:'Distribua as OT entre os dias, frentes e horários. As alterações alimentam os roteiros da Execução.'},
-  {id:'gantt',group:'CONFERIR',icon:'7',title:'Sequência / Gantt',sub:'Cronograma por oficina',desc:'Visualize a sequência de edifícios e a permanência prevista para cada frente.'},
-  {id:'impedimentos',group:'CONFERIR',icon:'8',title:'Impedimentos',sub:'Demandas bloqueadas',desc:'Identifique falta de material, condições pendentes e demandas fora da programação.'},
-  {id:'seguranca',group:'CONFERIR',icon:'9',title:'Segurança',sub:'Alertas fora do plano',desc:'Consulte ocorrências críticas que exigem avaliação prioritária e condições seguras de trabalho.'}
+  {id:'escala',group:'PROGRAMAR',icon:'4',title:'Escala inicial',sub:'Primeiro dia de atuação',desc:'Confira a ocupação proposta para o primeiro dia e as atividades de apoio previstas.'},
+  {id:'kanban',group:'PROGRAMAR',icon:'5',title:'Kanban semanal',sub:'Programar OT e horários',desc:'Distribua as OT entre os dias, frentes e horários. As alterações alimentam os roteiros da Execução.'},
+  {id:'gantt',group:'CONFERIR',icon:'6',title:'Sequência / Gantt',sub:'Cronograma por oficina',desc:'Visualize a sequência de edifícios e a permanência prevista para cada frente.'},
 ];
 function v542MobilizationLayout(raw){
  const scratch=document.createElement('div');scratch.innerHTML=raw;
@@ -3224,7 +3225,7 @@ function v542MobilizationLayout(raw){
   // A programação sugerida vira um único cartão de conferência acima das etapas.
   // Campos, ações e IDs originais continuam intactos (inclusive #start).
   const planIdx=sections.resumo.findIndex(x=>x.includes('class="v47-start"'));
-  const planCard=planIdx>=0?sections.resumo.splice(planIdx,1)[0]:'';
+  if(planIdx>=0)sections.resumo.splice(planIdx,1);
   // O acesso ao Kanban já consta no cabeçalho e no cartão de conferência.
   // Não repetir a faixa textual herdada do layout antigo.
   sections.resumo=sections.resumo.filter(x=>!x.includes('Quadro de programação:'));
@@ -3248,13 +3249,13 @@ function v542MobilizationLayout(raw){
  }).join('');
  const panes=v542MobilMenu.map(item=>{
    const active=item.id===v542MobilSection;
-   const after={resumo:'capacidade',capacidade:'prioridades',prioridades:'frentes',frentes:'escala',escala:'kanban',kanban:'gantt',gantt:'impedimentos',impedimentos:'seguranca'};
+   const after={resumo:'capacidade',capacidade:'prioridades',prioridades:'escala',escala:'kanban',kanban:'gantt'};
    const next=after[item.id];
    const nextButton=next?`<button type="button" class="secondary" data-v542-section="${next}">Próxima etapa →</button>`:'';
    const extra=nextButton+(item.id==='kanban'?'<button type="button" class="secondary" data-tab="9">Relatório semanal ↗</button>':'');
-   return `<section class="v542-pane ${active?'':'hidden'}" data-v542-pane="${item.id}" id="v542-pane-${item.id}" role="region" aria-label="${esc(item.title)}"><div class="v542-pane-head"><div><small>ETAPA ${esc(item.icon)} DE 9 · ${esc(item.group)}</small><h2>${esc(item.title)}</h2><p>${esc(item.desc)}</p></div><div class="v542-pane-tools">${extra}</div></div>${sections[item.id].join('')||'<div class="v542-empty">Nenhuma atividade disponível neste grupo para os filtros e a capacidade atuais.</div>'}</section>`;
+   return `<section class="v542-pane ${active?'':'hidden'}" data-v542-pane="${item.id}" id="v542-pane-${item.id}" role="region" aria-label="${esc(item.title)}"><div class="v542-pane-head"><div><small>ETAPA ${esc(item.icon)} DE 6 · ${esc(item.group)}</small><h2>${esc(item.title)}</h2><p>${esc(item.desc)}</p></div><div class="v542-pane-tools">${extra}</div></div>${sections[item.id].join('')||'<div class="v542-empty">Nenhuma atividade disponível neste grupo para os filtros e a capacidade atuais.</div>'}</section>`;
  }).join('');
- return `<section class="v542-intro v563-hero" aria-label="Visão da mobilização"><div class="v563-hero-copy"><small>PLANEJAMENTO · SEINFRA / UFG</small><h2>Mobilização das equipes</h2><p>Prepare os recursos, confira o plano proposto e encaminhe as ordens de trabalho para execução.</p><div class="v563-stages" aria-label="Etapas da mobilização"><span><b>01</b> Preparar</span><span><b>02</b> Programar</span><span><b>03</b> Conferir</span></div></div><div class="v563-hero-side"><span class="v563-hero-date-label">Início previsto</span><strong class="v563-hero-date">${settings.start?dt(settings.start):'A definir'}</strong><button type="button" class="action" data-v542-section="kanban">Abrir programação →</button></div></section>${planCard?`<div class="v563-checkpoint">${planCard}</div>`:''}<div class="v542-shell ${v542MobilCollapsed?'is-collapsed':''}" id="v542MobilShell"><aside class="v542-aside" aria-label="Menu lateral da Mobilização"><div class="v542-aside-head"><span>Ferramentas</span><button type="button" class="v542-collapse" data-v542-collapse title="Recolher ou expandir o menu lateral" aria-label="Recolher ou expandir o menu lateral" aria-expanded="${v542MobilCollapsed?'false':'true'}">${v542MobilCollapsed?'›':'‹'}</button></div><nav class="v542-nav" aria-label="Áreas da Mobilização">${navbar}</nav><div class="v542-aside-foot">Visão operacional · selecione uma ferramenta para navegar.</div></aside><div class="v542-main" aria-label="Conteúdo da Mobilização">${panes}</div></div>`;
+ return `<section class="v542-intro v563-hero" aria-label="Visão da mobilização"><div class="v563-hero-copy"><small>PLANEJAMENTO · SEINFRA / UFG</small><h2>Mobilização das equipes</h2><p>Prepare os recursos, confira o plano proposto e encaminhe as ordens de trabalho para execução.</p><div class="v563-stages" aria-label="Etapas da mobilização"><span><b>01</b> Preparar</span><span><b>02</b> Programar</span><span><b>03</b> Conferir</span></div></div><div class="v563-hero-side"><span class="v563-hero-date-label">Início previsto</span><strong class="v563-hero-date">${settings.start?dt(settings.start):'A definir'}</strong><button type="button" class="action" data-v542-section="kanban">Abrir programação →</button></div></section><div class="v542-shell ${v542MobilCollapsed?'is-collapsed':''}" id="v542MobilShell"><aside class="v542-aside" aria-label="Menu lateral da Mobilização"><div class="v542-aside-head"><span>Ferramentas</span><button type="button" class="v542-collapse" data-v542-collapse title="Recolher ou expandir o menu lateral" aria-label="Recolher ou expandir o menu lateral" aria-expanded="${v542MobilCollapsed?'false':'true'}">${v542MobilCollapsed?'›':'‹'}</button></div><nav class="v542-nav" aria-label="Áreas da Mobilização">${navbar}</nav><div class="v542-aside-foot">Visão operacional · selecione uma ferramenta para navegar.</div></aside><div class="v542-main" aria-label="Conteúdo da Mobilização">${panes}</div></div>`;
 }
 function v542ShowMobilSection(id){
  if(!v542MobilMenu.some(x=>x.id===id))return;
@@ -5159,7 +5160,9 @@ body[data-v52="full"] #headerMetrics .headerMetric:nth-child(3) strong{color:#ff
   b.title=podeAlterar()?'Alterar a data de início do serviço':'Data de início do serviço (alteração restrita ao gestor)';
  }
  function faixa(){
-  if(typeof tab==='undefined'||![0,9,12,17,22].includes(tab))return;
+  // V55.63a: o aviso de data e roteiros continua nos módulos Calendário,
+  // Kanban e Agenda, onde pode ser tratado, sem repetir na Mobilização.
+  if(typeof tab==='undefined'||![9,12,17,22].includes(tab))return;
   const c=document.getElementById('content');if(!c||c.querySelector('#sgmInicioFaixa'))return;
   const ok=confirmado(),antes=aprovadosAntes(settings.start||'');
   const f=document.createElement('div');f.id='sgmInicioFaixa';f.setAttribute('role','note');
