@@ -1812,10 +1812,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
     if (visuais) {
       // Headings consistentes e apelo visual de BI, mantendo os mesmos dados.
-      visuais.querySelector('.sgmr-viz-card h3')?.prepend(document.createTextNode('01 · '));
       const cards = [...visuais.querySelectorAll('.sgmr-viz-card')];
-      if (cards[1]) cards[1].querySelector('h3')?.prepend(document.createTextNode('02 · '));
-      if (cards[2]) cards[2].querySelector('h3')?.prepend(document.createTextNode('03 · '));
+      cards.forEach((card, i) => {
+        const heading = card.querySelector('h3');
+        if (heading) heading.textContent = heading.textContent.replace(/^\\d{2} · /, '');
+        if (heading) heading.textContent = String(i + 1).padStart(2, '0') + ' · ' + heading.textContent;
+      });
     }
     if (diario) {
       diario.classList.add('sgmr-feature-panel');
