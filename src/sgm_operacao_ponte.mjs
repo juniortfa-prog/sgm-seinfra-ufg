@@ -1651,6 +1651,47 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         #content.sgm-results-ui .sgmr-offices .sgmr-fill{background:linear-gradient(90deg,#2c78a0,#35a9b1)}
         #content.sgm-results-ui .sgmr-offices .sgmr-viz-sub{margin-bottom:15px}
 
+
+        /* V55.62 — Modo Apresentação com 5 seções de conteúdo real. */
+        body.sgmr-presenting{overflow:hidden!important}
+        body.sgmr-presenting #content.sgm-results-ui{position:fixed!important;inset:0!important;z-index:2147483600!important;
+          width:100%!important;max-width:none!important;height:100dvh!important;overflow:auto!important;margin:0!important;
+          padding:88px clamp(16px,3vw,58px) 30px!important;border-radius:0!important;background:#eff5f9!important}
+        body.sgmr-presenting #content.sgm-results-ui>.sgmr-presentation-toolbar{position:fixed;top:0;left:0;right:0;z-index:2147483601;
+          min-height:70px;padding:12px clamp(16px,3vw,58px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+          background:#0b304b;color:#fff;box-shadow:0 3px 15px rgba(6,33,50,.2)}
+        body.sgmr-presenting .sgmr-slide-brand{font-size:12px;font-weight:800;letter-spacing:1.1px;color:#a8d9e5}
+        body.sgmr-presenting .sgmr-slide-name{font-size:16px;font-weight:800;flex:1;min-width:220px}
+        body.sgmr-presenting .sgmr-slide-index{font-size:12px;color:#c6dce5;min-width:40px}
+        body.sgmr-presenting .sgmr-presentation-toolbar button{border:1px solid #7399ac;background:#194d68;color:white;border-radius:9px;
+          padding:10px 13px;font-weight:750;cursor:pointer}
+        body.sgmr-presenting .sgmr-presentation-toolbar button:hover:not(:disabled){background:#27748d}
+        body.sgmr-presenting .sgmr-presentation-toolbar button:disabled{opacity:.35;cursor:default}
+        body.sgmr-presenting #content.sgm-results-ui > :not([data-sgmr-slide]):not(.sgmr-presentation-toolbar){display:none!important}
+        body.sgmr-presenting #content.sgm-results-ui > [data-sgmr-slide]:not(.sgmr-slide-active){display:none!important}
+        body.sgmr-presenting #content.sgm-results-ui > .sgmr-slide-active{display:block!important;width:100%!important;
+          max-width:1600px!important;margin:0 auto 20px!important}
+        body.sgmr-presenting #content.sgm-results-ui > .sgmr-top-kpis.sgmr-slide-active{display:grid!important}
+        body.sgmr-presenting #content.sgm-results-ui > .sgmr-viz-grid.sgmr-slide-active{display:grid!important}
+        body.sgmr-presenting #content.sgm-results-ui .sgmr-viz-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+        body.sgmr-presenting #content.sgm-results-ui .sgmr-viz-card h3{font-size:clamp(19px,2vw,27px)}
+        body.sgmr-presenting #content.sgm-results-ui .sgmr-kpi-card strong{font-size:clamp(34px,4vw,62px)}
+        body.sgmr-presenting #content.sgm-results-ui .sgmr-donut{width:245px;height:245px}
+        body.sgmr-presenting #content.sgm-results-ui .sgmr-donut:before{inset:34px}
+        body.sgmr-presenting #content.sgm-results-ui .sgmr-donut-center{inset:38px}
+        body.sgmr-presenting #content.sgm-results-ui #sgmDiaPanel svg{max-height:56vh}
+        body.sgmr-presenting #content.sgm-results-ui .sgmr-feature-panel{padding:24px!important}
+        @media(max-width:920px){
+          body.sgmr-presenting #content.sgm-results-ui{padding-top:125px!important}
+          body.sgmr-presenting #content.sgm-results-ui .sgmr-viz-grid{grid-template-columns:1fr}
+        }
+        @media(max-width:630px){
+          body.sgmr-presenting #content.sgm-results-ui{padding-top:165px!important}
+          body.sgmr-presenting .sgmr-slide-name{min-width:100%;order:2}
+          body.sgmr-presenting #content.sgm-results-ui .sgmr-donut{width:175px;height:175px}
+          body.sgmr-presenting #content.sgm-results-ui .sgmr-donut:before{inset:24px}
+          body.sgmr-presenting #content.sgm-results-ui .sgmr-donut-center{inset:29px}
+        }
         /* V55.61b — linguagem visual para apresentação executiva */
         #content.sgm-results-ui{background:linear-gradient(180deg,#eef4f8 0%,#f7fafc 260px,#f6f9fc 100%);padding:8px 12px 28px;border-radius:18px}
         #content.sgm-results-ui .sgmr-hero{margin:0 0 14px;min-height:158px;padding:28px 32px;background:linear-gradient(114deg,#082940 0%,#0c4165 47%,#11697a 100%);border:1px solid rgba(255,255,255,.08);box-shadow:0 16px 36px rgba(9,45,70,.17)}
@@ -1750,6 +1791,113 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   // V55.61b — composição executiva para reuniões. Usa exclusivamente indicadores
   // já calculados pelo SGM, mantém filtros, sem gravar nem reclassificar OS.
+
+  // V55.62 — Apresentação por seções, sem slides estáticos nem cópia de dados.
+  // Os dados permanecem no DOM autenticado e seguem as mesmas permissões.
+  let sgmrPaginaAtual = 0;
+  const sgmrTitulos = [
+    'Panorama da manutenção',
+    'Situação das OS e produtividade',
+    'Planejado × realizado',
+    'Equipes e especialidades',
+    'Avanço por edifício'
+  ];
+  function sgmrAtualizarApresentacao() {
+    const content = document.getElementById('content');
+    if (!content || tab !== 11 || !document.body.classList.contains('sgmr-presenting')) return;
+    const grupos = [
+      [content.querySelector('.sgmr-hero'), content.querySelector(':scope > .sgmr-top-kpis')],
+      [content.querySelector('#sgmrVisuals')],
+      [content.querySelector('#sgmDiaPanel')],
+      [content.querySelector('.sgmr-team-office-panel')],
+      [content.querySelector('.sgmr-buildings-panel')]
+    ];
+    grupos.forEach((itens, indice) => itens.filter(Boolean).forEach(el => {
+      el.dataset.sgmrSlide = String(indice);
+      el.classList.toggle('sgmr-slide-active', indice === sgmrPaginaAtual);
+    }));
+    const bar = content.querySelector('.sgmr-presentation-toolbar');
+    if (!bar) return;
+    const label = bar.querySelector('.sgmr-slide-name');
+    if (label) label.textContent = sgmrTitulos[sgmrPaginaAtual];
+    const index = bar.querySelector('.sgmr-slide-index');
+    if (index) index.textContent = (sgmrPaginaAtual + 1) + ' / ' + sgmrTitulos.length;
+    bar.querySelectorAll('[data-sgmr-nav]').forEach(btn => {
+      const direcao = Number(btn.dataset.sgmrNav);
+      btn.disabled = (direcao < 0 && sgmrPaginaAtual === 0) ||
+        (direcao > 0 && sgmrPaginaAtual === sgmrTitulos.length - 1);
+    });
+    // O início da seção fica visível sem rolar manualmente na projeção.
+    content.scrollTop = 0;
+  }
+  function sgmrIrParaPagina(indice) {
+    if (!document.body.classList.contains('sgmr-presenting')) return;
+    sgmrPaginaAtual = Math.max(0, Math.min(sgmrTitulos.length - 1, indice));
+    sgmrAtualizarApresentacao();
+  }
+  function sgmrSairApresentacao() {
+    document.body.classList.remove('sgmr-presenting');
+    document.getElementById('content')?.querySelector('.sgmr-presentation-toolbar')?.remove();
+    document.getElementById('content')?.querySelectorAll('[data-sgmr-slide]').forEach(el => {
+      el.classList.remove('sgmr-slide-active');
+      delete el.dataset.sgmrSlide;
+    });
+    if (document.fullscreenElement) {
+      try { void document.exitFullscreen().catch(() => {}); } catch (_) {}
+    }
+    const btn = document.querySelector('.sgmr-present-btn');
+    if (btn) { btn.textContent = '▣ Apresentar resultados'; btn.setAttribute('aria-pressed', 'false'); }
+    sgmrPaginaAtual = 0;
+  }
+  function sgmrAlternarApresentacao() {
+    if (document.body.classList.contains('sgmr-presenting')) {
+      sgmrSairApresentacao();
+      return;
+    }
+    const content = document.getElementById('content');
+    if (!content || tab !== 11) return;
+    sgmrPaginaAtual = 0;
+    document.body.classList.add('sgmr-presenting');
+    let bar = content.querySelector('.sgmr-presentation-toolbar');
+    if (!bar) {
+      bar = document.createElement('nav');
+      bar.className = 'sgmr-presentation-toolbar';
+      bar.setAttribute('aria-label', 'Navegação da apresentação dos resultados');
+      bar.innerHTML = '<span class="sgmr-slide-brand">SGM · SEINFRA/UFG</span>' +
+        '<span class="sgmr-slide-name" aria-live="polite"></span>' +
+        '<span class="sgmr-slide-index" aria-label="Página atual"></span>' +
+        '<button type="button" data-sgmr-nav="-1" aria-label="Seção anterior">← Anterior</button>' +
+        '<button type="button" data-sgmr-nav="1" aria-label="Próxima seção">Próxima →</button>' +
+        '<button type="button" data-sgmr-close aria-label="Sair da apresentação">✕ Sair</button>';
+      content.prepend(bar);
+      bar.querySelectorAll('[data-sgmr-nav]').forEach(btn => {
+        btn.onclick = () => sgmrIrParaPagina(sgmrPaginaAtual + Number(btn.dataset.sgmrNav));
+      });
+      bar.querySelector('[data-sgmr-close]').onclick = sgmrSairApresentacao;
+    }
+    sgmrAtualizarApresentacao();
+    const btn = document.querySelector('.sgmr-present-btn');
+    if (btn) { btn.textContent = '↩ Sair da apresentação'; btn.setAttribute('aria-pressed','true'); }
+    // API de tela cheia pode ser bloqueada pelo sandbox do iframe; o modo
+    // imersivo CSS já está ativo e sempre funciona como alternativa.
+    if (content.requestFullscreen) {
+      try { void content.requestFullscreen().catch(() => {}); } catch (_) {}
+    }
+  }
+  document.addEventListener('keydown', e => {
+    if (!document.body.classList.contains('sgmr-presenting')) return;
+    if (e.key === 'Escape') { sgmrSairApresentacao(); return; }
+    if (['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+      e.preventDefault(); sgmrIrParaPagina(sgmrPaginaAtual + 1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      e.preventDefault(); sgmrIrParaPagina(sgmrPaginaAtual - 1);
+    }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    // Não sair automaticamente quando o usuário negar fullscreen; a interface
+    // pode operar em tela imersiva sem a permissão do navegador.
+  });
   function sgmrExecutivePolish() {
     if (tab !== 11) return;
     const content = document.getElementById('content');
@@ -1772,13 +1920,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const presentationBtn = document.createElement('button');
     presentationBtn.className = 'sgmr-present-btn';
     presentationBtn.type = 'button';
-    presentationBtn.textContent = '▣ Modo reunião';
+    presentationBtn.textContent = '▣ Apresentar resultados';
     presentationBtn.setAttribute('aria-pressed', String(document.body.classList.contains('sgmr-presenting')));
-    presentationBtn.onclick = () => {
-      const ativado = document.body.classList.toggle('sgmr-presenting');
-      presentationBtn.textContent = ativado ? '↩ Voltar à visualização' : '▣ Modo reunião';
-      presentationBtn.setAttribute('aria-pressed', String(ativado));
-    };
+    presentationBtn.onclick = () => sgmrAlternarApresentacao();
     hero.querySelector('.sgmr-headrow')?.appendChild(presentationBtn);
 
     // Mesmas contagens do cabeçalho oficial, sem introduzir cálculos paralelos.
@@ -1881,6 +2025,26 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     [hero, kpis, visuais, diario, equipes].filter(Boolean).reverse()
       .forEach(el => content.prepend(el));
     if (edificios) content.appendChild(edificios);
+    if (document.body.classList.contains('sgmr-presenting')) {
+      // Re-render após atualização dos filtros: restabelece a seção atual.
+      const oldBar = content.querySelector('.sgmr-presentation-toolbar');
+      if (!oldBar) {
+        const bar = document.createElement('nav');
+        bar.className = 'sgmr-presentation-toolbar';
+        bar.setAttribute('aria-label', 'Navegação da apresentação dos resultados');
+        bar.innerHTML = '<span class="sgmr-slide-brand">SGM · SEINFRA/UFG</span>' +
+          '<span class="sgmr-slide-name" aria-live="polite"></span>' +
+          '<span class="sgmr-slide-index"></span>' +
+          '<button type="button" data-sgmr-nav="-1">← Anterior</button>' +
+          '<button type="button" data-sgmr-nav="1">Próxima →</button>' +
+          '<button type="button" data-sgmr-close>✕ Sair</button>';
+        content.prepend(bar);
+        bar.querySelectorAll('[data-sgmr-nav]').forEach(b =>
+          b.onclick = () => sgmrIrParaPagina(sgmrPaginaAtual + Number(b.dataset.sgmrNav)));
+        bar.querySelector('[data-sgmr-close]').onclick = sgmrSairApresentacao;
+      }
+      sgmrAtualizarApresentacao();
+    }
   }
   function sgmdInserir() {
     if (!instalado || tab !== 11) return;
