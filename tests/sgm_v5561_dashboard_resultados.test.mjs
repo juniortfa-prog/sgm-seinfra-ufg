@@ -79,3 +79,31 @@ test('V55.61e: Avanço por edifício permanece como último painel executivo', (
   assert.match(ponte, /06 · Evolução por edifício/);
   assert.match(ponte, /const edificios = titulos\.find\(el => nome\(el\) === 'Avanço por edifício'\)/);
 });
+
+test('V55.62: modo apresentação possui cinco seções e navegação acessível', () => {
+  assert.match(ponte, /const sgmrTitulos = \[/);
+  assert.match(ponte, /'Panorama da manutenção'/);
+  assert.match(ponte, /'Situação das OS e produtividade'/);
+  assert.match(ponte, /'Planejado × realizado'/);
+  assert.match(ponte, /'Equipes e especialidades'/);
+  assert.match(ponte, /'Avanço por edifício'/);
+  assert.match(ponte, /function sgmrIrParaPagina\(indice\)/);
+  assert.match(ponte, /function sgmrSairApresentacao\(\)/);
+  assert.match(ponte, /function sgmrAlternarApresentacao\(\)/);
+});
+test('V55.62: navegação por teclado, tela cheia opcional e saída reversível', () => {
+  assert.match(ponte, /e\.key === 'ArrowRight'/);
+  assert.match(ponte, /e\.key === 'PageDown'/);
+  assert.match(ponte, /e\.key === 'Escape'/);
+  assert.match(ponte, /content\.requestFullscreen\(\)/);
+  assert.match(ponte, /document\.exitFullscreen\(\)/);
+  assert.match(ponte, /sgmr-slide-active/);
+  assert.match(ponte, /sgmr-presentation-toolbar/);
+});
+test('V55.62: reutiliza os painéis operacionais sem alterar dados ou gráficos', () => {
+  assert.match(ponte, /content\.querySelector\('#sgmrVisuals'\)/);
+  assert.match(ponte, /content\.querySelector\('#sgmDiaPanel'\)/);
+  assert.match(ponte, /content\.querySelector\('\.sgmr-team-office-panel'\)/);
+  assert.match(ponte, /content\.querySelector\('\.sgmr-buildings-panel'\)/);
+  assert.match(ponte, /document\.body\.classList\.contains\('sgmr-presenting'\)/);
+});
