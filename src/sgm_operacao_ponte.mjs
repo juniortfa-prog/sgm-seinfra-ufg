@@ -1971,8 +1971,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const diario = content.querySelector('#sgmDiaPanel');
     const titulos = [...content.querySelectorAll(':scope > section.panel')];
     const nome = el => el.querySelector('h2')?.textContent?.trim();
-    const equipes = titulos.find(el => nome(el) === 'Desempenho por equipe e oficina');
-    const edificios = titulos.find(el => nome(el) === 'Avanço por edifício');
+    // V55.62a: após o primeiro render os títulos recebem numeração nova.
+    // Identificar também pelos marcadores persistentes, senão slides 4/5
+    // desaparecem quando filtros ou o gráfico diário causam novo render.
+    const equipes = titulos.find(el => el.classList.contains('sgmr-team-office-panel') ||
+      ['Desempenho por equipe e oficina', '05 · Detalhamento por equipe e especialidade'].includes(nome(el)));
+    const edificios = titulos.find(el => el.classList.contains('sgmr-buildings-panel') ||
+      ['Avanço por edifício', '06 · Evolução por edifício'].includes(nome(el)));
 
     if (visuais) {
       // Headings consistentes e apelo visual de BI, mantendo os mesmos dados.
