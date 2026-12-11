@@ -1831,7 +1831,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (edificios) {
       edificios.classList.add('sgmr-feature-panel','sgmr-buildings-panel');
       const h = edificios.querySelector('h2');
-      if (h) h.textContent = '05 · Evolução por edifício';
+      if (h) h.textContent = '06 · Evolução por edifício';
       const wrap = edificios.querySelector('.v42-tablewrap') || edificios.querySelector('table')?.parentElement;
       if (wrap) wrap.classList.add('sgmr-building-table');
       const table = edificios.querySelector('table');
@@ -1854,7 +1854,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (equipes) {
       equipes.classList.add('sgmr-feature-panel','sgmr-team-office-panel');
       const h = equipes.querySelector('h2');
-      if (h) h.textContent = '06 · Detalhamento por equipe e especialidade';
+      if (h) h.textContent = '05 · Detalhamento por equipe e especialidade';
       const grade = equipes.querySelector('.perf-grid');
       if (grade) {
         const cards = [...grade.querySelectorAll('.perf-card')];
@@ -1875,9 +1875,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       equipes.querySelectorAll('.perf-details').forEach(el => el.remove());
     }
 
-    // Ordem de leitura de uma apresentação: contexto, KPIs, composição do
-    // passivo, resultado diário, locais e detalhamento operacional.
-    [hero, kpis, visuais, diario, edificios, equipes].filter(Boolean)
+    // O detalhamento territorial é o último bloco do dashboard: fica disponível
+    // para consulta sem interromper o fluxo executivo da reunião.
+    [hero, kpis, visuais, diario, equipes, edificios].filter(Boolean)
       .forEach(el => content.appendChild(el));
   }
   function sgmdInserir() {
