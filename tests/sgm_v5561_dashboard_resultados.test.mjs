@@ -78,7 +78,7 @@ test('V55.61e: Avanço por edifício permanece como último painel executivo', (
   assert.match(ponte, /05 · Detalhamento por equipe e especialidade/);
   assert.match(ponte, /06 · Evolução por edifício/);
   assert.match(ponte, /el\.classList\.contains\('sgmr-buildings-panel'\)/);
-  assert.match(ponte, /'06 · Evolução por edifício'\]\.includes\(nome\(el\)\)/);
+  assert.match(ponte, /'06 · Evolução por edifício'\]\.some\(titulo => \(nome\(el\) \|\| ''\)\.startsWith\(titulo\)\)/);
 });
 
 test('V55.62: modo apresentação possui cinco seções e navegação acessível', () => {
@@ -129,6 +129,11 @@ test('V55.62a: abas de equipes e edifícios continuam resolvidas após renomear 
   assert.match(ponte, /el\.classList\.contains\('sgmr-team-office-panel'\)/);
   assert.match(ponte, /'05 · Detalhamento por equipe e especialidade'\]\.includes\(nome\(el\)\)/);
   assert.match(ponte, /el\.classList\.contains\('sgmr-buildings-panel'\)/);
-  assert.match(ponte, /'06 · Evolução por edifício'\]\.includes\(nome\(el\)\)/);
+  assert.match(ponte, /'06 · Evolução por edifício'\]\.some\(titulo => \(nome\(el\) \|\| ''\)\.startsWith\(titulo\)\)/);
   assert.match(ponte, /content\.querySelector\('\.sgmr-buildings-panel'\)/);
+});
+
+test('V55.62b: identifica o painel Avanço por edifício mesmo com o ícone de ajuda no H2', () => {
+  assert.match(ponte, /\(nome\(el\) \|\| ''\)\.startsWith\('Avanço por edifício'\)/);
+  assert.match(ponte, /\.some\(titulo => \(nome\(el\) \|\| ''\)\.startsWith\(titulo\)\)/);
 });
