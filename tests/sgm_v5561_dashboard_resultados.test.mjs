@@ -114,3 +114,12 @@ test('V55.62: cartões e gráfico diário respeitam os filtros principais', () =
   assert.match(ponte, /const linhas = new Map\(filtered\.filter\(isPlanningRow\)\.map/);
   assert.match(ponte, /fmtN\(valor\)/);
 });
+
+test('V55.62: o bloqueador legado permite clicar Apresentar Resultados antes do onclick', () => {
+  assert.match(ponte, /const permitido = el =>/);
+  assert.match(ponte, /\.sgmr-present-btn,\.sgmr-presentation-toolbar,\[data-sgmr-nav\],\[data-sgmr-close\]/);
+  assert.match(ponte, /\.sgmr-show-buildings,\.sgmr-show-team-office/);
+  assert.match(ponte, /if \(!c \|\| permitido\(c\)\) return/);
+  assert.match(ponte, /ev\.preventDefault\(\); ev\.stopImmediatePropagation\(\)/);
+  assert.match(ponte, /presentationBtn\.onclick = e =>/);
+});
