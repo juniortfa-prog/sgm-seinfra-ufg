@@ -5258,7 +5258,7 @@ body[data-v52="full"] #headerMetrics .headerMetric:nth-child(3) strong{color:#ff
  function faixa(){
   // V55.63a: o aviso de data e roteiros continua nos módulos Calendário,
   // Kanban e Agenda, onde pode ser tratado, sem repetir na Mobilização.
-  if(typeof tab==='undefined'||![9,17].includes(tab))return;
+  if(typeof tab==='undefined'||![17].includes(tab))return;
   const c=document.getElementById('content');if(!c||c.querySelector('#sgmInicioFaixa'))return;
   const ok=confirmado(),antes=aprovadosAntes(settings.start||'');
   const f=document.createElement('div');f.id='sgmInicioFaixa';f.setAttribute('role','note');
