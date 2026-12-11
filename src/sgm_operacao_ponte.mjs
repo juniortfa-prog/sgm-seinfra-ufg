@@ -2169,6 +2169,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     // (só mostram informação; nada disso grava):
     !!el.closest('.help-trigger,#v52Help,[data-manual-context],[data-guide-open],#v52FilterToggle,#reset,#export,#v33Exec') ||
     !!el.closest('#toggleRank,[data-group],[data-d],[data-id],#prev,#next,#execPrev,#execNext,#reviewBtn,#sdiSearchButton') ||
+    // V55.62: controles exclusivamente visuais do dashboard. O bloqueador de
+    // gravações legadas executa na captura e, sem esta exceção, intercepta o
+    // evento ANTES do onclick do botão Apresentar Resultados.
+    !!el.closest('.sgmr-present-btn,.sgmr-presentation-toolbar,[data-sgmr-nav],[data-sgmr-close],.sgmr-show-buildings,.sgmr-show-team-office') ||
     !!el.closest('#v548-open-balance,[data-v549-open],[data-perf-building],[data-map-team],.sgm-frentes-mais,[data-sgm-semanal],[data-v42-pending]') ||
     !!el.closest('[data-sf-role],[data-sf-step],[data-sf-go],[data-sf-prev],[data-sf-next],#seinfraFeedbackOpen,#seinfraFeedbackModal')
   );
