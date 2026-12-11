@@ -52,3 +52,21 @@ test('V55.61: mantém balanço histórico e linha de base, recolhidos para leitu
   assert.match(ponte, /if \(visual\) content\.appendChild\(visual\)/);
   assert.match(ponte, /if \(diario\) content\.appendChild\(diario\)/);
 });
+
+test('V55.61b: modo reunião e KPIs oficiais em destaque', () => {
+  assert.match(ponte, /function sgmrExecutivePolish\(\)/);
+  assert.match(ponte, /sgmrExecutivePolish\(\);/);
+  assert.match(ponte, /const indices = \[2, 3, 4, 5\]/);
+  assert.match(ponte, /__v33metrics/);
+  assert.match(ponte, /sgmr-present-btn/);
+  assert.match(ponte, /sgmr-presenting/);
+});
+
+test('V55.61b: preserva os visuais selecionados e compacta tabelas extensas', () => {
+  assert.match(ponte, /const visuais = content\.querySelector\('#sgmrVisuals'\)/);
+  assert.match(ponte, /const diario = content\.querySelector\('#sgmDiaPanel'\)/);
+  assert.match(ponte, /sgmr-show-buildings/);
+  assert.match(ponte, /sgmr-show-team-office/);
+  assert.match(ponte, /sgmr-all-buildings/);
+  assert.match(ponte, /sgmr-all-team-office/);
+});
