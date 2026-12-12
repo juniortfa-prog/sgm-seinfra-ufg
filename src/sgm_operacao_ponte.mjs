@@ -1264,6 +1264,18 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   function decorarPrevisoesKanban() {
     if(tab!==22) return;
     const days=v545Dates(), previstas=previsoesCompartilhadas(days);
+    const pendentes = previstas.filter(p=>p.dia>=hoje() && (!v545Team||p.team===v545Team) && (!v545Office||p.office===v545Office));
+    const barra=document.querySelector('#content .v545-shell .v545-controls');
+    if(barra && !document.querySelector('[data-sgm-gerar-semana]') && ehGestor()) {
+      const gerar=document.createElement('button');
+      gerar.type='button';gerar.className='action';gerar.dataset.sgmGerarSemana='1';
+      gerar.textContent='Gerar programação da semana ('+pendentes.length+' propostas)';
+      gerar.disabled=pendente || !pendentes.length;
+      barra.append(gerar);
+      const nota=document.createElement('small');nota.className='sgm-semana-lote-aviso';
+      nota.textContent='Um comando para formar as novas OT e programar as OT existentes. A aprovação dos roteiros continua no Calendário.';
+      barra.append(nota);
+    }
     for (const dia of days) {
       const col=document.querySelector('.v545-column[data-v545-drop="'+dia+'"] .v545-column-body');
       if (!col || col.querySelector('.sgm-previsoes-dia')) continue;
@@ -1289,6 +1301,37 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       col.prepend(painel);
     }
   }
+  // V55.71: planejamento semanal em um só comando. Somente propostas não gravadas.
+  // Sem autoaprovação e sem duplicar OS em OT já existente.
+  document.addEventListener('click',async ev=>{
+    const botao=ev.target.closest?.('[data-sgm-gerar-semana]');
+    if(!botao || tab!==22 || pendente || !ehGestor())return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    const dias=v545Dates(),hojeISO=hoje();
+    const lista=previsoesCompartilhadas(dias).filter(p=>p.dia>=hojeISO &&
+      (!v545Team||p.team===v545Team) && (!v545Office||p.office===v545Office));
+    if(!lista.length){informar('Não há novas propostas para esta semana.');return;}
+    const novas=lista.filter(p=>p.tipo==='nova').map(p=>({
+      team:p.team,office:p.office,
+      location_label:p.building||'Local a conferir',
+      title:(p.office+' · '+(p.building||'Local a conferir')).slice(0,240),
+      os_ids:p.osIds,planned_for:p.dia,
+    }));
+    const existentes=lista.filter(p=>p.tipo==='existente').map(p=>({
+      workOrderId:p.otId,date:p.dia,expectedRevision:itens.get(p.otId)?.revision
+    }));
+    const os=novas.reduce((n,p)=>n+p.os_ids.length,0);
+    const resumo='Semana '+dt(dias[0])+' a '+dt(dias[4])+':\n'+
+      novas.length+' novas OT ('+os+' OS) e '+existentes.length+' OT existentes para programar.\n\n'+
+      'O sistema fará o processamento em lote. As OT serão vinculadas aos roteiros, sem aprovação automática. '+
+      'Em caso de conflito, as alterações já realizadas serão informadas. Confirmar?';
+    const ok=typeof uiConfirm==='function'?await uiConfirm(resumo):confirm(resumo);
+    if(!ok)return;
+    pendente=true;informar('Gerando a programação semanal em lote…',{processando:true});
+    botao.disabled=true;
+    enviar({type:'SGM_OP_GERAR_SEMANA',segunda:dias[0],novas,existentes});
+  },true);
+
   function decorarCalendarioIntegrado() {
     if(tab!==12) return;
     const first=(typeof monthlyView==='string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(monthlyView))?monthlyView:inicioDaSemana(hoje());
@@ -2620,7 +2663,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
-    !!el.closest('[data-sgm-semanal-pdf],[data-sgm-aprovar-semana],[data-sgm-prever-ot],[data-sgm-prever-nova]') ||
+    !!el.closest('[data-sgm-semanal-pdf],[data-sgm-aprovar-semana],[data-sgm-prever-ot],[data-sgm-prever-nova],[data-sgm-gerar-semana]') ||
     !!el.closest('[data-month-day],#monthPrev,#monthNext,#monthToday,#monthStart,#agendaPrev,#agendaNext') ||
     !!el.closest('[data-v42-goto],[data-v545-week],[data-v545-search],[data-v545-more],[data-v545-open-daily]') ||
     !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],.v33-modal [data-v]') ||
