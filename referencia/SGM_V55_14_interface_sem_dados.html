@@ -1464,13 +1464,11 @@ function supportAllocationForDay(date,dayJobs){
  if(wi<0||wi>=10)return [];
  const rows=[];
  for(const team of ['Equipe 1','Equipe 2']){
-   if(F.team&&F.team!==team)continue;
    const local=dayJobs.filter(x=>x.team===team);
    const base=team==='Equipe 1'?'Campus I — Colemar Natal e Silva':'Campus II — Samambaia';
    const top=local.slice().sort((a,b)=>(b.essential||0)-(a.essential||0)||(b.crit||0)-(a.crit||0)||(b.n||0)-(a.n||0));
    function chooseOffice(office){return local.find(x=>x.office===office)?.building||top[0]?.building||base}
    for(const office of Object.keys(roleMap)){
-     if(F.office&&F.office!==office)continue;
      const available=cap(team,office).qty;
      const busy=sum(local.filter(x=>x.office===office),x=>x.people);
      const qty=Math.max(0,available-busy);
