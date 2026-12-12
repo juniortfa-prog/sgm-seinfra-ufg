@@ -120,6 +120,7 @@ test('V55.17: carregar operação inclui os alvos de execução da janela', asyn
   const c = { rpc: async (nome, args) => { chamadas.push([nome, args]);
     if (nome === 'sgm_consultar_programacao') return { data: { campaign_id: C, from: args.p_from, to: args.p_to, route_count: 0, item_count: 0, routes: [] } };
     if (nome === 'sgm_consultar_ot_sem_roteiro') return { data: { campaign_id: C, count: 0, items: [] } };
+    if (nome === 'sgm_consultar_banco_os') return { data: { campaign_id: C, count: 0, items: [] } };
     return { data: [] }; } };
   const p = await carregarOperacao(c, C, '2026-12-07', '2027-03-07', '2026-12-09');
   assert.deepEqual(p.execucao, []);
