@@ -336,7 +336,7 @@ window.addEventListener('message', ev => {
   } else if (m.type === 'SGM_OP_GERAR_SEMANA') {
     void executar('Gravando a programação da semana no PostgreSQL…', async () => {
       if (s.role !== 'gestor' || s.verComo) throw Error('A geração semanal requer perfil gestor.');
-      if (typeof m.segunda !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(m.segunda))
+      if (typeof m.segunda !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(m.segunda))
         throw Error('Semana inválida.');
       const inicio = new Date(m.segunda + 'T12:00:00Z');
       if (!Number.isFinite(inicio.getTime()) || inicio.toISOString().slice(0,10) !== m.segunda ||
