@@ -171,6 +171,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const itens = new Map();
   const rotulos = new Map();
   let bancoOS = [];
+  let rotasOficiais = [];
   const bancoSelecao = new Set();
   const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0 };
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
@@ -926,6 +927,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       let novo = antigo.replace(re, id => rotulos.get(id.toLowerCase()) || id);
       if (tab === 22) novo = novo.replace(/Seu perfil permite apenas consultar a programação no Kanban\. Para modificar os cartões, solicite permissão ao gestor\./,
         'Programação gravada no banco: arraste os cartões para mudar o dia. Os botões antigos de edição ficam desativados.');
+      if (semAprov && tab === 22) novo = novo.replace(/Roteiro aprovado/g, 'Programação válida').replace(/Aprovar roteiro/g, 'Programação válida');
       if (novo !== antigo) n.nodeValue = novo;
     }
   }
@@ -1074,6 +1076,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (instalado && !atualizacao) return;
     semAprov = pacote?.semAprovacao === true;
     bancoOS = Array.isArray(pacote?.bancoOS) ? pacote.bancoOS : [];
+    rotasOficiais = Array.isArray(pacote?.programacao?.kanban) ? pacote.programacao.kanban : [];
     if (semAprov) aviso = 'Arraste a OT para um dia útil a partir do início. Sem roteiro no dia, ele é criado. Não há etapa de aprovação: o que está programado já vale para a equipe. Tudo é gravado no banco.';
     const x = dados(pacote);
     sdiRecords = x.records;
@@ -2296,6 +2299,72 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const scope = document.getElementById('scope');
     if (scope) scope.textContent = `${bancoOS.length} OS não concluídas · Banco de OS · Dados sincronizados com PostgreSQL`;
   }
+  // Calendário: os dados oficiais do PostgreSQL são exibidos primeiro.
+  // A projeção legada é mantida, mas claramente identificada como estimativa,
+  // pois ela não representa as OT realmente criadas/arrastadas no Kanban.
+  function decorarCalendarioOficial() {
+    if (tab !== 12) return;
+    const content = document.getElementById('content');
+    if (!content) return;
+    const layout = content.querySelector('.monthDetailLayout');
+    if (!layout || content.querySelector('#sgm-calendario-oficial')) return;
+    const dia = typeof monthlySelected === 'string' ? monthlySelected : hoje();
+    const roteiros = rotasOficiais.filter(r => r.dia === dia);
+    const ots = roteiros.flatMap(r => (r.ot || []).filter(o => o.state !== 'cancelada').map(o => ({ ...o, equipe: r.equipe, oficina: r.oficina })));
+    const osIds = new Set(ots.flatMap(o => Array.isArray(o.os_ids) ? o.os_ids : []));
+    const totalOs = ots.reduce((n,o) => n + (Number.isInteger(o.os_count) ? o.os_count : (o.os_ids?.length || 0)),0);
+    const painel = document.createElement('section');
+    painel.id = 'sgm-calendario-oficial';
+    painel.className = 'panel';
+    painel.setAttribute('aria-label', 'Programação oficial do PostgreSQL');
+    painel.innerHTML = `<style>
+      #sgm-calendario-oficial{border:1px solid #b9d8e9;border-left:5px solid #087bb9;background:#f4f9fd;margin:14px 0;padding:17px;border-radius:10px}
+      #sgm-calendario-oficial .sgm-cal-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+      #sgm-calendario-oficial h3{margin:3px 0;color:#124663;font-size:18px}
+      #sgm-calendario-oficial .sgm-cal-stats{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;font-weight:800}
+      #sgm-calendario-oficial .sgm-cal-stats span{background:#fff;border:1px solid #c7dfea;border-radius:7px;padding:6px 12px}
+      #sgm-calendario-oficial .sgm-cal-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px}
+      #sgm-calendario-oficial .sgm-cal-item{background:#fff;border:1px solid #d8e4ec;border-radius:8px;padding:10px}
+      #sgm-calendario-oficial .sgm-cal-item b{display:block;font-size:12px;margin-bottom:5px}
+      #sgm-calendario-oficial .sgm-cal-item small{display:block;color:#60788c;margin-top:4px}
+      #content .sgm-cal-official-badge{background:#e4f3fc;color:#065983;border-radius:6px;padding:2px 5px;font-size:10px;font-weight:850;white-space:nowrap}
+    </style>
+    <div class="sgm-cal-top"><div><small style="font-weight:800;color:#087bb9;letter-spacing:.07em">FONTE OFICIAL · POSTGRESQL</small>
+      <h3>Ordens de Trabalho programadas · ${h(dt(dia))}</h3></div>
+      <button type="button" class="action" data-tab="22">Abrir Kanban →</button>
+    </div>
+    <div class="sgm-cal-stats"><span>${ots.length} OT programadas</span><span>${totalOs} OS vinculadas</span><span>${roteiros.length} roteiros</span></div>
+    ${ots.length ? `<div class="sgm-cal-list">${ots.map(o => `<article class="sgm-cal-item">
+      <b>${h(curto('OT',o.work_order_id))} · ${h(o.location_label || o.title || 'Edificação não informada')}</b>
+      <small>${h(o.equipe)} · ${h(o.oficina)} · ${Number.isInteger(o.os_count) ? o.os_count : (o.os_ids?.length || 0)} OS</small>
+      <small>${h(o.title || '')}</small></article>`).join('')}</div>`
+      : '<p class="sub">Nenhuma OT formalizada para este dia. As OS previstas na simulação abaixo ainda precisam ser agrupadas e programadas pelo Banco de OS e pelo Kanban.</p>'}
+    <p class="sub" style="margin:12px 0 0">A simulação de frentes e conclusões apresentada abaixo é uma estimativa de capacidade e <b>não substitui a programação oficial</b>. Não há etapa de aprovação de roteiros nesta campanha.</p>`;
+    layout.before(painel);
+    // Identificar a posição oficial de cada OT na grade mensal, além da projeção.
+    const porDia = new Map();
+    for (const rota of rotasOficiais) {
+      const list = (rota.ot || []).filter(o => o.state !== 'cancelada');
+      const x = porDia.get(rota.dia) || { ots:0, os:0 };
+      x.ots += list.length; x.os += list.reduce((n,o)=>n+(Number(o.os_count)||o.os_ids?.length||0),0);
+      porDia.set(rota.dia,x);
+    }
+    for (const cell of content.querySelectorAll('[data-month-day]')) {
+      const x = porDia.get(cell.dataset.monthDay);
+      if (!x || !x.ots) continue;
+      const badge = document.createElement('span');
+      badge.className = 'sgm-cal-official-badge';
+      badge.textContent = x.ots + ' OT · ' + x.os + ' OS oficiais';
+      const top = cell.querySelector('.monthTop');
+      if (top) top.append(badge);
+      cell.title = cell.title + ' · ' + badge.textContent;
+    }
+    const legacy = layout.querySelector('h3');
+    if (legacy && /^Atuação em/.test(legacy.textContent)) legacy.textContent = 'Simulação de capacidade · ' + dt(dia);
+    const avisoLegado = content.querySelector('.monthLegend small');
+    if (avisoLegado) avisoLegado.innerHTML = 'Os números originais de previsão indicam OS estimadas. Os selos azuis indicam OT/OS efetivamente programadas no PostgreSQL.';
+  }
+
   function instalarMenuBancoOS() {
     const menu = document.querySelector('.nav-secondary');
     if (!menu) return;
@@ -2323,6 +2392,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     const resultado = renderBancoAnterior.apply(this,args);
     instalarMenuBancoOS();
+    if (tab === 12) decorarCalendarioOficial();
     return resultado;
   };
   document.addEventListener('click', ev => {
