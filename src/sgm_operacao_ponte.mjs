@@ -170,6 +170,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   let rotasVisiveis = [];
   const itens = new Map();
   const rotulos = new Map();
+  let bancoOS = [];
+  const bancoSelecao = new Set();
+  const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0 };
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
   let planoPorOS = new Map();       // V55.58: os_id -> dia programado
   let estados = new Map();          // os_id -> estado de execução vindo do banco
@@ -971,7 +974,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       shell.insertBefore(box, shell.querySelector('.v545-board') || shell.firstChild);
     }
     box.textContent = aviso; box.dataset.processando = String(pendente);
-    if (ehGestor() && !shell.querySelector('.sgm-op-gerar')) {
+    if (false && ehGestor() && !shell.querySelector('.sgm-op-gerar')) { // geração de OT foi transferida para Banco de OS
       const dias = diasDaSemana();
       const lista = propostas();
       const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
@@ -1070,6 +1073,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   function instalar(pacote, atualizacao = false) {
     if (instalado && !atualizacao) return;
     semAprov = pacote?.semAprovacao === true;
+    bancoOS = Array.isArray(pacote?.bancoOS) ? pacote.bancoOS : [];
     if (semAprov) aviso = 'Arraste a OT para um dia útil a partir do início. Sem roteiro no dia, ele é criado. Não há etapa de aprovação: o que está programado já vale para a equipe. Tudo é gravado no banco.';
     const x = dados(pacote);
     sdiRecords = x.records;
@@ -2133,6 +2137,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const b = ev.target.closest?.('#sdiSave');
     if (!b) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
+    if (typeof v53Toast === 'function') v53Toast('A geração de OT foi transferida para o menu Banco de OS.');
+    return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
     const avisar = t => { if (typeof v53Toast === 'function') v53Toast(t); else uiAlert(t); };
     if (!ehGestor()) { avisar('Somente o gestor cria OT. Peça ao gestor, ou use "Mudar dia" se a OS já estiver numa OT.'); return; }
     if (pendente) { avisar('Aguarde: gravando a operação anterior…'); return; }
@@ -2151,6 +2158,200 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     avisar(`Criando a OT com ${ids.length} OS para ${dia.split('-').reverse().join('/')}…`);
     enviar({ type: 'SGM_OP_GERAR_OT', propostas: [{ team: g.team, office: g.office, location_label: local, title: `${g.office} · ${local}`.slice(0, 240), os_ids: ids, planned_for: dia }] });
   }, true);
+
+
+  // Banco de OS — central de demandas abertas. A geração ocorre somente aqui;
+  // o Kanban permanece responsável pela programação por arrastar e soltar.
+  const bancoOptions = (valores, atual, rotulo) => `<option value="">Todas as ${rotulo}</option>` +
+    [...new Set(valores.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(v=>`<option value="${h(v)}" ${v===atual?'selected':''}>${h(v)}</option>`).join('');
+  function bancoView() {
+    const indice = new Map((D.rows || []).map(r => [r.id, r]));
+    const registros = bancoOS.map(item => ({ item, row: indice.get(item.os_id) })).filter(x => x.row);
+    const sites = registros.map(x => x.row.site);
+    const buildings = registros.map(x => x.row.building || x.row.unit || x.row.local);
+    const offices = registros.map(x => x.row.office);
+    const busca = canonical(bancoFiltros.q);
+    const filtrados = registros.filter(({item,row}) =>
+      (!bancoFiltros.site || row.site === bancoFiltros.site) &&
+      (!bancoFiltros.building || (row.building || row.unit || row.local) === bancoFiltros.building) &&
+      (!bancoFiltros.office || row.office === bancoFiltros.office) &&
+      (!busca || canonical([row.id,row.req,row.service,row.desc,row.building,row.unit,row.local,row.site,row.office,row.team,item.work_order_title].join(' ')).includes(busca))
+    );
+    const disponiveis = filtrados.filter(x => !x.item.work_order_id);
+    const vinculadas = filtrados.filter(x => !!x.item.work_order_id);
+    const pageSize = 80, pages = Math.max(1,Math.ceil(filtrados.length/pageSize));
+    bancoFiltros.page = Math.min(bancoFiltros.page,pages-1);
+    const pagina = filtrados.slice(bancoFiltros.page*pageSize,(bancoFiltros.page+1)*pageSize);
+    const selecionadas = [...bancoSelecao].map(id=>indice.get(id)).filter(Boolean);
+    const grupo = selecionadas.length ? selecionadas[0] : null;
+    const grupoCompativel = selecionadas.every(r =>
+      canonical(r.building || r.unit || r.local) === canonical(grupo?.building || grupo?.unit || grupo?.local) &&
+      canonical(r.office) === canonical(grupo?.office) && r.team === grupo?.team);
+    const podeGerar = ehGestor() && selecionadas.length > 0 && selecionadas.length <= 100 &&
+      grupoCompativel && ['Equipe 1','Equipe 2'].includes(grupo?.team);
+    const linha = ({item,row}) => {
+      const linked = !!item.work_order_id;
+      const local = row.building || row.unit || row.local || 'Local não identificado';
+      const status = linked
+        ? `<span class="sgmb-selo vinculado">Vinculada · ${h(curto('OT',item.work_order_id))}</span><small>${h(item.work_order_title || 'OT existente')} · ${h(item.work_order_state || '')}</small>`
+        : `<span class="sgmb-selo livre">Disponível para nova OT</span>`;
+      return `<tr>
+        <td><input type="checkbox" data-sgmb-select="${h(item.os_id)}" ${linked?'disabled':''} ${bancoSelecao.has(item.os_id)?'checked':''} aria-label="Selecionar OS ${h(row.req || item.os_id)}"></td>
+        <td><b>${h(row.req || item.os_id)}</b><small>${h(item.os_id)}</small></td>
+        <td>${h(local)}<small>${h(row.site || '')}</small></td>
+        <td>${h(row.office || 'Oficina não identificada')}<small>${h(row.team || 'Equipe a definir')}</small></td>
+        <td>${h(row.service || 'Serviço não classificado')}<small>${h(row.desc || row.local || '')}</small></td>
+        <td>${row.gut == null?'—':h(row.gut)} <small>${h(row.hierarchy || row.priority || '')}</small></td>
+        <td>${status}</td>
+      </tr>`;
+    };
+    return `<style>
+      #content .sgmb-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:0 0 14px}
+      #content .sgmb-head h2{margin:2px 0 4px;font-size:25px;color:#163b56}
+      #content .sgmb-head p{margin:0;color:#60788c;font-size:13px;max-width:820px}
+      #content .sgmb-kpis{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:10px;margin:12px 0}
+      #content .sgmb-kpi{background:#fff;border:1px solid #d9e5ee;border-radius:10px;padding:12px 14px}
+      #content .sgmb-kpi b{display:block;font-size:25px;color:#075f95}
+      #content .sgmb-kpi span{font-size:11px;color:#60788c}
+      #content .sgmb-filtros{display:flex;gap:9px;align-items:end;flex-wrap:wrap;background:#fff;border:1px solid #d9e5ee;border-radius:10px;padding:12px;margin:12px 0}
+      #content .sgmb-filtros label{display:grid;gap:4px;font-size:11px;font-weight:700;color:#526c80;flex:1 1 180px}
+      #content .sgmb-filtros input,#content .sgmb-filtros select{width:100%;min-width:0;height:36px}
+      #content .sgmb-table-wrap{overflow:auto;max-height:62vh;background:#fff;border:1px solid #d9e5ee;border-radius:10px}
+      #content .sgmb-table{width:100%;border-collapse:collapse;min-width:1000px;font-size:12px}
+      #content .sgmb-table th{position:sticky;top:0;background:#edf3f8;color:#26465d;text-align:left;padding:10px;z-index:1}
+      #content .sgmb-table td{padding:8px 10px;border-top:1px solid #e7edf2;vertical-align:middle}
+      #content .sgmb-table td small{display:block;color:#718596;margin-top:2px;max-width:280px;white-space:normal}
+      #content .sgmb-table input{width:16px;height:16px}
+      #content .sgmb-selo{display:inline-block;padding:3px 7px;border-radius:20px;font-size:10px;font-weight:750;white-space:nowrap}
+      #content .sgmb-selo.livre{background:#e7f5ed;color:#176b43}
+      #content .sgmb-selo.vinculado{background:#fff2dc;color:#87550b}
+      #content .sgmb-footer{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+      #content .sgmb-gerar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#eef7fc;border:1px solid #c9dfed;border-radius:10px;padding:12px;margin:12px 0}
+      #content .sgmb-gerar button{min-height:38px}
+      #content .sgmb-muted{font-size:12px;color:#60788c}
+      @media(max-width:700px){#content .sgmb-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#content .sgmb-head h2{font-size:21px}}
+    </style>
+    <section class="sgmb-head"><div><span class="sectionlabel">GESTÃO OPERACIONAL</span><h2>Banco de OS</h2>
+      <p>Consulte todas as demandas ainda não concluídas. Filtre por localidade, prédio e oficina; selecione OS disponíveis e gere uma OT. A programação da data acontece exclusivamente no Kanban.</p></div></section>
+    <div class="sgmb-kpis">
+      <div class="sgmb-kpi"><b>${bancoOS.length}</b><span>OS abertas no Banco</span></div>
+      <div class="sgmb-kpi"><b>${registros.filter(x=>!x.item.work_order_id).length}</b><span>OS disponíveis para gerar OT</span></div>
+      <div class="sgmb-kpi"><b>${registros.filter(x=>!!x.item.work_order_id).length}</b><span>OS já vinculadas a OT</span></div>
+      <div class="sgmb-kpi"><b>${bancoSelecao.size}</b><span>OS selecionadas</span></div>
+    </div>
+    <div class="sgmb-filtros">
+      <label>Localidade<select data-sgmb-filter="site">${bancoOptions(sites,bancoFiltros.site,'localidades')}</select></label>
+      <label>Prédio / edificação<select data-sgmb-filter="building">${bancoOptions(buildings,bancoFiltros.building,'prédios')}</select></label>
+      <label>Oficina<select data-sgmb-filter="office">${bancoOptions(offices,bancoFiltros.office,'oficinas')}</select></label>
+      <label>Pesquisar OS / serviço<input type="search" data-sgmb-filter="q" value="${h(bancoFiltros.q)}" placeholder="Número da OS, serviço ou descrição"></label>
+      <button class="secondary" type="button" data-sgmb-clear>Limpar filtros</button>
+    </div>
+    <div class="sgmb-gerar">
+      <button class="action" type="button" data-sgmb-gerar ${podeGerar?'':'disabled'}>＋ Gerar nova OT (${bancoSelecao.size})</button>
+      <span class="sgmb-muted">${selecionadas.length ? (grupoCompativel ? `${selecionadas.length} OS selecionadas · ${h(grupo?.office)} · ${h(grupo?.building || grupo?.unit || grupo?.local)}` : 'Selecione OS de um mesmo prédio, oficina e equipe.') : 'Selecione uma ou mais OS disponíveis do mesmo prédio e oficina.'}</span>
+      ${!ehGestor()?'<span class="sgmb-muted">Somente o Gestor pode gerar novas OTs.</span>':''}
+      ${selecionadas.length && !['Equipe 1','Equipe 2'].includes(grupo?.team)?'<span class="sgmb-muted">A equipe do prédio precisa estar definida antes de gerar a OT.</span>':''}
+    </div>
+    <div class="sgmb-footer"><span class="sgmb-muted">Exibindo ${pagina.length} de ${filtrados.length} OS filtradas · ${disponiveis.length} disponíveis · ${vinculadas.length} vinculadas</span>
+      <span class="sgmb-muted">Página ${bancoFiltros.page+1} de ${pages}</span></div>
+    <div class="sgmb-table-wrap"><table class="sgmb-table"><thead><tr><th></th><th>OS</th><th>Prédio / localidade</th><th>Oficina / equipe</th><th>Serviço</th><th>GUT</th><th>Vínculo atual</th></tr></thead>
+      <tbody>${pagina.map(linha).join('') || '<tr><td colspan="7">Nenhuma OS encontrada com os filtros selecionados.</td></tr>'}</tbody></table></div>
+    <div class="sgmb-footer"><button class="secondary" type="button" data-sgmb-page="-1" ${bancoFiltros.page===0?'disabled':''}>← Anterior</button>
+      <span class="sgmb-muted">As OS vinculadas a OT permanecem visíveis, mas não podem ser selecionadas novamente.</span>
+      <button class="secondary" type="button" data-sgmb-page="1" ${bancoFiltros.page>=pages-1?'disabled':''}>Próxima →</button></div>`;
+  }
+  function renderBancoOS() {
+    const content = document.getElementById('content');
+    if (!content || tab !== 24) return;
+    content.innerHTML = bancoView();
+    const scope = document.getElementById('scope');
+    if (scope) scope.textContent = `${bancoOS.length} OS não concluídas · Banco de OS · Dados sincronizados com PostgreSQL`;
+  }
+  function instalarMenuBancoOS() {
+    const menu = document.querySelector('.nav-secondary');
+    if (!menu) return;
+    let button = menu.querySelector('[data-sgm-banco-menu]');
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button'; button.dataset.sgmBancoMenu = '1'; button.textContent = 'Banco de OS';
+      const kanban = menu.querySelector('[data-tab="22"]');
+      if (kanban) kanban.after(button); else menu.append(button);
+    }
+    button.classList.toggle('active', tab === 24);
+    if (tab === 24) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
+  }
+  const canTabBancoAnterior = v42CanTab;
+  v42CanTab = t => t === 24 || canTabBancoAnterior(t);
+  const renderBancoAnterior = render;
+  render = function(...args) {
+    if (tab === 24) {
+      const selecionada = tab; tab = 22;
+      const resultado = renderBancoAnterior.apply(this,args);
+      tab = selecionada;
+      instalarMenuBancoOS();
+      renderBancoOS();
+      return resultado;
+    }
+    const resultado = renderBancoAnterior.apply(this,args);
+    instalarMenuBancoOS();
+    return resultado;
+  };
+  document.addEventListener('click', ev => {
+    const menu = ev.target.closest?.('[data-sgm-banco-menu]');
+    if (menu) { ev.preventDefault(); ev.stopImmediatePropagation(); tab = 24; bancoFiltros.page = 0; render(); window.scrollTo(0,0); return; }
+    const checkbox = ev.target.closest?.('[data-sgmb-select]');
+    if (checkbox) {
+      const id = checkbox.dataset.sgmbSelect;
+      if (checkbox.checked) bancoSelecao.add(id); else bancoSelecao.delete(id);
+      renderBancoOS(); return;
+    }
+    const gerar = ev.target.closest?.('[data-sgmb-gerar]');
+    if (gerar) {
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      const indice = new Map((D.rows || []).map(r => [r.id,r]));
+      const selecionadas = [...bancoSelecao].map(id => indice.get(id)).filter(Boolean);
+      if (!ehGestor() || !selecionadas.length || selecionadas.length > 100) return;
+      const primeiro = selecionadas[0];
+      const mesmoGrupo = selecionadas.every(r =>
+        canonical(r.building || r.unit || r.local) === canonical(primeiro.building || primeiro.unit || primeiro.local) &&
+        canonical(r.office) === canonical(primeiro.office) && r.team === primeiro.team);
+      if (!mesmoGrupo || !['Equipe 1','Equipe 2'].includes(primeiro.team)) {
+        if (typeof v53Toast === 'function') v53Toast('Selecione OS de um mesmo prédio, oficina e equipe definida.');
+        return;
+      }
+      const ids = selecionadas.map(r=>r.id);
+      const local = String(primeiro.building || primeiro.unit || primeiro.local || 'Local sem especificação').trim().slice(0,240);
+      pendente = true;
+      informar('Criando OT no banco…', { processando: true });
+      enviar({ type: 'SGM_OP_GERAR_OT', propostas: [{
+        team: primeiro.team, office: primeiro.office, location_label: local,
+        title: `${primeiro.office} · ${local}`.slice(0,240), os_ids: ids
+      }] });
+      return;
+    }
+    const filtro = ev.target.closest?.('[data-sgmb-filter]');
+    if (filtro && filtro.tagName === 'SELECT') {
+      bancoFiltros[filtro.dataset.sgmbFilter] = filtro.value; bancoFiltros.page = 0; renderBancoOS(); return;
+    }
+    const limpar = ev.target.closest?.('[data-sgmb-clear]');
+    if (limpar) { Object.assign(bancoFiltros,{site:'',building:'',office:'',q:'',page:0}); renderBancoOS(); return; }
+    const pagina = ev.target.closest?.('[data-sgmb-page]');
+    if (pagina) { bancoFiltros.page = Math.max(0,bancoFiltros.page + Number(pagina.dataset.sgmbPage)); renderBancoOS(); }
+  }, true);
+  document.addEventListener('input', ev => {
+    const filtro = ev.target.closest?.('[data-sgmb-filter="q"]');
+    if (filtro) { bancoFiltros.q = filtro.value; bancoFiltros.page = 0; renderBancoOS(); }
+  });
+  document.addEventListener('change', ev => {
+    const filtro = ev.target.closest?.('[data-sgmb-filter]');
+    if (filtro && filtro.tagName === 'SELECT') { bancoFiltros[filtro.dataset.sgmbFilter] = filtro.value; bancoFiltros.page = 0; renderBancoOS(); }
+    const checkbox = ev.target.closest?.('[data-sgmb-select]');
+    if (checkbox) {
+      const id = checkbox.dataset.sgmbSelect;
+      if (checkbox.checked) bancoSelecao.add(id); else bancoSelecao.delete(id);
+      renderBancoOS();
+    }
+  });
 
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
