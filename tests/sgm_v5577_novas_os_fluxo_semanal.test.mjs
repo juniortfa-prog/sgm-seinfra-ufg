@@ -26,7 +26,7 @@ test('V55.77: Banco de OS exibe NOVA somente se não vinculada e permite filtro'
 });
 
 test('V55.77: programação semanal depende de confirmação e mantém OT pré-existente',()=>{
- assert.match(bridge,/dataSgmGerarSemana='1'/);
+ assert.match(bridge,/sgmGerarSemana='1'/);
  assert.match(bridge,/const previstas=previsoesCompartilhadas\(dias\)/);
  assert.match(bridge,/tipo==='existente'/);
  assert.match(bridge,/tipo==='nova'/);
