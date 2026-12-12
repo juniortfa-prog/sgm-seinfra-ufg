@@ -1001,7 +1001,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const usadas = Object.values(sdiRecords).flatMap(o => o.rows || []);
     const jobs = planoOriginal().all.map(x => ({
       dia: isoDay(calendarDate(x.start)), team: x.team, office: x.office, building: x.building,
-      osIds: x.r.filter(r => !isClosed(r) && !v543DeferredRefrig(r)).map(r => r.id),
+      osIds: x.r.filter(r => !isClosed(r) && !encerradas.has(r.id) &&
+        estados.get(r.id)?.os_state !== 'concluida' && !v543DeferredRefrig(r)).map(r => r.id),
     })).filter(j => !isClosedDay(j.dia));
     return montarPropostasOT(jobs, { dias, inicio: settings.start || '', hoje: hoje(), usadas });
   }
@@ -1195,15 +1196,23 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   function previsoesCompartilhadas(dias) {
     const datas = new Set(dias);
     const osParaOT = new Map(), comRoteiro = new Set();
-    for (const ot of Object.values(sdiRecords)) for (const id of ot.rows || []) osParaOT.set(id, ot.id);
-    for (const rota of v42State.routes || []) for (const item of rota.items || []) comRoteiro.add(item.otId);
+    const agora = hoje();
+    // A programação sugerida nunca recria serviços encerrados ou concluídos no banco.
+    // OT de roteiro vencido permanece na fila nativa "A programar", não vira proposta nova.
+    const resolvida = id => encerradas.has(id) || estados.get(id)?.os_state === 'concluida';
+    for (const ot of Object.values(sdiRecords))
+      if (itens.get(ot.id)?.state !== 'cancelada')
+        for (const id of ot.rows || []) osParaOT.set(id, ot.id);
+    for (const rota of v42State.routes || [])
+      for (const item of rota.items || []) comRoteiro.add(item.otId);
     const propostas = [], existentes = new Map(), vistos = new Set();
     for (const job of planoOriginal().all || []) {
       const dia = isoDay(calendarDate(job.start));
-      if (!datas.has(dia) || isClosedDay(dia)) continue;
+      // Datas anteriores são histórico, nunca novos comandos de programação.
+      if (!datas.has(dia) || dia < agora || isClosedDay(dia)) continue;
       const novos = [];
       for (const os of job.r || []) {
-        if (isClosed(os) || v543DeferredRefrig(os) || vistos.has(os.id)) continue;
+        if (isClosed(os) || resolvida(os.id) || v543DeferredRefrig(os) || vistos.has(os.id)) continue;
         vistos.add(os.id);
         const otId = osParaOT.get(os.id);
         if (otId) {
@@ -1280,6 +1289,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       barra.append(nota);
     }
     for (const dia of days) {
+      if (dia < hoje()) continue;
       const col=document.querySelector('.v545-column[data-v545-drop="'+dia+'"] .v545-column-body');
       if (!col || col.querySelector('.sgm-previsoes-dia')) continue;
       const propostas=previstas.filter(p=>p.dia===dia && (!v545Team||p.team===v545Team) && (!v545Office||p.office===v545Office));
@@ -1311,6 +1321,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if(!botao || tab!==22 || pendente || !ehGestor())return;
     ev.preventDefault();ev.stopImmediatePropagation();
     const dias=v545Dates(),hojeISO=hoje();
+    if(dias[4]<hojeISO){informar('Esta semana já passou. Consulte o histórico e programe as OT pendentes nas semanas futuras.');return;}
     const lista=previsoesCompartilhadas(dias).filter(p=>p.dia>=hojeISO &&
       (!v545Team||p.team===v545Team) && (!v545Office||p.office===v545Office));
     if(!lista.length){informar('Não há novas propostas para esta semana.');return;}
@@ -1550,7 +1561,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     v42Banner = () => '<div class="v42-notice"><span class="v42-badge">OPERAÇÃO · BANCO</span><span>OT e roteiros vêm do PostgreSQL. Mudanças são gravadas para todos, conforme o seu perfil.</span></div>';
     const primeira = !instalado;
     instalado = true;
-    if (primeira) tab = ABA_INICIAL[papelRotulo] ?? 8;   // V55.31/32: gestor e supervisor no Resumo do plano
+    if (primeira) {
+      tab = ABA_INICIAL[papelRotulo] ?? 8;
+      // No primeiro acesso, abrir a semana operacional, não a escala de dias já encerrados.
+      const hojeISO = hoje();
+      const base = v545Base();
+      const referencia = [0,6].includes(weekday(hojeISO)) ? deslocarDia(inicioDaSemana(hojeISO),7) : inicioDaSemana(hojeISO);
+      v545Week = Math.max(0, Math.round((Date.parse(referencia+'T12:00:00Z')-Date.parse(base+'T12:00:00Z'))/604800000));
+    }
     pendente = false;
     render();
     decorarKanban();
