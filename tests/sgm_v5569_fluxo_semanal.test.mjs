@@ -8,7 +8,7 @@ const report=readFileSync(new URL('../src/sgm_relatorio_ui.mjs',import.meta.url)
 const html=readFileSync(new URL('../referencia/SGM_V55_14_interface_sem_dados.html',import.meta.url),'utf8');
 
 test('V55.75: Planejamento mantém organização V55.74 e inclui Banco de OS',()=>{
-  assert.match(html,/items:\[\[0,'Mobilização'\],\[22,'Kanban'\],\[12,'Calendário'\],\[9,'Semanal OT'\],\[14,'Viagens'\]\]/);
+  assert.match(html,/items:\[\[0,'Mobilização'\],\[22,'Kanban'\],\[24,'Banco de OS'\],\[12,'Calendário'\],\[9,'Semanal OT'\],\[14,'Viagens'\]\]/);
   assert.match(html,/label:'Cadastramento',first:4,items:\[\[4,'Profissionais'\],\[5,'Por edifício'\]\]/);
 });
 test('V55.69: Semanal OT é somente consulta e abre relatório com filtros',()=>{
