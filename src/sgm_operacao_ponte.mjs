@@ -153,6 +153,20 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgm-op-status[data-processando="true"]{background:#fff5d9}
     #content .sgm-op-gerar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0;padding:10px 12px;border:1px solid #c9d8e4;border-radius:8px;background:#f6fafc;font-size:12.5px;color:#203c52}
     #content .sgm-op-gerar b{color:#0b4f7a}
+    #content .sgm-semanal-filtros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+    #content .sgm-semanal-filtros label{display:grid;gap:4px;font-size:12px;font-weight:650}
+    #content .sgm-semanal-filtros select{width:100%}
+    #content .sgm-semanal-grade{display:grid;grid-template-columns:repeat(5,minmax(170px,1fr));gap:8px;overflow-x:auto;margin:12px 0}
+    #content .sgm-semanal-dia{border:1px solid #dbe5ef;border-radius:8px;background:#f3f7fb;min-width:170px;padding:8px}
+    #content .sgm-semanal-dia header{display:flex;justify-content:space-between;gap:5px;margin:0 0 8px;padding-bottom:7px;border-bottom:1px solid #dbe5ef}
+    #content .sgm-semanal-card{display:grid;gap:5px;border:1px solid #dbe5ef;border-radius:7px;background:#fff;padding:9px;margin-bottom:8px;font-size:12px}
+    #content .sgm-semanal-card small{font-size:11px;color:#536b7e}
+    #content .sgm-semanal-card ul{margin:4px 0;padding-left:17px}
+    #content .sgm-aprovar-semana{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+    #content .sgm-aprovar-semana .sub{margin:4px 0 0}
+    #content .sgm-dia-foco{outline:3px solid #0067ac;outline-offset:2px}
+    @media(max-width:850px){#content .sgm-semanal-filtros{grid-template-columns:1fr}#content .sgm-aprovar-semana{flex-wrap:wrap}}
+
     #content .sgm-horizonte{flex:1 1 100%;display:grid;gap:7px;min-width:0;margin-top:4px}
     #content .sgm-horizonte-tabela{width:100%;border-collapse:collapse;background:#fff;font-size:12px}
     #content .sgm-horizonte-tabela th,#content .sgm-horizonte-tabela td{border:1px solid #d4e3ef;padding:7px 9px;text-align:left}
@@ -1152,9 +1166,130 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
   }
 
+
+  // V55.69 — Semanal OT é somente leitura e reflete os roteiros registrados.
+  let semanalInicio = '', semanalEquipe = '', semanalOficina = '';
+  const inicioDaSemana = dia => {
+    const d = new Date(dia + 'T12:00:00Z');
+    if (!Number.isFinite(d.getTime())) return '';
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0,10);
+  };
+  const deslocarDia = (dia, n) => {
+    const d = new Date(dia + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0,10);
+  };
+  const semanasDisponiveis = () => {
+    const atual = inicioDaSemana(hoje());
+    const semanas = new Set((v42State.routes || []).map(r => inicioDaSemana(r.date)).filter(Boolean));
+    for (let n = -4; n <= 12; n++) semanas.add(deslocarDia(atual, 7*n));
+    return [...semanas].sort();
+  };
+  function conteudoSemanal() {
+    const semanas = semanasDisponiveis();
+    if (!semanas.includes(semanalInicio)) semanalInicio = inicioDaSemana(hoje());
+    const todas = (v42State.routes || []).filter(r=>r.date >= semanalInicio && r.date <= deslocarDia(semanalInicio,4));
+    const oficinas = [...new Set((v42State.routes || []).map(r => r.office).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    const filtradas = todas.filter(r=>(!semanalEquipe || r.team===semanalEquipe) && (!semanalOficina || r.office===semanalOficina));
+    const dias = Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i));
+    const nomes = ['Segunda','Terça','Quarta','Quinta','Sexta'];
+    const opcoes = semanas.map(x=>'<option value="'+esc(x)+'" '+(x===semanalInicio?'selected':'')+'>'+esc(dt(x))+' a '+esc(dt(deslocarDia(x,4)))+'</option>').join('');
+    const equipeOpts = ['', 'Equipe 1','Equipe 2'].map(x=>'<option value="'+esc(x)+'" '+(x===semanalEquipe?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
+    const oficinaOpts = ['',...oficinas].map(x=>'<option value="'+esc(x)+'" '+(x===semanalOficina?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
+    const diasHTML = dias.map((dia,i)=>{
+      const rotas = filtradas.filter(r=>r.date===dia);
+      const cartoes = rotas.flatMap(r=>(r.items || []).map(it=>{
+        const ot = sdiRecords[it.otId]; if(!ot) return '';
+        const os = (ot.rows || []).map(id=>D.rows.find(x=>x.id===id)).filter(Boolean);
+        const osHtml = os.map(x=>'<li>OS '+esc(x.req || x.id)+' · '+esc(x.service || x.desc || 'Serviço')+'</li>').join('');
+        const item = itens.get(it.otId);
+        const status = r.review === 'Aprovado' ? 'Roteiro aprovado' : 'Aguardando aprovação';
+        const identificador = rotulos.get(String(it.otId).toLowerCase()) || ('OT-'+String(it.otId).slice(0,8).toUpperCase());
+        return '<article class="sgm-semanal-card"><b>'+esc(identificador)+'</b><small>'+esc(r.team)+' · '+esc(r.office)+'</small><strong>'+esc(ot.building || ot.site || 'Local não informado')+'</strong><small>'+esc(it.start || 'Horário não definido')+(it.end?'–'+esc(it.end):'')+' · '+status+'</small><small>'+os.length+' OS vinculada(s) · '+esc(item?.state || 'programada')+'</small><details><summary>Consultar OS</summary><ul>'+osHtml+'</ul></details></article>';
+      }));
+      return '<section class="sgm-semanal-dia"><header><b>'+nomes[i]+'</b><small>'+esc(dt(dia))+' · '+cartoes.filter(Boolean).length+' OT</small></header>'+(cartoes.filter(Boolean).join('') || '<p class="sub">Sem OT em roteiro.</p>')+'</section>';
+    }).join('');
+    const nOT = filtradas.reduce((n,r)=>n+(r.items?.length||0),0);
+    const nAprovadas = filtradas.filter(r=>r.review==='Aprovado').length;
+    return '<section id="sgm-semanal-ot" class="panel" aria-label="Semanal OT, consulta de programação">'+
+      '<div class="row space"><div><h2>Semanal OT</h2><p class="sub">Consulta da programação gravada no PostgreSQL. Ajustes somente no Kanban.</p></div><button type="button" class="action" data-sgm-semanal-pdf>Gerar PDF</button></div>'+
+      '<div class="sgm-semanal-filtros"><label>Semana<select data-sgm-semanal-semana>'+opcoes+'</select></label><label>Equipe<select data-sgm-semanal-equipe>'+equipeOpts+'</select></label><label>Oficina<select data-sgm-semanal-oficina>'+oficinaOpts+'</select></label></div>'+
+      '<p class="sub">'+nOT+' OT em roteiros · '+filtradas.length+' roteiros · '+nAprovadas+' aprovados. Sem edição ou aprovação nesta página.</p>'+
+      '<div class="sgm-semanal-grade">'+diasHTML+'</div>'+
+      '<p class="sub">Esta visão mostra os roteiros efetivamente registrados. Datas sugeridas e OT ainda sem roteiro não são tratadas como programação confirmada.</p></section>';
+  }
+  function decorarSemanalOT() {
+    if (tab !== 9) return;
+    const alvo = document.getElementById('content');
+    if (!alvo || alvo.querySelector('#sgm-semanal-ot')) return;
+    alvo.innerHTML = conteudoSemanal();
+  }
+  function decorarAprovacaoCalendario() {
+    if (tab !== 12) return;
+    const alvo = document.getElementById('content');
+    if (!alvo || alvo.querySelector('#sgm-aprovar-semana')) return;
+    const dia = (typeof monthlySelected === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(monthlySelected)) ? monthlySelected : hoje();
+    const inicio = inicioDaSemana(dia),fim = deslocarDia(inicio,4);
+    const rotas = (v42State.routes || []).filter(r=>r.date >= inicio && r.date <= fim && (r.items || []).length);
+    const pend = rotas.filter(r=>r.review!=='Aprovado');
+    const autorizado = (papelRotulo === 'Gestor' || papelRotulo === 'Supervisor') && !semAprov;
+    const barra = document.createElement('section'); barra.id='sgm-aprovar-semana';barra.className='panel sgm-aprovar-semana';
+    barra.innerHTML='<div><strong>Semana de '+esc(dt(inicio))+' a '+esc(dt(fim))+'</strong><p class="sub">'+rotas.length+' roteiros · '+pend.length+' aguardando aprovação. A programação é alterada no Kanban.</p></div>'+
+      '<button type="button" class="action" data-sgm-aprovar-semana="'+esc(inicio)+'" '+(!autorizado||!pend.length?'disabled':'')+'>'+
+      (pend.length ? 'Aprovar semana' : 'Semana sem pendências')+'</button>';
+    const calendar = alvo.querySelector('.monthGridSection');
+    if (calendar) calendar.before(barra); else alvo.prepend(barra);
+  }
+  function decorarPlanejamento() {
+    decorarSemanalOT();
+    decorarAprovacaoCalendario();
+  }
+  document.addEventListener('change', ev=>{
+    const e = ev.target;
+    if (tab!==9 || !e?.dataset) return;
+    if (e.dataset.sgmSemanalSemana !== undefined) semanalInicio=e.value;
+    else if (e.dataset.sgmSemanalEquipe !== undefined) semanalEquipe=e.value;
+    else if (e.dataset.sgmSemanalOficina !== undefined) semanalOficina=e.value;
+    else return;
+    const painel = document.getElementById('sgm-semanal-ot');
+    if (painel) painel.outerHTML=conteudoSemanal();
+  }, true);
+  document.addEventListener('click', async ev=>{
+    const e=ev.target.closest?.('button');if(!e)return;
+    if (e.dataset.sgmSemanalPdf !== undefined && tab===9){
+      ev.preventDefault();ev.stopImmediatePropagation();
+      enviar({type:'SGM_OP_RELATORIO_SEMANAL',segunda:semanalInicio,equipe:semanalEquipe,oficina:semanalOficina});
+      return;
+    }
+    if(e.dataset.sgmAprovarSemana && tab===12){
+      ev.preventDefault();ev.stopImmediatePropagation();
+      const semana=e.dataset.sgmAprovarSemana;
+      const ok = typeof uiConfirm==='function'
+        ? await uiConfirm('Aprovar todos os roteiros pendentes de '+dt(semana)+' a '+dt(deslocarDia(semana,4))+'?')
+        : confirm('Aprovar os roteiros pendentes desta semana?');
+      if (!ok) return;
+      e.disabled=true;
+      enviar({type:'SGM_OP_APROVAR_SEMANA',segunda:semana});
+      return;
+    }
+    if(tab===12 && (e.dataset.monthDay || e.hasAttribute('data-month-day'))){
+      ev.preventDefault();ev.stopImmediatePropagation();
+      const dia=e.dataset.monthDay;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return;
+      const base=v545Base();
+      v545Week=Math.round((Date.parse(inicioDaSemana(dia)+'T12:00:00Z')-Date.parse(base+'T12:00:00Z'))/604800000);
+      tab=22; render();
+      const alvo=document.querySelector('.v545-column[data-v545-drop="'+dia+'"]');
+      if(alvo){alvo.classList.add('sgm-dia-foco');alvo.scrollIntoView({block:'nearest',inline:'center'});}
+      return;
+    }
+  }, true);
+
   function decorarKanban() {
     trocarRotulos();
     decorarPreprogramacao();
+    decorarPlanejamento();
     if (tab !== 22) return;
     const shell = document.querySelector('#content .v545-shell');
     if (!shell) return;
@@ -2376,6 +2511,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
+    !!el.closest('[data-sgm-semanal-pdf],[data-sgm-aprovar-semana]') ||
     !!el.closest('[data-month-day],#monthPrev,#monthNext,#monthToday,#monthStart,#agendaPrev,#agendaNext') ||
     !!el.closest('[data-v42-goto],[data-v545-week],[data-v545-search],[data-v545-more],[data-v545-open-daily]') ||
     !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],.v33-modal [data-v]') ||
