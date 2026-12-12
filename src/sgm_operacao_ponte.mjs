@@ -1441,17 +1441,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       enviar({type:'SGM_OP_APROVAR_SEMANA',segunda:semana});
       return;
     }
-    if(tab===12 && (e.dataset.monthDay || e.hasAttribute('data-month-day'))){
-      ev.preventDefault();ev.stopImmediatePropagation();
-      const dia=e.dataset.monthDay;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return;
-      const base=v545Base();
-      v545Week=Math.round((Date.parse(inicioDaSemana(dia)+'T12:00:00Z')-Date.parse(base+'T12:00:00Z'))/604800000);
-      tab=22; render();
-      const alvo=document.querySelector('.v545-column[data-v545-drop="'+dia+'"]');
-      if(alvo){alvo.classList.add('sgm-dia-foco');alvo.scrollIntoView({block:'nearest',inline:'center'});}
-      return;
-    }
+    // O clique em um dia do Calendário pertence à função nativa
+    // monthlyCalendar(): seleciona monthlySelected e atualiza os painéis do dia.
+    // Não redirecionar automaticamente ao Kanban; existe botão dedicado.
+    if (tab === 12 && e.hasAttribute('data-month-day')) return;
   }, true);
 
   function decorarKanban() {
