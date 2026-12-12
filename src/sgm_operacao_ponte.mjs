@@ -2254,7 +2254,18 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   function renderBancoOS() {
     const content = document.getElementById('content');
     if (!content || tab !== 24) return;
+    const active = document.activeElement;
+    const searchActive = active?.matches?.('[data-sgmb-filter="q"]');
+    const selectionStart = searchActive ? active.selectionStart : null;
+    const selectionEnd = searchActive ? active.selectionEnd : null;
     content.innerHTML = bancoView();
+    if (searchActive) {
+      const next = content.querySelector('[data-sgmb-filter="q"]');
+      next?.focus({ preventScroll: true });
+      if (next && selectionStart != null && selectionEnd != null) {
+        try { next.setSelectionRange(selectionStart, selectionEnd); } catch {}
+      }
+    }
     const scope = document.getElementById('scope');
     if (scope) scope.textContent = `${bancoOS.length} OS não concluídas · Banco de OS · Dados sincronizados com PostgreSQL`;
   }
@@ -2329,6 +2340,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const pagina = ev.target.closest?.('[data-sgmb-page]');
     if (pagina) { ev.preventDefault(); ev.stopImmediatePropagation(); bancoFiltros.page = Math.max(0,bancoFiltros.page + Number(pagina.dataset.sgmbPage)); renderBancoOS(); }
   }, true);
+  document.addEventListener('input', ev => {
+    const filtro = ev.target.closest?.('[data-sgmb-filter="q"]');
+    if (!filtro) return;
+    bancoFiltros.q = filtro.value;
+    bancoFiltros.page = 0;
+    renderBancoOS();
+  });
   document.addEventListener('change', ev => {
     const filtro = ev.target.closest?.('[data-sgmb-filter]');
     if (filtro) { bancoFiltros[filtro.dataset.sgmbFilter] = filtro.value; bancoFiltros.page = 0; renderBancoOS(); }
