@@ -2366,6 +2366,35 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       if (top) top.append(badge);
       cell.title = cell.title + ' · ' + badge.textContent;
     }
+    // A seção de capacidade é uma estimativa. Exibir nela também um resumo
+    // OFICIAL por oficina, para que toda OT programada esteja visível no mesmo
+    // painel, sem transformar estimativas de profissionais em alocações reais.
+    const capacidade = layout.querySelector('.monthDetails');
+    if (capacidade && !capacidade.querySelector('[data-sgm-ots-por-oficina]')) {
+      const grupos = new Map();
+      for (const ot of ots) {
+        const chave = [ot.equipe || 'Equipe não informada', ot.oficina || 'Oficina não informada'].join(' | ');
+        const grupo = grupos.get(chave) || { equipe: ot.equipe, oficina: ot.oficina, ots: [], os: 0 };
+        grupo.ots.push(ot);
+        grupo.os += Number(ot.os_count) || ot.os_ids?.length || 0;
+        grupos.set(chave, grupo);
+      }
+      const resumo = document.createElement('div');
+      resumo.dataset.sgmOtsPorOficina = '1';
+      resumo.style.cssText = 'margin:14px 0;padding:13px;background:#eef7fc;border:1px solid #b9d8e9;border-radius:10px';
+      resumo.innerHTML = `<div style="font-weight:800;color:#075f95;margin-bottom:8px">Programação oficial por equipe e oficina · ${h(dt(dia))}</div>
+        <div style="font-size:12px;color:#47677c;margin-bottom:9px">Dados das OT gravadas no PostgreSQL, diferentes da simulação de profissionais e frentes abaixo.</div>
+        ${grupos.size ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px">
+          ${[...grupos.values()].sort((a,b)=>(a.equipe||'').localeCompare(b.equipe||'')||(a.oficina||'').localeCompare(b.oficina||'')).map(g=>`
+          <div style="border:1px solid #d6e7ef;background:white;border-radius:8px;padding:9px">
+            <b style="display:block;color:#173e58">${h(g.equipe)} · ${h(g.oficina)}</b>
+            <div style="font-size:12px;margin:5px 0"><strong>${g.ots.length} OT</strong> · <strong>${g.os} OS</strong> programadas</div>
+            ${g.ots.map(o=>`<div style="font-size:11px;padding-top:5px;border-top:1px solid #e7eff4"><b>${h(curto('OT',o.work_order_id))}</b> · ${h(o.location_label || o.title || 'Local não identificado')}</div>`).join('')}
+          </div>`).join('')}</div>`
+          : '<div style="font-size:12px;color:#60788c">Nenhuma OT oficialmente programada neste dia.</div>'}`;
+      const titulo = capacidade.querySelector('h3');
+      if (titulo) titulo.after(resumo); else capacidade.prepend(resumo);
+    }
     const legacy = layout.querySelector('h3');
     if (legacy && /^Atuação em/.test(legacy.textContent)) legacy.textContent = 'Simulação de capacidade · ' + dt(dia);
     const avisoLegado = content.querySelector('.monthLegend small');
