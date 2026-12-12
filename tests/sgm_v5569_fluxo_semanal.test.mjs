@@ -7,7 +7,7 @@ const host=readFileSync(new URL('../src/sgm_operacao.mjs',import.meta.url),'utf8
 const report=readFileSync(new URL('../src/sgm_relatorio_ui.mjs',import.meta.url),'utf8');
 const html=readFileSync(new URL('../referencia/SGM_V55_14_interface_sem_dados.html',import.meta.url),'utf8');
 
-test('V55.69: Planejamento apresenta cinco menus e Cadastramento separado',()=>{
+test('V55.75: Planejamento mantém organização V55.74 e inclui Banco de OS',()=>{
   assert.match(html,/items:\[\[0,'Mobilização'\],\[22,'Kanban'\],\[12,'Calendário'\],\[9,'Semanal OT'\],\[14,'Viagens'\]\]/);
   assert.match(html,/label:'Cadastramento',first:4,items:\[\[4,'Profissionais'\],\[5,'Por edifício'\]\]/);
 });
