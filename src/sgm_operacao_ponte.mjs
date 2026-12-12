@@ -1212,7 +1212,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
           if (!existentes.has(otId)) existentes.set(otId, { tipo:'existente', dia, otId, team:ot.team, office:ot.office, building:ot.building, osIds:ot.rows || [] });
         } else novos.push(os.id);
       }
-      if (novos.length) propostas.push({tipo:'nova',dia,team:job.team,office:job.office,building:job.building,osIds:novos});
+      for(let i=0;i<novos.length;i+=100) propostas.push({tipo:'nova',dia,team:job.team,office:job.office,building:job.building,osIds:novos.slice(i,i+100)});
     }
     return [...existentes.values(),...propostas];
   }
@@ -1240,10 +1240,15 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         const identificador = rotulos.get(String(it.otId).toLowerCase()) || ('OT-'+String(it.otId).slice(0,8).toUpperCase());
         return '<article class="sgm-semanal-card"><b>'+esc(identificador)+'</b><small>'+esc(r.team)+' · '+esc(r.office)+'</small><strong>'+esc(ot.building || ot.site || 'Local não informado')+'</strong><small>'+esc(it.start || 'Horário não definido')+(it.end?'–'+esc(it.end):'')+' · '+status+'</small><small>'+os.length+' OS vinculada(s) · '+esc(item?.state || 'programada')+'</small><details><summary>Consultar OS</summary><ul>'+osHtml+'</ul></details></article>';
       }));
-      const sugestoes = previstas.filter(p=>p.dia===dia).map(p=>
-        '<article class="sgm-semanal-card sgm-proposta"><b>'+(p.tipo==='existente'?'OT existente a programar':'OS previstas · formar OT')+'</b>'+
+      const sugestoes = previstas.filter(p=>p.dia===dia).map(p=>{
+        const rows = p.osIds.map(id=>D.rows.find(r=>r.id===id)).filter(Boolean);
+        const itensOS = rows.map(r=>'<li>OS '+esc(r.req||r.id)+' · '+esc(r.service||r.desc||'Serviço')+'</li>').join('');
+        return '<article class="sgm-semanal-card sgm-proposta"><b>'+(p.tipo==='existente'?'OT existente a programar':'OS previstas · formar OT')+'</b>'+
         '<small>'+esc(p.team)+' · '+esc(p.office)+'</small><strong>'+esc(p.building||'Local a conferir')+'</strong>'+
-        '<small>'+p.osIds.length+' OS · previsão ainda não confirmada</small><p class="sub">Para alterar ou confirmar, acesse o Kanban.</p></article>').join('');
+        '<small>'+p.osIds.length+' OS · previsão ainda não confirmada</small>'+
+        '<details><summary>Consultar OS</summary><ul>'+itensOS+'</ul></details>'+
+        '<p class="sub">Para alterar ou confirmar, acesse o Kanban.</p></article>';
+      }).join('');
       return '<section class="sgm-semanal-dia"><header><b>'+nomes[i]+'</b><small>'+esc(dt(dia))+' · '+cartoes.filter(Boolean).length+' OT em roteiro · '+previstas.filter(p=>p.dia===dia).length+' propostas</small></header>'+
         (cartoes.filter(Boolean).join('')+sugestoes || '<p class="sub">Sem serviços previstos.</p>')+'</section>';
     }).join('');
@@ -1312,7 +1317,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     ev.preventDefault();ev.stopImmediatePropagation();
     if(botao.dataset.sgmPreverOt){
       const id=botao.dataset.sgmPreverOt;
-      v545Editing=id+'|';render();
+      v545Search=id;v545ShowAll=true;v545Editing=id+'|';render();
       document.querySelector('[data-v545-form="'+id+'"]')?.scrollIntoView({block:'nearest'});
     } else if(botao.dataset.sgmPreverDados && ehGestor()) {
       let proposta;try{proposta=JSON.parse(botao.dataset.sgmPreverDados)}catch{return}
