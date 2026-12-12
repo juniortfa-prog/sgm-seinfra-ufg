@@ -1328,7 +1328,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if(tab!==22 || pendente || !ehGestor())return;
     const dias=v545Dates();
     const segunda=dias[0];
-    if(dias.some(d=>d<hoje())) {informar('Selecione uma semana futura completa para gerar a programação.',{erro:true});return;}
+    if(dias[4]<hoje()) {informar('Não é permitido gerar programação de uma semana encerrada.',{erro:true});return;}
     const previstas=previsoesCompartilhadas(dias);
     const novas=[],existentes=[];
     const osVistos=new Set(),otVistas=new Set();
