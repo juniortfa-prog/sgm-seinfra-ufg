@@ -1059,67 +1059,40 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
 
   function painelHorizonte(dados) {
-    const quadro = document.createElement('div');
-    quadro.className = 'sgm-horizonte';
-    quadro.setAttribute('aria-label', 'Planejamento antecipado de quatro semanas');
-    const titulo = document.createElement('strong');
-    titulo.textContent = 'Planejamento antecipado · propostas e programação registrada';
+    const quadro=document.createElement('div');
+    quadro.className='sgm-horizonte';
+    quadro.setAttribute('aria-label','Programação semanal existente e fila de pendências');
+    const titulo=document.createElement('strong');
+    titulo.textContent='Visão por semana · OT já registradas no PostgreSQL';
     quadro.append(titulo);
-    const tabela = document.createElement('table');
-    tabela.className = 'sgm-horizonte-tabela';
-    const cabecalho = document.createElement('thead');
-    cabecalho.innerHTML = '<tr><th>Semana</th><th>OT em roteiros</th><th>OT existentes a programar</th><th>Novas OT propostas</th><th>Ação</th></tr>';
+    const tabela=document.createElement('table');
+    tabela.className='sgm-horizonte-tabela';
+    const cabecalho=document.createElement('thead');
+    cabecalho.innerHTML='<tr><th>Semana</th><th>OT programadas</th><th>Fila A programar</th><th>Ação</th></tr>';
     tabela.append(cabecalho);
-    const corpo = document.createElement('tbody');
-    for (const semana of dados.semanas) {
-      const linha = document.createElement('tr');
-      const td = valor => { const cel = document.createElement('td'); cel.textContent = String(valor); linha.append(cel); };
-      td(dt(semana.inicio) + ' a ' + dt(semana.fim));
-      td(semana.agendadas.size + ' OT em roteiro(s)');
-      td(semana.sugeridas.length + ' aguardando data/roteiro');
-      td(semana.novas.length + ' proposta(s) sem OT');
-      const acao = document.createElement('td');
-      const abrir = document.createElement('button');
-      abrir.type = 'button'; abrir.className = 'secondary';
-      abrir.dataset.sgmHorizonteSemana = semana.inicio;
-      abrir.textContent = 'Ver no Kanban';
-      acao.append(abrir); linha.append(acao);
-      corpo.append(linha);
+    const corpo=document.createElement('tbody');
+    const hojeISO=hoje();
+    const fila=Object.values(sdiRecords).filter(o => {
+      const info=itens.get(o.id);
+      return !o.validatedAt && v53OTActiveCount(o)>0 && info &&
+        !['cancelada','concluida'].includes(info.state) &&
+        !rotasVisiveis.some(r=>r.date>=hojeISO&&r.items?.some(it=>it.otId===o.id));
+    }).length;
+    for(const semana of dados.semanas) {
+      const linha=document.createElement('tr');
+      const td=t=>{const x=document.createElement('td');x.textContent=String(t);linha.append(x);};
+      td(dt(semana.inicio)+' a '+dt(semana.fim));
+      td(semana.agendadas.size+' OT com data definida');
+      td(fila+' OT pendentes disponíveis');
+      const acao=document.createElement('td');
+      const abrir=document.createElement('button');
+      abrir.type='button';abrir.className='secondary';
+      abrir.dataset.sgmHorizonteSemana=semana.inicio;abrir.textContent='Abrir semana';
+      acao.append(abrir);linha.append(acao);corpo.append(linha);
     }
-    tabela.append(corpo); quadro.append(tabela);
-    for (const semana of dados.semanas) {
-      if (!semana.sugeridas.length && !semana.novas.length) continue;
-      const detalhe = document.createElement('details');
-      const sumario = document.createElement('summary');
-      sumario.textContent = dt(semana.inicio) + ' a ' + dt(semana.fim)
-        + ' · ' + semana.sugeridas.length + ' OT existente(s) a programar e '
-        + semana.novas.length + ' nova(s) OT proposta(s)';
-      detalhe.append(sumario);
-      const lista = document.createElement('ul');
-      for (const ot of semana.sugeridas.slice(0, 25)) {
-        const item = document.createElement('li');
-        item.textContent = 'OT existente ' + String(ot.id).slice(0, 8).toUpperCase()
-          + ' · ' + ot.team + ' / ' + ot.office + ' · sugestão ' + dt(ot.dia)
-          + ' (ainda sem roteiro futuro)';
-        lista.append(item);
-      }
-      for (const nova of semana.novas.slice(0, 25)) {
-        const item = document.createElement('li');
-        item.textContent = 'Nova OT proposta · ' + nova.team + ' / ' + nova.office
-          + ' · ' + dt(nova.planned_for) + ' · ' + nova.os_ids.length + ' OS · ' + nova.location_label;
-        lista.append(item);
-      }
-      const omitidas = Math.max(0, semana.sugeridas.length - 25) + Math.max(0, semana.novas.length - 25);
-      if (omitidas) {
-        const item = document.createElement('li');
-        item.textContent = 'Mais ' + omitidas + ' propostas neste período.';
-        lista.append(item);
-      }
-      detalhe.append(lista); quadro.append(detalhe);
-    }
-    const nota = document.createElement('small');
-    nota.textContent = 'Em roteiro = OT registrada nessa semana, inclusive dias passados. A programar = OT pendente sem roteiro futuro (data apenas sugerida). Nova OT = proposta ainda não gravada. A confirmação do gestor é obrigatória; nenhuma proposta é salva automaticamente.'
-      + (dados.semData ? ' Há ainda ' + dados.semData + ' OT existente(s) sem data sugerida nesse horizonte, disponíveis na fila A programar.' : '');
+    tabela.append(corpo);quadro.append(tabela);
+    const nota=document.createElement('small');
+    nota.textContent='A coluna A programar é permanente: OTs com saldo não concluído e sem data futura continuam disponíveis ao mudar a semana. Abrir semana não cria nem duplica OTs. Arraste as OTs existentes para o dia desejado; novas OTs são formadas exclusivamente no Banco de OS.';
     quadro.append(nota);
     return quadro;
   }
