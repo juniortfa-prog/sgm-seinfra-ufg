@@ -1307,23 +1307,28 @@ document.addEventListener('toggle',e=>{
   try{localStorage.setItem('seinfra_v38_fold_'+d.dataset.seinfraFold,d.open?'1':'0')}catch(_){}
 },true);
 const note=(t,w=false)=>`<div class="note ${w?'warn':''}">${t}</div>`;
-const tabs=['Planejamento das equipes','Diagnóstico geral','Demandas por local e oficina','OS e prioridades (GUT)','Profissionais e capacidade','Atendimento por edifício','OS sem local informado','Critérios e configurações','Resumo do plano','Semanal OT','Acompanhamento da Execução','Resultados da manutenção','Calendário mensal','Refrigeração','Viagens e campi externos','Ordens de trabalho','Manual do sistema','Agenda diária por frente','Minhas ordens de trabalho','Administração','Central de pendências','Fluxos de trabalho','Kanban semanal','Áreas e vistorias'];let tab=8,page=0,revOnly=false;const defaults={period:'24',div:'Predial',team:'',site:'',office:'',priority:'',status:'',category:'',q:'',archiveView:'normal'};let F={...defaults};let settings={lunch:1,productivity:75,reserve:0,start:'2026-12-01',mult:1};const roleMap={'Elétrica':'eletricista seinfra','Hidráulica':'encanador','Alvenaria':'pedreiro','Marcenaria':'marceneiro','Serralheria':'serralheiro','Pintura/Gesso':'pintor'};let caps={};for(let team of ['Equipe 1','Equipe 2'])for(let [office,role] of Object.entries(roleMap)){let qty=D.staff.find(x=>x.team===team&&x.role===role)?.count||0;caps[team+'|'+office]={qty,front:office==='Elétrica'?2:1}}// A refrigeração tem duas equipes distintas e capacidade A CONFIRMAR.
+const tabs=['Planejamento das equipes','Diagnóstico geral','Demandas por local e oficina','OS e prioridades (GUT)','Profissionais e capacidade','Atendimento por edifício','OS sem local informado','Critérios e configurações','Resumo do plano','Semanal OT','Acompanhamento da Execução','Resultados da manutenção','Calendário mensal','Refrigeração','Viagens e campi externos','Ordens de trabalho','Manual do sistema','Agenda diária por frente','Minhas ordens de trabalho','Administração','Central de pendências','Fluxos de trabalho','Kanban semanal','Áreas e vistorias'];let tab=8,page=0,revOnly=false;const defaults={period:'24',div:'',team:'',site:'',office:'',priority:'',status:'',category:'',q:'',archiveView:'normal'};let F={...defaults};let settings={lunch:1,productivity:75,reserve:0,start:'2026-12-01',mult:1};const roleMap={'Elétrica':'eletricista seinfra','Hidráulica':'encanador','Alvenaria':'pedreiro','Marcenaria':'marceneiro','Serralheria':'serralheiro','Pintura/Gesso':'pintor'};let caps={};for(let team of ['Equipe 1','Equipe 2'])for(let [office,role] of Object.entries(roleMap)){let qty=D.staff.find(x=>x.team===team&&x.role===role)?.count||0;caps[team+'|'+office]={qty,front:office==='Elétrica'?2:1}}// A refrigeração tem duas equipes distintas e capacidade A CONFIRMAR.
 // Os sete auxiliares identificados na Equipe 2 não são contados como técnicos titulares.
 for(const t of ['Equipe 1','Equipe 2'])caps[t+'|Refrigeração']={qty:0,front:1};
 let refrigTerritory={},refrigListMode='centros',refrigSearch='',refrigPage=0;
 let expanded=false;let filtered=[];
 function options(id,label,values){return `<div class="field"><label for="${id}">${label}</label><select id="${id}">${values.map(v=>`<option value="${esc(v[0])}" ${F[id]===v[0]?'selected':''}>${esc(v[1])}</option>`).join('')}</select></div>`}
 function makeFilters(){let vals=(a)=>[['','Todos'],...uniq(a).map(x=>[x,x])];$('filtergrid').innerHTML=options('period','Período',[['3','Últimos 3 meses'],['6','Últimos 6 meses'],['12','Últimos 12 meses'],['18','Últimos 18 meses'],['24','Últimos 24 meses'],['all','Todo o histórico']])+options('div','Divisão',[['Predial','Oficinas da manutenção'],['Equipamentos','Equipamentos / DMEQ'],['','Todas as divisões']])+options('team','Equipe',vals(D.rows.map(r=>r.team)))+options('site','Campus / local de execução',vals(D.rows.map(r=>r.site)))+options('office','Oficina',vals(D.rows.map(r=>r.office)))+options('priority','Prioridade',vals(Object.keys(rankP)))+options('archiveView','Abrangência do acervo',[['normal','Consulta padrão'],['all','Histórico integral (inclui sinalizados)'],['flagged','Somente registros sinalizados']])+options('status','Status',vals(D.rows.map(r=>r.status)))+options('category','Categoria',vals(D.rows.map(r=>r.category)))+`<div class="field" style="grid-column:1/-1"><label for="q">Buscar unidade, edifício, ambiente, requisição ou descrição</label><input id="q" value="${esc(F.q)}" placeholder="Ex.: Agronomia, banheiro, 3468/2025..."></div>`;compactFilters();for(let key of Object.keys(F)){$(key).addEventListener(key==='q'?'input':'change',e=>{F[key]=e.target.value;page=0;execPage=0;render()})}}
-function cut(){if(F.period==='all')return '0000-00-00';let d=new Date(D.refdate+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()-Number(F.period));return d.toISOString().slice(0,10)}
-function filter(){let c=cut(),q=norm(F.q);return D.rows.filter(r=>
-  (tab===6?r.archive.length>0:tab===3?(F.archiveView==='all'||(F.archiveView==='flagged'?r.archive.length>0:r.archive.length===0)):r.archive.length===0)&&r.date>=c&&
-  // V53: consultas e diagnóstico exibem o passivo ABERTO; execução e resultados preservam o histórico.
-  ([10,11].includes(tab)||(tab===3&&F.archiveView!=='normal')||!isPlanningRow(r)||!isClosed(r))&&
- (!F.div||(F.div==='Predial'?isPlanningRow(r):r.div===F.div&&!isRefrigOperational(r)))&&
- (!F.team||planTeam(r)===F.team)&&(!F.site||r.site===F.site)&&
- (!F.office||r.office===F.office)&&(!F.priority||r.priority===F.priority)&&
- (!F.status||r.status===F.status)&&(!F.category||r.category===F.category)&&
- (!q||norm([r.unit,r.building,r.local,r.desc,r.req,r.reqs.join(' '),r.service].join(' ')).includes(q)))}
+function cut(period=(tab===11?F.period:defaults.period)){if(period==='all')return '0000-00-00';let d=new Date(D.refdate+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()-Number(period));return d.toISOString().slice(0,10)}
+function filter(){
+ const useFilters=tab===11;
+ const f=useFilters?F:defaults;
+ const c=cut(useFilters?f.period:defaults.period),q=norm(useFilters?f.q:'');
+ return D.rows.filter(r=>
+  (tab===6?r.archive.length>0:(tab===3||tab===11)?(f.archiveView==='all'||(f.archiveView==='flagged'?r.archive.length>0:r.archive.length===0)):r.archive.length===0)&&r.date>=c&&
+  // O recorte de filtros é exclusivo de Resultados. Nas demais páginas, a base é integral.
+  ([10,11].includes(tab)||(tab===3&&f.archiveView!=='normal')||!isPlanningRow(r)||!isClosed(r))&&
+  (!useFilters||!f.div||(f.div==='Predial'?isPlanningRow(r):r.div===f.div&&!isRefrigOperational(r)))&&
+  (!useFilters||!f.team||planTeam(r)===f.team)&&(!useFilters||!f.site||r.site===f.site)&&
+  (!useFilters||!f.office||r.office===f.office)&&(!useFilters||!f.priority||r.priority===f.priority)&&
+  (!useFilters||!f.status||r.status===f.status)&&(!useFilters||!f.category||r.category===f.category)&&
+  (!q||norm([r.unit,r.building,r.local,r.desc,r.req,r.reqs.join(' '),r.service].join(' ')).includes(q)));
+}
 
 function summary(a){return {n:a.length,crit:count(a,r=>r.priority==='Crítica'),high:count(a,r=>r.priority==='Alta'),essential:count(a,r=>r.category==='Funcionalidade'),gut:sum(a,r=>r.gut||0),h:sum(a,r=>r.h),material:count(a,r=>isPlanningRow(r)?executionStatus(r)==='Aguardando material':r.material),unknown:count(a,r=>r.gut===null)}}
 function groupRank(a,key){return group(a,key).map(([k,r])=>({k,r,...summary(r)})).sort((a,b)=>b.crit-a.crit||b.essential-a.essential||b.high-a.high||b.gut-a.gut||b.n-a.n||a.k.localeCompare(b.k,'pt-BR'))}
@@ -1454,7 +1459,7 @@ const mainRoleSet=new Set(Object.values(roleMap));
 // O apoio sugerido é apenas ocupação preliminar, não uma OS ou serviço executado.
 // Limita-se aos dez primeiros dias úteis, evitando projetar vistorias não autorizadas indefinidamente.
 function supportAllocationForDay(date,dayJobs){
- if(!settings.start||date<settings.start||isClosedDay(date)||F.div==='Equipamentos'||F.site||F.q||F.priority||F.status||F.category)return [];
+ if(!settings.start||date<settings.start||isClosedDay(date))return [];
  const wi=workIndex(date);
  if(wi<0||wi>=10)return [];
  const rows=[];
@@ -1482,7 +1487,6 @@ function supportAllocationForDay(date,dayJobs){
    }
    for(const staff of D.staff.filter(x=>x.team===team&&!mainRoleSet.has(x.role))){
      let def=roleSupportCatalog[staff.role];if(!def)continue;
-     if(F.office&&F.office!==def.office&&F.office!==def.target)continue;
      const building=def.target?chooseOffice(def.target):base;
      rows.push({team,office:def.office,people:staff.count,building,site:base,label:def.label,kind:'support',role:staff.role});
    }
@@ -1878,7 +1882,7 @@ function bindRefrigeration(){
  });
 }
 
-function render(){if(window.__sgmV55Ready===true)v55SyncTerritory();if(typeof v42CanTab==='function'&&!v42CanTab(tab))tab=([18,17,15,9,16,8].find(x=>v42CanTab(x))??16);persistState();filtered=filter();const avField=$('archiveView')?.closest('.field');if(avField)avField.classList.toggle('hidden',tab!==3);updateHeader();document.querySelector('.executive-strip')?.classList.toggle('hidden',[16,17,18,19,20,21].includes(tab));{const es=document.querySelector('.executive-strip');if(es){es.classList.toggle('v33-compact',![8,1,11].includes(tab));const h=es.querySelector('h2');if(h)h.textContent=[8,1,11].includes(tab)?'Resumo da manutenção':tabs[tab];}}$('filters').classList.toggle('hidden',[8,13,14,15,16,17,18,19,20,21,22,23].includes(tab));// V26 — navegação por grupos operacionais para gestores e encarregados.
+function render(){if(window.__sgmV55Ready===true)v55SyncTerritory();if(typeof v42CanTab==='function'&&!v42CanTab(tab))tab=([18,17,15,9,16,8].find(x=>v42CanTab(x))??16);persistState();filtered=filter();const avField=$('archiveView')?.closest('.field');if(avField)avField.classList.toggle('hidden',tab!==11);updateHeader();document.querySelector('.executive-strip')?.classList.toggle('hidden',[16,17,18,19,20,21].includes(tab));{const es=document.querySelector('.executive-strip');if(es){es.classList.toggle('v33-compact',![8,1,11].includes(tab));const h=es.querySelector('h2');if(h)h.textContent=[8,1,11].includes(tab)?'Resumo da manutenção':tabs[tab];}}$('filters').classList.toggle('hidden',tab!==11);// V26 — navegação por grupos operacionais para gestores e encarregados.
 const navEl=$('nav');
 const navGroups=[
  {label:'Visão geral',first:8,items:[[8,'Resumo do plano'],[1,'Diagnóstico'],[11,'Resultados']]},
@@ -2475,7 +2479,7 @@ function v42Role(){return v42Me().role||'Gestor'}
 function v42Mode(role,scope){if(role==='Gestor')return 'edit';const levels={none:0,read:1,edit:2};let own=v42State.permissions?.[role]?.[scope]||V42_DEFAULT_PERMS[role]?.[scope]||'none';if(role==='Supervisor'){let subordinate=v42State.permissions?.Encarregado?.[scope]||V42_DEFAULT_PERMS.Encarregado?.[scope]||'none';return levels[subordinate]>levels[own]?subordinate:own;}return own}
 function v42Allowed(scope,level='read'){const x=v42Mode(v42Role(),scope);return level==='read'?x!=='none':x==='edit'}
 function v42InScope(team,office){const u=v42Me();if(u.role==='Gestor')return true;if(u.team&&team&&u.team!==team)return false;if(u.role==='Encarregado'&&u.office&&office&&u.office!==office)return false;return true}
-function v42CanTab(t){const map={23:'plan',0:'plan',1:'overview',2:'overview',3:'overview',4:'plan',5:'plan',6:'overview',7:'plan',8:'overview',9:'daily',10:'exec',11:'overview',12:'daily',13:'plan',14:'plan',15:'orders',16:'manual',17:'daily',18:'orders',19:'admin',20:'exec',21:'manual',22:'daily'};return t===19?v42Role()==='Gestor':t===16||t===21||v42Allowed(map[t]||'overview')}
+function v42CanTab(t){const map={23:'plan',0:'plan',1:'overview',2:'overview',3:'overview',4:'plan',5:'plan',6:'overview',7:'plan',8:'overview',9:'daily',10:'exec',11:'overview',12:'daily',13:'plan',14:'plan',15:'orders',16:'manual',17:'daily',18:'orders',19:'admin',20:'exec',21:'manual',22:'daily'};return t===11|| (t===19?v42Role()==='Gestor':t===16||t===21||v42Allowed(map[t]||'overview'))}
 function v42Goto(t){tab=t;page=0;render();window.scrollTo(0,0)}
 function v42Id(prefix){return prefix+'-'+new Date().toISOString().replace(/\D/g,'').slice(0,14)+'-'+Math.random().toString(36).slice(2,6)}
 function v42Audit(action,entity,detail){v42State.audit.push({at:new Date().toISOString(),user:v42Me().name,role:v42Role(),action,entity,detail:String(detail||'').slice(0,400)});if(v42State.audit.length>800)v42State.audit=v42State.audit.slice(-800);v42Save()}
