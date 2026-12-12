@@ -57,7 +57,7 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content [data-v42-delitem],#content [data-v42-time],#content [data-v42-assign],
     #content [data-v47-sync],#content [data-v545-edit],#content [data-v545-program]{opacity:.44;cursor:not-allowed !important}
     /* Ações locais da V55 que não gravam no banco: ocultas (use a barra "Atualizar OS selecionadas"). */
-    #content [data-ot-record],#content #sdiDelete{display:none !important}
+    #content [data-ot-record],#content #sdiDelete,#content #sdiSave{display:none !important}
     /* V55.44 — Administração (gestor): Acessos e Áreas de manutenção dentro da interface */
     #content #sgmAdmin [hidden]{display:none !important}
     #content .sgma-msg{min-height:1.2em;margin:4px 0 10px;font-size:13px;color:#164c55}
@@ -2421,11 +2421,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     if (m.type === 'SGM_OP_RESULTADO') {
       pendente = false;
+      if (m.ok) bancoSelecao.clear();
       informar(String(m.mensagem || 'Operação concluída.'), { erro: !m.ok });
       if (!document.getElementById('sgm-op-status') && typeof v53Toast === 'function') v53Toast(String(m.mensagem || ''), m.ok ? { type: 'success' } : {});
       document.querySelectorAll('[data-sgmm-mover],#sdiSave').forEach(x => { x.disabled = false; });
       document.querySelector('#content .sgm-op-gerar')?.remove();
       decorarKanban();
+      if (tab === 24) renderBancoOS();
       return;
     }
     if (m.type === 'SGM_OP_PROGRAMACAO' || m.type === 'SGM_OP_PROGRAMACAO_ATUALIZADA') {
