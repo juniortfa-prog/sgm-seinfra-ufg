@@ -6,7 +6,7 @@ const bridge=readFileSync(new URL('../src/sgm_operacao_ponte.mjs',import.meta.ur
 const host=readFileSync(new URL('../src/sgm_operacao.mjs',import.meta.url),'utf8');
 
 test('V55.77: geração semanal tem prévia e confirmação explícita',()=>{
- assert.match(bridge,/dataSgmGerarSemana='1'/);
+ assert.match(bridge,/sgmGerarSemana='1'/);
  assert.match(bridge,/Gerar programação da semana/);
  assert.match(bridge,/previsoesCompartilhadas\(dias\)/);
  assert.match(bridge,/tipo==='nova'/);
