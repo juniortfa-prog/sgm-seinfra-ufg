@@ -2956,7 +2956,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (tab === 12) decorarCalendarioOficial();
     return resultado;
   };
-  document.addEventListener('click', ev => {
+  document.addEventListener('click', async ev => {
     const menu = ev.target.closest?.('[data-sgm-banco-menu]');
     if (menu) { ev.preventDefault(); ev.stopImmediatePropagation(); tab = 24; bancoFiltros.page = 0; render(); window.scrollTo(0,0); return; }
     // Checkboxes (inclusive cabeçalho): o evento change processa a seleção.
@@ -2978,6 +2978,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       }
       const ids = selecionadas.map(r=>r.id);
       const local = String(primeiro.building || primeiro.unit || primeiro.local || 'Local sem especificação').trim().slice(0,240);
+      const pergunta = `Gerar nova OT com ${ids.length} OS de ${primeiro.office} · ${local}?\\n\\nA OT ficará na coluna A programar e será registrada no banco institucional.`;
+      const ok = typeof uiConfirm === 'function' ? await uiConfirm(pergunta) : confirm(pergunta);
+      if (!ok || pendente || tab !== 24) return;
       pendente = true;
       informar('Criando OT no banco…', { processando: true });
       enviar({ type: 'SGM_OP_GERAR_OT', propostas: [{
