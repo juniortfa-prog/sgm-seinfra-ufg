@@ -204,7 +204,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   let bancoOS = [];
   let rotasOficiais = [];
   const bancoSelecao = new Set();
-  const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0 };
+  const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0, novas: false };
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
   let planoPorOS = new Map();       // V55.58: os_id -> dia programado
   let estados = new Map();          // os_id -> estado de execução vindo do banco
@@ -2626,6 +2626,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         (!bancoFiltros.site || row.site === bancoFiltros.site) &&
         (!bancoFiltros.building || (row.building || row.unit || row.local) === bancoFiltros.building) &&
         (!bancoFiltros.office || row.office === bancoFiltros.office) &&
+        (!bancoFiltros.novas || (row.sgmNova === true && !item.work_order_id)) &&
         (!busca || canonical([row.id,row.req,row.service,row.desc,row.building,row.unit,row.local,row.site,row.office,row.team,item.work_order_title].join(' ')).includes(busca))
       );
   }
@@ -2662,6 +2663,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const filtrados = bancoFiltradas();
     const disponiveis = filtrados.filter(x => !x.item.work_order_id);
     const vinculadas = filtrados.filter(x => !!x.item.work_order_id);
+    const novasAguardando = registros.filter(x => x.row.sgmNova === true && !x.item.work_order_id);
     const pageSize = 80, pages = Math.max(1,Math.ceil(filtrados.length/pageSize));
     bancoFiltros.page = Math.min(bancoFiltros.page,pages-1);
     const pagina = filtrados.slice(bancoFiltros.page*pageSize,(bancoFiltros.page+1)*pageSize);
@@ -2682,7 +2684,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         : `<span class="sgmb-selo livre">Disponível para nova OT</span>`;
       return `<tr>
         <td><input type="checkbox" data-sgmb-select="${h(item.os_id)}" ${linked?'disabled':''} ${bancoSelecao.has(item.os_id)?'checked':''} aria-label="Selecionar OS ${h(row.req || item.os_id)}"></td>
-        <td><b>${h(row.req || item.os_id)}</b><small>${h(item.os_id)}</small></td>
+        <td><b>${h(row.req || item.os_id)}</b>${row.sgmNova === true && !linked ? '<span class="sgmb-selo nova">NOVA</span>' : ''}<small>${h(item.os_id)}</small></td>
         <td>${h(local)}<small>${h(row.site || '')}</small></td>
         <td>${h(row.office || 'Oficina não identificada')}<small>${h(row.team || 'Equipe a definir')}</small></td>
         <td>${h(row.service || 'Serviço não classificado')}<small>${h(row.desc || row.local || '')}</small></td>
@@ -2711,6 +2713,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #content .sgmb-selo{display:inline-block;padding:3px 7px;border-radius:20px;font-size:10px;font-weight:750;white-space:nowrap}
       #content .sgmb-selo.livre{background:#e7f5ed;color:#176b43}
       #content .sgmb-selo.vinculado{background:#fff2dc;color:#87550b}
+      #content .sgmb-selo.nova{background:#d5f7e4;color:#0b6838;margin-left:7px;border:1px solid #9bdcb8}
+      #content .sgmb-kpi.sgmb-novas{border:1px solid #a4dbc0;background:#effaf4;cursor:pointer;text-align:left}
+      #content .sgmb-kpi.sgmb-novas:focus-visible{outline:3px solid #0f8b55;outline-offset:2px}
+      #content .sgmb-kpi.sgmb-novas.ativo{box-shadow:0 0 0 2px #0f8b55 inset}
+      #content .sgmb-menu-badge{display:inline-block;background:#d5f7e4;color:#075d32;border-radius:99px;margin-left:7px;padding:2px 7px;font-size:11px;font-weight:800}
       #content .sgmb-footer{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
       #content .sgmb-gerar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#eef7fc;border:1px solid #c9dfed;border-radius:10px;padding:12px;margin:12px 0}
       #content .sgmb-gerar button{min-height:38px}
@@ -2724,13 +2731,16 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <div class="sgmb-kpi"><b>${registros.filter(x=>!x.item.work_order_id).length}</b><span>OS disponíveis para gerar OT</span></div>
       <div class="sgmb-kpi"><b>${registros.filter(x=>!!x.item.work_order_id).length}</b><span>OS já vinculadas a OT</span></div>
       <div class="sgmb-kpi"><b>${bancoSelecao.size}</b><span>OS selecionadas</span></div>
+      <button type="button" class="sgmb-kpi sgmb-novas ${bancoFiltros.novas?'ativo':''}" data-sgmb-only-new aria-pressed="${bancoFiltros.novas?'true':'false'}" title="Filtrar apenas OS novas aguardando sua primeira OT">
+        <b>${novasAguardando.length}</b><span>Novas OS aguardando OT · clique para filtrar</span>
+      </button>
     </div>
     <div class="sgmb-filtros">
       <label>Localidade<select data-sgmb-filter="site">${bancoOptions(sites,bancoFiltros.site,'localidades')}</select></label>
       <label>Prédio / edificação<select data-sgmb-filter="building">${bancoOptions(buildings,bancoFiltros.building,'prédios')}</select></label>
       <label>Oficina<select data-sgmb-filter="office">${bancoOptions(offices,bancoFiltros.office,'oficinas')}</select></label>
       <label>Pesquisar OS / serviço<input type="search" data-sgmb-filter="q" value="${h(bancoFiltros.q)}" placeholder="Número da OS, serviço ou descrição"></label>
-      <button class="secondary" type="button" data-sgmb-clear>Limpar filtros</button>
+      <button class="secondary" type="button" data-sgmb-clear>Limpar filtros${bancoFiltros.novas?' (inclui NOVAS)':''}</button>
     </div>
     <div class="sgmb-gerar">
       <button class="action" type="button" data-sgmb-gerar ${podeGerar?'':'disabled'}>＋ Gerar nova OT (${bancoSelecao.size})</button>
@@ -2881,6 +2891,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (!menu) return;
     const banco = menu.querySelector('[data-tab="24"]');
     if (!banco) return;
+    const osIndice = new Map((D.rows || []).map(row => [row.id,row]));
+    const novasPendentes = bancoOS.filter(os => !os.work_order_id && osIndice.get(os.os_id)?.sgmNova === true).length;
+    let badge = banco.querySelector('.sgmb-menu-badge');
+    if (novasPendentes > 0) {
+      if (!badge) { badge=document.createElement('span');badge.className='sgmb-menu-badge';banco.append(badge); }
+      badge.textContent=String(novasPendentes);
+      badge.setAttribute('aria-label', novasPendentes+' novas OS sem OT');
+    } else badge?.remove();
     if (tab === 24) {
       menu.querySelectorAll('.active').forEach(el => { if(el !== banco) el.classList.remove('active'); });
       banco.classList.add('active');
@@ -2913,6 +2931,15 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     // Checkboxes (inclusive cabeçalho): o evento change processa a seleção.
     const checkbox = ev.target.closest?.('[data-sgmb-select],[data-sgmb-select-filtered]');
     if (checkbox) { ev.stopImmediatePropagation(); return; }
+    const somenteNovas = ev.target.closest?.('[data-sgmb-only-new]');
+    if (somenteNovas) {
+      ev.preventDefault();ev.stopImmediatePropagation();
+      bancoFiltros.novas=!bancoFiltros.novas;
+      bancoFiltros.page=0;
+      bancoSelecao.clear();
+      renderBancoOS();
+      return;
+    }
     const gerar = ev.target.closest?.('[data-sgmb-gerar]');
     if (gerar) {
       ev.preventDefault(); ev.stopImmediatePropagation();
@@ -2942,7 +2969,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     // SELECT: nunca redesenhar no clique/abertura, somente no evento change.
     const limpar = ev.target.closest?.('[data-sgmb-clear]');
-    if (limpar) { ev.preventDefault(); ev.stopImmediatePropagation(); Object.assign(bancoFiltros,{site:'',building:'',office:'',q:'',page:0}); renderBancoOS(); return; }
+    if (limpar) { ev.preventDefault(); ev.stopImmediatePropagation(); Object.assign(bancoFiltros,{site:'',building:'',office:'',q:'',page:0,novas:false}); renderBancoOS(); return; }
     const pagina = ev.target.closest?.('[data-sgmb-page]');
     if (pagina) { ev.preventDefault(); ev.stopImmediatePropagation(); bancoFiltros.page = Math.max(0,bancoFiltros.page + Number(pagina.dataset.sgmbPage)); renderBancoOS(); }
   }, true);
