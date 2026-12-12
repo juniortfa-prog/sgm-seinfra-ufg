@@ -1256,19 +1256,39 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const existentesSemana=pendentes.filter(p=>p.tipo==='existente').length;
     const barra=document.querySelector('#content .v545-shell .v545-controls');
     if (barra && !barra.querySelector('.sgm-semana-orientacao')) {
-      const info=document.createElement('p');
+      const info=document.createElement('section');
       info.className='sgm-semana-orientacao';
-      info.style.cssText='flex-basis:100%;margin:5px 0 0;padding:10px 12px;background:#e9f5fa;border:1px solid #bddde9;border-radius:8px;color:#194961;font-size:12px;line-height:1.5';
-      const diaInicial=days[0],diaFinal=days[4];
-      const pendentesAbertas=Object.values(sdiRecords).filter(o=>
+      info.style.cssText='flex-basis:100%;margin:5px 0 0;padding:12px 14px;background:#e9f5fa;border:1px solid #bddde9;border-radius:9px;color:#194961;font-size:12px;line-height:1.6';
+      const disponiveis=Object.values(sdiRecords).filter(o =>
         v53OTActiveCount(o)>0 && !['cancelada','concluida'].includes(itens.get(o.id)?.state) &&
-        !rotasVisiveis.some(r=>r.date>=hoje() && r.items?.some(it=>it.otId===o.id)) &&
-        (!v545Team || o.team===v545Team) && (!v545Office || o.office===v545Office)
-      ).length;
-      info.textContent='Semana de '+dt(diaInicial)+' a '+dt(diaFinal)+' · '+pendentesAbertas+
-        ' OT pendentes sem data futura, disponíveis na coluna A programar. '+
-        'Arraste cada OT para o dia desejado. Não há necessidade de gerar programação em lote: as OT já existem. '+
-        'OS ainda sem OT devem ser agrupadas no Banco de OS.';
+        !rotasVisiveis.some(r=>r.date>=hoje() && r.items?.some(it=>it.otId===o.id))
+      );
+      const propostasNovas=pendentes.filter(p=>p.tipo==='nova');
+      const propostasExistentes=pendentes.filter(p=>p.tipo==='existente' && itens.get(p.otId)?.revision > 0);
+      const indice=new Map((D.rows||[]).map(r=>[r.id,r]));
+      const novasSemOT=bancoOS.filter(os=>!os.work_order_id && indice.get(os.os_id)?.sgmNova === true).length;
+      const inicioSemana=days[0],fimSemana=days[4];
+      const atrasado=fimSemana < hoje();
+      const quantidade=propostasNovas.length+propostasExistentes.length;
+      info.innerHTML='<div style="font-weight:800;font-size:14px;margin-bottom:5px">Programação semanal · '+
+        esc(dt(inicioSemana))+' a '+esc(dt(fimSemana))+'</div>'+
+        '<div><b>'+disponiveis.length+' OT</b> sem data futura, na fila permanente <b>A programar</b> · '+
+        '<b>'+propostasNovas.length+'</b> novas OT propostas pelo cálculo da semana · '+
+        '<b>'+propostasExistentes.length+'</b> OT existentes com sugestão de data.</div>'+
+        '<small>O botão abaixo grava somente as propostas com data calculada. OTs antigas sem sugestão continuam em A programar; você poderá arrastá-las manualmente. '+
+        (novasSemOT?novasSemOT+' OS cadastradas recentemente ainda aguardam OT e também podem ser tratadas pelo Banco de OS. ':'')+
+        'Não cria OT duplicada para uma OS já vinculada.</small>';
+      if(ehGestor()) {
+        const b=document.createElement('button');
+        b.className='action';b.type='button';b.dataset.sgmGerarSemana='1';
+        b.textContent='Gerar programação da semana ('+quantidade+' OT)';
+        b.disabled=Boolean(pendente||atrasado||quantidade===0||propostasNovas.length>300||propostasExistentes.length>300);
+        b.style.cssText='display:block;margin-top:10px';
+        info.append(b);
+        if(propostasNovas.length>300||propostasExistentes.length>300) {
+          const alerta=document.createElement('small');alerta.textContent='Lote acima do limite de 300 OT por tipo. Divida a programação em partes.';info.append(alerta);
+        }
+      }
       barra.append(info);
     }
     for (const dia of days) {
@@ -1299,6 +1319,61 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
   // V55.71: planejamento semanal em um só comando. Somente propostas não gravadas.
   // Sem autoaprovação e sem duplicar OS em OT já existente.
+  // A geração semanal aproveita a previsão calculada, mas só efetiva
+  // registros após prévia e confirmação do Gestor. A revalidação final é do banco.
+  document.addEventListener('click', async ev => {
+    const botao=ev.target.closest?.('[data-sgm-gerar-semana]');
+    if(!botao) return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(tab!==22 || pendente || !ehGestor())return;
+    const dias=v545Dates();
+    const segunda=dias[0];
+    if(dias.some(d=>d<hoje())) {informar('Selecione uma semana futura completa para gerar a programação.',{erro:true});return;}
+    const previstas=previsoesCompartilhadas(dias);
+    const novas=[],existentes=[];
+    const osVistos=new Set(),otVistas=new Set();
+    for(const p of previstas) {
+      if(!dias.includes(p.dia) || isClosedDay(p.dia))continue;
+      if(p.tipo==='nova') {
+        const ids=p.osIds.filter(id=>!osVistos.has(id) &&
+          bancoOS.some(os=>os.os_id===id && !os.work_order_id));
+        if(!ids.length)continue;
+        ids.forEach(id=>osVistos.add(id));
+        novas.push({
+          team:p.team,office:p.office,
+          location_label:String(p.building||'Local sem especificação').slice(0,240),
+          title:(p.office+' · '+(p.building||'Local sem especificação')).slice(0,240),
+          os_ids:ids,planned_for:p.dia
+        });
+      } else if(p.tipo==='existente') {
+        const info=itens.get(p.otId);
+        if(!info || !Number.isSafeInteger(info.revision)||info.revision<1||otVistas.has(p.otId))continue;
+        if(rotasVisiveis.some(r=>r.date>=hoje()&&r.items?.some(it=>it.otId===p.otId)))continue;
+        otVistas.add(p.otId);
+        existentes.push({workOrderId:p.otId,date:p.dia,expectedRevision:info.revision});
+      }
+    }
+    if(novas.length+existentes.length===0){
+      informar('Não há novas propostas calculadas para esta semana. As OTs sem data futura continuam disponíveis na coluna A programar.');
+      return;
+    }
+    if(novas.length>300||existentes.length>300){
+      informar('Lote acima do máximo de 300 novas OT ou 300 existentes. Divida a programação.',{erro:true});
+      return;
+    }
+    const osTotal=novas.reduce((n,p)=>n+p.os_ids.length,0);
+    const msg='Gerar programação de '+dt(segunda)+' a '+dt(dias[4])+'?\\n\\n'+
+      novas.length+' OT novas ('+osTotal+' OS ainda sem vínculo)\\n'+
+      existentes.length+' OT existentes a programar.\\n\\n'+
+      'A operação GRAVARÁ as novas OT e suas datas no PostgreSQL institucional. '+
+      'As OT já programadas permanecem intactas; as demais pendências continuam em A programar. '+
+      'O Calendário e a impressão usarão somente a programação gravada. Confirmar?';
+    const ok=typeof uiConfirm==='function' ? await uiConfirm(msg):confirm(msg);
+    if(!ok||pendente||tab!==22)return;
+    pendente=true;informar('Gravando programação semanal e conferindo vínculos no PostgreSQL…',{processando:true});
+    enviar({type:'SGM_OP_GERAR_SEMANA',segunda,novas,existentes});
+  },true);
+
   // O antigo lote de geração de OT era incompatível com o Banco de OS.
   // A programação ocorre diretamente nos cartões existentes no Kanban.
   document.addEventListener('click', ev => {
