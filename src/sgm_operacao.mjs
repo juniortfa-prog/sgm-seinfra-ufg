@@ -116,7 +116,7 @@ async function executar(rotulo, acao, alvo = 'kanban') {
     postar({ type: 'SGM_OP_RESULTADO', alvo, ok: true, mensagem });
   } catch (error) {
     const mensagem = limpar(error.message);
-    if (alvo === 'aprovacao-semana' || error.code === 'SGM_CONFLITO_REVISAO' || error.code === '40001') { try { await recarregar(); } catch { /* mantém o aviso */ } }
+    if (alvo === 'programacao-semana' || alvo === 'aprovacao-semana' || error.code === 'SGM_CONFLITO_REVISAO' || error.code === '40001') { try { await recarregar(); } catch { /* mantém o aviso */ } }
     avisar(mensagem, true);
     postar({ type: 'SGM_OP_RESULTADO', alvo, ok: false, mensagem, conflito: error.code === 'SGM_CONFLITO_REVISAO' || error.code === '40001' });
   } finally {
@@ -167,7 +167,7 @@ function abrirLinkExterno(url) {
   avisar(`O navegador bloqueou a aba do ${d.nome}. Permita pop-ups para este site e clique de novo.`, true);
 }
 
-const GRAVACOES = { SGM_OP_APROVAR_SEMANA: 'aprovacao-semana', SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban',
+const GRAVACOES = { SGM_OP_GERAR_SEMANA: 'programacao-semana', SGM_OP_APROVAR_SEMANA: 'aprovacao-semana', SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban',
   SGM_OP_LOTE_OS: 'lote', SGM_OP_TRANSICAO: 'transicao', SGM_OP_CONCLUIR_OTS: 'concluir',
   SGM_OP_ENCERRAR_OS: 'encerrar', SGM_OP_REABRIR_OS: 'encerrar' };
 // V55.62 — o iframe isolado não consegue sobrepor o cabeçalho do host.
@@ -333,6 +333,50 @@ window.addEventListener('message', ev => {
       await reabrirOsFicha(client, s.campaignId, m);
       return 'OS reaberta: ela volta ao passivo.';
     }, 'encerrar');
+  } else if (m.type === 'SGM_OP_GERAR_SEMANA') {
+    void executar('Gravando a programação da semana no PostgreSQL…', async () => {
+      if (s.role !== 'gestor' || s.verComo) throw Error('A geração semanal requer perfil gestor.');
+      if (typeof m.segunda !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(m.segunda))
+        throw Error('Semana inválida.');
+      const inicio = new Date(m.segunda + 'T12:00:00Z');
+      if (!Number.isFinite(inicio.getTime()) || inicio.toISOString().slice(0,10) !== m.segunda ||
+          inicio.getUTCDay() !== 1) throw Error('Selecione a segunda-feira da semana.');
+      const ultima = new Date(inicio); ultima.setUTCDate(inicio.getUTCDate()+4);
+      const fim = ultima.toISOString().slice(0,10);
+      const novas = m.novas || [], existentes = m.existentes || [];
+      if (!Array.isArray(novas) || !Array.isArray(existentes) ||
+          novas.length + existentes.length < 1 || novas.length > 300 || existentes.length > 300)
+        throw Error('Lote inválido. O máximo é de 300 OT novas e 300 OT existentes por operação.');
+      const validDia = d => typeof d === 'string' && d >= m.segunda && d <= fim;
+      if (novas.some(p=>!validDia(p.planned_for)) ||
+          existentes.some(p=>!validDia(p.date) || !Number.isSafeInteger(p.expectedRevision) ||
+            p.expectedRevision < 1 || typeof p.workOrderId !== 'string') ||
+          new Set(existentes.map(x=>x.workOrderId)).size !== existentes.length)
+        throw Error('Datas ou identificadores inconsistentes na programação semanal.');
+      if (existentes.some(p=>!s.pacote.semRoteiro.some(ot=>ot.work_order_id===p.workOrderId &&
+          ot.revision===p.expectedRevision))) {
+        throw Error('Uma OT já foi programada ou modificada. Atualize o Kanban antes de gerar a semana.');
+      }
+      // A validação definitiva de permissões, estado das OS e concorrência ocorre nas RPC do PostgreSQL.
+      // O lote de novas OT é atômico na RPC existente; movimentações de OT existentes são individuais.
+      let criadas=0, movidas=0;
+      try {
+        if (novas.length) {
+          const resultado = await gerarOtsLote(client,s.campaignId,novas);
+          criadas=resultado.created;
+        }
+        for(const mov of existentes) {
+          await moverOtParaDia(client,s.campaignId,mov);
+          movidas++;
+        }
+      } catch (error) {
+        if (criadas || movidas) throw Error('Programação parcialmente gravada: '+criadas+
+          ' novas OT e '+movidas+' OT existentes programadas. Atualize a tela; não repita o lote inteiro. Motivo: '+error.message);
+        throw error;
+      }
+      return 'Programação da semana registrada: '+criadas+' novas OT e '+movidas+
+        ' OT existentes. Confira no Kanban e aprove a semana no Calendário.';
+    }, 'programacao-semana');
   } else if (m.type === 'SGM_OP_GERAR_OT') {
     void executar('Gravando as OT no banco…', async () => {
       if (s.role !== 'gestor') throw Error('Somente o gestor gera OT.');
