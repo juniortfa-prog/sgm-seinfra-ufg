@@ -116,7 +116,7 @@ async function executar(rotulo, acao, alvo = 'kanban') {
     postar({ type: 'SGM_OP_RESULTADO', alvo, ok: true, mensagem });
   } catch (error) {
     const mensagem = limpar(error.message);
-    if (error.code === 'SGM_CONFLITO_REVISAO' || error.code === '40001') { try { await recarregar(); } catch { /* mantém o aviso */ } }
+    if (alvo === 'aprovacao-semana' || error.code === 'SGM_CONFLITO_REVISAO' || error.code === '40001') { try { await recarregar(); } catch { /* mantém o aviso */ } }
     avisar(mensagem, true);
     postar({ type: 'SGM_OP_RESULTADO', alvo, ok: false, mensagem, conflito: error.code === 'SGM_CONFLITO_REVISAO' || error.code === '40001' });
   } finally {
