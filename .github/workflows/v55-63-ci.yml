@@ -1,0 +1,23 @@
+name: "V55.63 - Mobilização"
+on:
+  push:
+    branches: ["feat/v55-63-mobilizacao-clara"]
+  pull_request:
+    branches: [main]
+    paths:
+      - "referencia/SGM_V55_14_interface_sem_dados.html"
+      - "tests/sgm_v5563_mobilizacao.test.mjs"
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
