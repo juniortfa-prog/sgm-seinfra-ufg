@@ -2173,7 +2173,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
   function bancoSelecionarFiltradas() {
     const disponiveis = bancoFiltradas().filter(({item}) => !item.work_order_id);
-    if (!disponiveis.length) return;
+    if (!disponiveis.length) {
+      bancoSelecao.clear();
+      renderBancoOS();
+      return;
+    }
     const grupos = new Set(disponiveis.map(({row}) => bancoGrupo(row)));
     if (grupos.size !== 1) {
       informar('Para marcar todas, filtre um único prédio e uma única oficina/equipe.');
@@ -2207,6 +2211,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       canonical(r.office) === canonical(grupo?.office) && r.team === grupo?.team);
     const podeGerar = ehGestor() && selecionadas.length > 0 && selecionadas.length <= 100 &&
       grupoCompativel && ['Equipe 1','Equipe 2'].includes(grupo?.team);
+    const todasMarcadas = disponiveis.length > 0 && disponiveis.every(({item}) => bancoSelecao.has(item.os_id));
+    const parcialmenteMarcadas = !todasMarcadas && disponiveis.some(({item}) => bancoSelecao.has(item.os_id));
     const linha = ({item,row}) => {
       const linked = !!item.work_order_id;
       const local = row.building || row.unit || row.local || 'Local não identificado';
@@ -2239,7 +2245,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #content .sgmb-table th{position:sticky;top:0;background:#edf3f8;color:#26465d;text-align:left;padding:10px;z-index:1}
       #content .sgmb-table td{padding:8px 10px;border-top:1px solid #e7edf2;vertical-align:middle}
       #content .sgmb-table td small{display:block;color:#718596;margin-top:2px;max-width:280px;white-space:normal}
-      #content .sgmb-table input{width:16px;height:16px}
+      #content .sgmb-table input{width:16px;height:16px;cursor:pointer}
+      #content .sgmb-table input:disabled{cursor:not-allowed}
       #content .sgmb-selo{display:inline-block;padding:3px 7px;border-radius:20px;font-size:10px;font-weight:750;white-space:nowrap}
       #content .sgmb-selo.livre{background:#e7f5ed;color:#176b43}
       #content .sgmb-selo.vinculado{background:#fff2dc;color:#87550b}
@@ -2265,17 +2272,15 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <button class="secondary" type="button" data-sgmb-clear>Limpar filtros</button>
     </div>
     <div class="sgmb-gerar">
-      <button class="secondary" type="button" data-sgmb-select-all ${disponiveis.length ? '' : 'disabled'}>☑ Marcar todas as filtradas (${disponiveis.length})</button>
-      <button class="secondary" type="button" data-sgmb-unselect-all ${bancoSelecao.size ? '' : 'disabled'}>Desmarcar seleção</button>
       <button class="action" type="button" data-sgmb-gerar ${podeGerar?'':'disabled'}>＋ Gerar nova OT (${bancoSelecao.size})</button>
       <span class="sgmb-muted">${selecionadas.length ? (grupoCompativel ? `${selecionadas.length} OS selecionadas · ${h(grupo?.office)} · ${h(grupo?.building || grupo?.unit || grupo?.local)}` : 'Selecione OS de um mesmo prédio, oficina e equipe.') : 'Selecione uma ou mais OS disponíveis do mesmo prédio e oficina.'}</span>
       <span class="sgmb-muted" style="color:#9a5208;font-weight:700">Atenção: gerar a OT grava o vínculo das OS no banco oficial da SEINFRA.</span>
       ${!ehGestor()?'<span class="sgmb-muted">Somente o Gestor pode gerar novas OTs.</span>':''}
       ${selecionadas.length && !['Equipe 1','Equipe 2'].includes(grupo?.team)?'<span class="sgmb-muted">A equipe do prédio precisa estar definida antes de gerar a OT.</span>':''}
     </div>
-    <div class="sgmb-footer"><span class="sgmb-muted">Exibindo ${pagina.length} de ${filtrados.length} OS filtradas · ${disponiveis.length} disponíveis · ${vinculadas.length} vinculadas. “Marcar todas” inclui todas as páginas do filtro e ignora OS já vinculadas; limite de 100 OS por OT.</span>
+    <div class="sgmb-footer"><span class="sgmb-muted">Exibindo ${pagina.length} de ${filtrados.length} OS filtradas · ${disponiveis.length} disponíveis · ${vinculadas.length} vinculadas. A caixa do cabeçalho seleciona todas as OS disponíveis nos filtros, inclusive de outras páginas (máximo 100 por OT).</span>
       <span class="sgmb-muted">Página ${bancoFiltros.page+1} de ${pages}</span></div>
-    <div class="sgmb-table-wrap"><table class="sgmb-table"><thead><tr><th></th><th>OS</th><th>Prédio / localidade</th><th>Oficina / equipe</th><th>Serviço</th><th>GUT</th><th>Vínculo atual</th></tr></thead>
+    <div class="sgmb-table-wrap"><table class="sgmb-table"><thead><tr><th><input type="checkbox" data-sgmb-select-filtered ${todasMarcadas?'checked':''} ${disponiveis.length?'':'disabled'} title="Selecionar ou desmarcar todas as OS disponíveis nos filtros" aria-label="Selecionar ou desmarcar todas as OS disponíveis nos filtros" data-indeterminate="${parcialmenteMarcadas?'true':'false'}"></th><th>OS</th><th>Prédio / localidade</th><th>Oficina / equipe</th><th>Serviço</th><th>GUT</th><th>Vínculo atual</th></tr></thead>
       <tbody>${pagina.map(linha).join('') || '<tr><td colspan="7">Nenhuma OS encontrada com os filtros selecionados.</td></tr>'}</tbody></table></div>
     <div class="sgmb-footer"><button class="secondary" type="button" data-sgmb-page="-1" ${bancoFiltros.page===0?'disabled':''}>← Anterior</button>
       <span class="sgmb-muted">As OS vinculadas a OT permanecem visíveis, mas não podem ser selecionadas novamente.</span>
@@ -2289,6 +2294,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const selectionStart = searchActive ? active.selectionStart : null;
     const selectionEnd = searchActive ? active.selectionEnd : null;
     content.innerHTML = bancoView();
+    const marcaTudo = content.querySelector('[data-sgmb-select-filtered]');
+    if (marcaTudo) marcaTudo.indeterminate = marcaTudo.dataset.indeterminate === 'true';
     if (searchActive) {
       const next = content.querySelector('[data-sgmb-filter="q"]');
       next?.focus({ preventScroll: true });
@@ -2398,21 +2405,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   document.addEventListener('click', ev => {
     const menu = ev.target.closest?.('[data-sgm-banco-menu]');
     if (menu) { ev.preventDefault(); ev.stopImmediatePropagation(); tab = 24; bancoFiltros.page = 0; render(); window.scrollTo(0,0); return; }
-    const marcarTodas = ev.target.closest?.('[data-sgmb-select-all]');
-    if (marcarTodas) {
-      ev.preventDefault(); ev.stopImmediatePropagation();
-      bancoSelecionarFiltradas();
-      return;
-    }
-    const desmarcarTodas = ev.target.closest?.('[data-sgmb-unselect-all]');
-    if (desmarcarTodas) {
-      ev.preventDefault(); ev.stopImmediatePropagation();
-      bancoSelecao.clear();
-      renderBancoOS();
-      return;
-    }
-    // Checkbox individual: aguardar o evento change, após o estado nativo atualizar.
-    const checkbox = ev.target.closest?.('[data-sgmb-select]');
+    // Checkboxes (inclusive cabeçalho): o evento change processa a seleção.
+    const checkbox = ev.target.closest?.('[data-sgmb-select],[data-sgmb-select-filtered]');
     if (checkbox) { ev.stopImmediatePropagation(); return; }
     const gerar = ev.target.closest?.('[data-sgmb-gerar]');
     if (gerar) {
@@ -2458,6 +2452,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       bancoFiltros[filtro.dataset.sgmbFilter] = filtro.value;
       bancoFiltros.page = 0;
       renderBancoOS();
+      return;
+    }
+    const marcarTudo = ev.target.closest?.('[data-sgmb-select-filtered]');
+    if (marcarTudo) {
+      ev.stopImmediatePropagation();
+      if (marcarTudo.checked) bancoSelecionarFiltradas();
+      else { bancoSelecao.clear(); renderBancoOS(); }
       return;
     }
     const checkbox = ev.target.closest?.('[data-sgmb-select]');
