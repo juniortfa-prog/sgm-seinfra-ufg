@@ -2338,13 +2338,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const pagina = ev.target.closest?.('[data-sgmb-page]');
     if (pagina) { bancoFiltros.page = Math.max(0,bancoFiltros.page + Number(pagina.dataset.sgmbPage)); renderBancoOS(); }
   }, true);
-  document.addEventListener('input', ev => {
-    const filtro = ev.target.closest?.('[data-sgmb-filter="q"]');
-    if (filtro) { bancoFiltros.q = filtro.value; bancoFiltros.page = 0; renderBancoOS(); }
-  });
   document.addEventListener('change', ev => {
     const filtro = ev.target.closest?.('[data-sgmb-filter]');
-    if (filtro && filtro.tagName === 'SELECT') { bancoFiltros[filtro.dataset.sgmbFilter] = filtro.value; bancoFiltros.page = 0; renderBancoOS(); }
+    if (filtro) { bancoFiltros[filtro.dataset.sgmbFilter] = filtro.value; bancoFiltros.page = 0; renderBancoOS(); }
     const checkbox = ev.target.closest?.('[data-sgmb-select]');
     if (checkbox) {
       const id = checkbox.dataset.sgmbSelect;
