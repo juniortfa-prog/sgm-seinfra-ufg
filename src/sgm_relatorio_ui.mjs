@@ -12,10 +12,22 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
   function preencher() {
     const s = getSessao();
     const kanban = s?.pacote?.programacao?.kanban ?? [];
-    const semanas = semanasComOT(kanban);
     const atual = segundaDaSemana(hoje());
+    // Exibir também as quatro semanas do horizonte móvel, mesmo sem OT gerada.
+    // O relatório usa apenas OT efetivamente gravadas no PostgreSQL.
+    const futuro = Array.from({ length: 4 }, (_, i) => {
+      const d = new Date(atual + 'T12:00:00Z');
+      d.setUTCDate(d.getUTCDate() + i * 7);
+      return d.toISOString().slice(0, 10);
+    });
+    const semanas = [...new Set([...semanasComOT(kanban), ...futuro])].sort();
+    const contagem = new Map();
+    for (const rota of kanban) if (rota.ot?.some(o => o.state !== 'cancelada')) {
+      const chave = segundaDaSemana(rota.dia);
+      contagem.set(chave, (contagem.get(chave) || 0) + rota.ot.filter(o => o.state !== 'cancelada').length);
+    }
     const sel = $('rSemana'), anterior = sel.value;
-    sel.replaceChildren(...semanas.map(seg => opcao(seg, `${br(seg).slice(0, 5)} a ${br(diasDaSemana(seg)[4])}${seg === atual ? ' (esta semana)' : ''}`)));
+    sel.replaceChildren(...semanas.map(seg => opcao(seg, `${br(seg).slice(0, 5)} a ${br(diasDaSemana(seg)[4])}${seg === atual ? ' (esta semana)' : ''}${!contagem.get(seg) ? ' · sem OT em roteiro' : ' · ' + contagem.get(seg) + ' OT'}`)));
     if (!semanas.length) sel.append(opcao('', 'Nenhuma semana com OT programada'));
     sel.value = semanas.includes(anterior) ? anterior : (semanas.find(x => x >= atual) ?? semanas.at(-1) ?? '');
     const ofs = [...new Set(kanban.filter(r => r.ot?.length).map(r => r.oficina))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -31,16 +43,50 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     ev.preventDefault();
     const s = getSessao();
     if (!s || !$('rSemana').value) return;
+    const primeira = $('rSemana').value;
+    const sexta = diasDaSemana(primeira)[4];
+    const rotas = s.pacote.programacao.kanban.filter(r => r.dia >= primeira && r.dia <= sexta &&
+      (!$('rEquipe').value || r.equipe === $('rEquipe').value) &&
+      (!$('rOficina').value || r.oficina === $('rOficina').value) &&
+      r.ot.some(o => o.state !== 'cancelada'));
+    if (!rotas.length || rotas.some(r => r.revisao !== 'aprovado')) {
+      marcar('PDF não liberado: programe as OT no Kanban e aprove todos os roteiros da semana no Calendário. As OS permanecem disponíveis para consulta.', true);
+      return;
+    }
     const { html, grupos } = montarRelatorio({
       kanban: s.pacote.programacao.kanban, rows: s.rows, execucao: s.pacote.execucao,
       segunda: $('rSemana').value, equipe: $('rEquipe').value || null, oficina: $('rOficina').value || null,
-      ocultarConcluidas: $('rOcultar').checked, geradoEm: br(hoje()), liberadoEm: s.inicio?.serviceStart, semAprovacao: s.inicio?.aprovacaoObrigatoria === false,
+      ocultarConcluidas: $('rOcultar').checked, geradoEm: new Date().toLocaleString('pt-BR', { dateStyle:'short', timeStyle:'short' }), liberadoEm: s.inicio?.serviceStart, semAprovacao: s.inicio?.aprovacaoObrigatoria === false,
     });
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
     const janela = window.open(url, '_blank');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    if (!janela) { marcar('O navegador bloqueou a nova aba. Permita pop-ups para este site e clique de novo.', true); return; }
+    if (!janela) {
+      // Alternativa que não depende de uma janela emergente para obter o arquivo.
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'SGM-relatorio-' + $('rSemana').value + '.html';
+      document.body.append(link); link.click(); link.remove();
+      marcar('Nova aba bloqueada. O relatório foi disponibilizado em HTML: abra o arquivo no navegador e imprima/salve em PDF.', true);
+      return;
+    }
     marcar(grupos ? `Relatório aberto em nova aba (${grupos} lista${grupos > 1 ? 's' : ''}). Lá, clique em "Imprimir / Salvar em PDF".` : 'Relatório aberto: não há OT para essa escolha.');
   });
-  return { fechar: () => { if (dlg.open) dlg.close(); } };
+  function abrirSelecionado({ segunda, equipe = '', oficina = '' } = {}) {
+    marcar('');
+    preencher();
+    const semana = $('rSemana');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(segunda)) {
+      if (![...semana.options].some(o => o.value === segunda)) {
+        const ultima = diasDaSemana(segunda)[4];
+        semana.append(opcao(segunda, br(segunda).slice(0, 5) + ' a ' + br(ultima) + ' · semana selecionada'));
+      }
+      semana.value = segunda;
+    }
+    $('rEquipe').value = ['Equipe 1','Equipe 2'].includes(equipe) ? equipe : '';
+    const oficinas = $('rOficina');
+    oficinas.value = [...oficinas.options].some(o => o.value === oficina) ? oficina : '';
+    if (!dlg.open) dlg.showModal();
+  }
+  return { abrirSelecionado, fechar: () => { if (dlg.open) dlg.close(); } };
 }

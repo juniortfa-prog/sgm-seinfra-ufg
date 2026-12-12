@@ -65,6 +65,10 @@ export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe =
     const diasOrd = [...g.dias.keys()].sort();
     const totOT = diasOrd.reduce((n, d) => n + g.dias.get(d).reduce((m, x) => m + x.ots.length, 0), 0);
     const totOS = diasOrd.reduce((n, d) => n + g.dias.get(d).reduce((m, x) => m + x.ots.reduce((k, o) => k + osDe(o).length, 0), 0), 0);
+    const revisoes = [...new Map(diasOrd.flatMap(dia=>g.dias.get(dia).map(x=>[x.roteiro.id, x.roteiro]))).values()]
+      .map(r => String(r.id || '').slice(0,8).toUpperCase() + ' · rev. ' +
+        (Number.isInteger(r.revisaoRoteiro) ? r.revisaoRoteiro : 'a conferir'))
+      .join(' | ');
     const corpo = diasOrd.map(dia => {
       const itens = g.dias.get(dia);
       const nOS = itens.reduce((m, x) => m + x.ots.reduce((k, o) => k + osDe(o).length, 0), 0);
@@ -77,7 +81,9 @@ export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe =
       return `<div class="dia"><div class="faixa">${esc(nomeDia(dia))} · ${nOS} OS <span class="est">${esc(est)}</span></div>${ots}</div>`;
     }).join('');
     return `<section><h1>SEINFRA/UFG · SGM — ${esc(g.equipe)} · ${esc(g.oficina)}</h1>
-      <p class="sub">Programação da semana de ${periodo} · ${totOT} OT · ${totOS} OS${liberadoEm ? ` · execução liberada a partir de ${br(liberadoEm)}` : ''}. Siga a ordem dos dias. Ao executar, anote o resultado e o responsável — a baixa no sistema será feita depois.</p>
+      <p class="sub">Programação da semana de ${periodo} · ${totOT} OT · ${totOS} OS${liberadoEm ? ` · execução liberada a partir de ${br(liberadoEm)}` : ''} · emitido em ${esc(geradoEm)}.</p>
+      <p class="sub"><b>Rastreabilidade dos roteiros:</b> ${esc(revisoes)}. O documento corresponde às revisões aprovadas no momento da emissão. Em caso de reprogramação, emita uma nova via.</p>
+      <p class="sub">Siga a ordem dos dias. Ao executar, anote o resultado e o responsável — a baixa no sistema será feita depois.</p>
       ${corpo}</section>`;
   }).filter((_, i) => grupos[i] && [...grupos[i].dias.values()].some(l => l.some(x => x.ots.some(o => osDe(o).length))));
   const rotulo = `${equipe ?? 'Todas as equipes'} · ${oficina ?? 'todas as oficinas'}`;
