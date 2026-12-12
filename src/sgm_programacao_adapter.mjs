@@ -99,3 +99,32 @@ export async function consultarOtSemRoteiro(client, campaignId) {
   if (error) throw Error('SGM: consulta de OT sem roteiro recusada; verifique acesso e sessão');
   return validarOtSemRoteiro(data, campaignId);
 }
+
+
+// Banco de OS: demandas ainda abertas, com vínculo atual de OT e situação operacional.
+export function validarBancoOS(payload, campaignId) {
+  if (!payload || payload.campaign_id !== campaignId || !Array.isArray(payload.items) ||
+      payload.count !== payload.items.length) {
+    throw Error('SGM: resposta do Banco de OS inválida');
+  }
+  const vistos = new Set();
+  for (const item of payload.items) {
+    if (!item || !nonempty(item.os_id) || vistos.has(item.os_id) ||
+        !['pendente', 'programada', 'em_execucao', 'nao_executada'].includes(item.progress_state) ||
+        (item.work_order_id != null && !nonempty(item.work_order_id)) ||
+        (item.work_order_state != null && !['rascunho', 'programada', 'em_execucao', 'concluida', 'cancelada'].includes(item.work_order_state))) {
+      throw Error('SGM: OS duplicada ou situação inconsistente no Banco de OS');
+    }
+    vistos.add(item.os_id);
+  }
+  return payload.items;
+}
+
+export async function consultarBancoOS(client, campaignId) {
+  if (!client || typeof client.rpc !== 'function' || !nonempty(campaignId)) {
+    throw Error('SGM: parâmetros do Banco de OS inválidos');
+  }
+  const { data, error } = await client.rpc('sgm_consultar_banco_os', { p_campaign_id: campaignId });
+  if (error) throw Error('SGM: consulta do Banco de OS recusada; verifique a migração e a sessão');
+  return validarBancoOS(data, campaignId);
+}
