@@ -4,9 +4,10 @@ import {readFileSync} from 'node:fs';
 const bridge=readFileSync(new URL('../src/sgm_operacao_ponte.mjs',import.meta.url),'utf8');
 const html=readFileSync(new URL('../referencia/SGM_V55_14_interface_sem_dados.html',import.meta.url),'utf8');
 
-test('V55.74: antecipação e geração em lote ficam no Kanban, não em Mobilização',()=>{
+test('V55.75: antecipação permanece no Kanban e geração ocorre pelo Banco de OS',()=>{
  assert.match(bridge,/function decorarPreprogramacao\(\)\s*\{\s*\/\/ A geração em lote e a antecipação do horizonte pertencem ao Kanban\.\s*if \(tab !== 22\) return;/);
  assert.match(bridge,/if \(pendente \|\| tab !== 22 \|\| sgmPlanoInicio\) return/);
+ assert.match(bridge,/function bancoSelecionarFiltradas\(\)/);
 });
 test('V55.74: horizonte permite selecionar até quatro semanas',()=>{
  assert.match(bridge,/for \(let i = 1; i <= 4; i\+\+\)/);
