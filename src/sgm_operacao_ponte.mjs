@@ -2824,16 +2824,27 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     painel.className = 'panel';
     painel.setAttribute('aria-label', 'Programação oficial do PostgreSQL');
     painel.innerHTML = `<style>
-      #sgm-calendario-oficial{border:1px solid #b9d8e9;border-left:5px solid #087bb9;background:#f4f9fd;margin:14px 0;padding:17px;border-radius:10px}
+      #sgm-calendario-oficial{border:1px solid #b9d8e9;border-left:5px solid #087bb9;background:#f4f9fd;margin:18px 0;padding:clamp(14px,2vw,24px);border-radius:12px;min-width:0}
       #sgm-calendario-oficial .sgm-cal-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
       #sgm-calendario-oficial h3{margin:3px 0;color:#124663;font-size:18px}
-      #sgm-calendario-oficial .sgm-cal-stats{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;font-weight:800}
+      #sgm-calendario-oficial .sgm-cal-stats{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px;font-weight:800}
       #sgm-calendario-oficial .sgm-cal-stats span{background:#fff;border:1px solid #c7dfea;border-radius:7px;padding:6px 12px}
-      #sgm-calendario-oficial .sgm-cal-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px}
-      #sgm-calendario-oficial .sgm-cal-item{background:#fff;border:1px solid #d8e4ec;border-radius:8px;padding:10px}
-      #sgm-calendario-oficial .sgm-cal-item b{display:block;font-size:12px;margin-bottom:5px}
-      #sgm-calendario-oficial .sgm-cal-item small{display:block;color:#60788c;margin-top:4px}
+      #sgm-calendario-oficial .sgm-cal-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px;align-items:stretch}
+      #sgm-calendario-oficial .sgm-cal-item{background:#fff;border:1px solid #d8e4ec;border-radius:9px;padding:14px;min-width:0;overflow-wrap:anywhere;box-shadow:0 2px 5px #1236530b}
+      #sgm-calendario-oficial .sgm-cal-item b{display:block;font-size:13px;line-height:1.4;margin-bottom:7px;color:#173e58}
+      #sgm-calendario-oficial .sgm-cal-item small{display:block;color:#60788c;margin-top:5px;font-size:11px;line-height:1.5}
       #content .sgm-cal-official-badge{background:#e4f3fc;color:#065983;border-radius:6px;padding:2px 5px;font-size:10px;font-weight:850;white-space:nowrap}
+      #content .monthDetailLayout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+      #content .monthDetailLayout>.panel{min-width:0;overflow-wrap:anywhere}
+      #content .monthDetails>.row.space{gap:12px;align-items:center;flex-wrap:wrap}
+      #content .sgm-cal-office-summary{margin:14px 0 18px;padding:14px;background:#eef7fc;border:1px solid #b9d8e9;border-radius:10px;min-width:0}
+      #content .sgm-cal-office-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:12px}
+      #content .sgm-cal-office-card{border:1px solid #d6e7ef;background:#fff;border-radius:8px;padding:12px;min-width:0;overflow-wrap:anywhere}
+      #content .sgm-cal-office-card b{display:block;color:#173e58;font-size:12px}
+      #content .sgm-cal-office-card .sgm-cal-office-ot{font-size:11px;padding-top:7px;border-top:1px solid #e7eff4;margin-top:7px;line-height:1.45}
+      #content .monthDetailLayout .monthDetails .monthDetailBadges{display:flex;flex-wrap:wrap;gap:6px}
+      @media(max-width:1050px){#content .monthDetailLayout{grid-template-columns:minmax(0,1fr)}}
+      @media(max-width:600px){#sgm-calendario-oficial .sgm-cal-top{align-items:stretch}#sgm-calendario-oficial .sgm-cal-top button{width:100%}}
     </style>
     <div class="sgm-cal-top"><div><small style="font-weight:800;color:#087bb9;letter-spacing:.07em">FONTE OFICIAL · POSTGRESQL</small>
       <h3>Ordens de Trabalho programadas · ${h(dt(dia))}</h3></div>
@@ -2880,19 +2891,20 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       }
       const resumo = document.createElement('div');
       resumo.dataset.sgmOtsPorOficina = '1';
-      resumo.style.cssText = 'margin:14px 0;padding:13px;background:#eef7fc;border:1px solid #b9d8e9;border-radius:10px';
+      resumo.className = 'sgm-cal-office-summary';
       resumo.innerHTML = `<div style="font-weight:800;color:#075f95;margin-bottom:8px">Programação oficial por equipe e oficina · ${h(dt(dia))}</div>
         <div style="font-size:12px;color:#47677c;margin-bottom:9px">Dados das OT gravadas no PostgreSQL, diferentes da simulação de profissionais e frentes abaixo.</div>
-        ${grupos.size ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px">
+        ${grupos.size ? `<div class="sgm-cal-office-grid">
           ${[...grupos.values()].sort((a,b)=>(a.equipe||'').localeCompare(b.equipe||'')||(a.oficina||'').localeCompare(b.oficina||'')).map(g=>`
-          <div style="border:1px solid #d6e7ef;background:white;border-radius:8px;padding:9px">
+          <div class="sgm-cal-office-card">
             <b style="display:block;color:#173e58">${h(g.equipe)} · ${h(g.oficina)}</b>
             <div style="font-size:12px;margin:5px 0"><strong>${g.ots.length} OT</strong> · <strong>${g.os} OS</strong> programadas</div>
-            ${g.ots.map(o=>`<div style="font-size:11px;padding-top:5px;border-top:1px solid #e7eff4"><b>${h(curto('OT',o.work_order_id))}</b> · ${h(o.location_label || o.title || 'Local não identificado')}</div>`).join('')}
+            ${g.ots.map(o=>`<div class="sgm-cal-office-ot"><b>${h(curto('OT',o.work_order_id))}</b> · ${h(o.location_label || o.title || 'Local não identificado')}</div>`).join('')}
           </div>`).join('')}</div>`
           : '<div style="font-size:12px;color:#60788c">Nenhuma OT oficialmente programada neste dia.</div>'}`;
-      const titulo = capacidade.querySelector('h3');
-      if (titulo) titulo.after(resumo); else capacidade.prepend(resumo);
+      // A inserção dentro do cabeçalho flexível comprimia os dois painéis.
+      const cabecalho = capacidade.querySelector('.row.space');
+      if (cabecalho) cabecalho.after(resumo); else capacidade.prepend(resumo);
     }
     const legacy = layout.querySelector('h3');
     if (legacy && /^Atuação em/.test(legacy.textContent)) legacy.textContent = 'Simulação de capacidade · ' + dt(dia);
