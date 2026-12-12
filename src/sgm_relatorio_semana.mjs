@@ -81,7 +81,7 @@ export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe =
       return `<div class="dia"><div class="faixa">${esc(nomeDia(dia))} · ${nOS} OS <span class="est">${esc(est)}</span></div>${ots}</div>`;
     }).join('');
     return `<section><h1>SEINFRA/UFG · SGM — ${esc(g.equipe)} · ${esc(g.oficina)}</h1>
-      <p class="sub">Programação da semana de ${periodo} · ${totOT} OT · ${totOS} OS · emitido em ${esc(geradoEm)}${liberadoEm ? ` · execução liberada a partir de ${br(liberadoEm)}` : ''}.</p>
+      <p class="sub">Programação da semana de ${periodo} · ${totOT} OT · ${totOS} OS${liberadoEm ? ` · execução liberada a partir de ${br(liberadoEm)}` : ''} · emitido em ${esc(geradoEm)}.</p>
       <p class="sub"><b>Rastreabilidade dos roteiros:</b> ${esc(revisoes)}. O documento corresponde às revisões aprovadas no momento da emissão. Em caso de reprogramação, emita uma nova via.</p>
       <p class="sub">Siga a ordem dos dias. Ao executar, anote o resultado e o responsável — a baixa no sistema será feita depois.</p>
       ${corpo}</section>`;
