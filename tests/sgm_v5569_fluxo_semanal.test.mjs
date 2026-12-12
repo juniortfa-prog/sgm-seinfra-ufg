@@ -19,12 +19,13 @@ test('V55.69: Semanal OT é somente consulta e abre relatório com filtros',()=>
   assert.match(host,/relatorio\.abrirSelecionado/);
   assert.match(report,/function abrirSelecionado/);
 });
-test('V55.69: calendário contém único botão e abre Kanban com dia destacado',()=>{
+test('V55.75: clique no dia seleciona e atualiza o Calendário; Kanban usa botão próprio',()=>{
   assert.match(bridge,/function decorarAprovacaoCalendario\(\)/);
   assert.match(bridge,/Aprovar semana/);
   assert.match(bridge,/SGM_OP_APROVAR_SEMANA/);
-  assert.match(bridge,/sgm-dia-foco/);
-  assert.match(bridge,/v545Week=Math\.round/);
+  assert.match(html,/monthlySelected=b\.dataset\.monthDay/);
+  assert.match(bridge,/if \(tab === 12 && e\.hasAttribute\('data-month-day'\)\) return/);
+  assert.match(html,/Abrir Kanban/);
 });
 test('V55.69: aprovação permanece restrita aos perfis existentes e audita cada roteiro',()=>{
   assert.match(host,/SGM_OP_APROVAR_SEMANA: 'aprovacao-semana'/);
