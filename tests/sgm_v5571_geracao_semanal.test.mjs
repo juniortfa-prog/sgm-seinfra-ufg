@@ -18,9 +18,9 @@ test('V55.76: OT novas são criadas no Banco e movimentadas pelo Kanban',()=>{
  assert.match(bridge,/function bancoView\(\)/);
  assert.match(bridge,/data-sgmb-gerar/);
  assert.match(bridge,/type: 'SGM_OP_GERAR_OT'/);
- assert.match(bridge,/SGM_OP_MOVER_OT/);
+ assert.match(bridge,/SGM_OP_MOVER_DIA/);
  assert.match(host,/SGM_OP_GERAR_OT: 'geracao-ot'/);
- assert.match(host,/SGM_OP_MOVER_OT: 'movimentacao-ot'/);
+ assert.match(host,/SGM_OP_MOVER_DIA: 'movimentacao-ot'/);
 });
 
 test('V55.71: script embutido continua sintaticamente válido',()=>{
