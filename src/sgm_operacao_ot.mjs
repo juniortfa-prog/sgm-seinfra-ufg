@@ -66,7 +66,7 @@ export async function carregarOperacao(client, campaignId, from, to, hoje, escop
   if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje, encerradas, bancoOS };
   const ok = dentroDoEscopo(escopo);
   return { programacao: montarVisoesProgramacao(filtrarProgramacao(programacao, ok)), semRoteiro: semRoteiro.filter(i => ok(i.team, i.office)),
-    execucao: execucao.filter(e => ok(e.team, e.office)), hoje, encerradas, bancoOS: bancoOS.filter(i => ok(i.work_order_team || '', i.work_order_office || '')) };
+    execucao: execucao.filter(e => ok(e.team, e.office)), hoje, encerradas, bancoOS };
 }
 
 // Lote de OS de uma OT (Concluída, Impedida, Não localizada, Cancelamento
