@@ -954,8 +954,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
 
   // Horizonte de mobilização independente da semana exibida no Kanban.
-  // A antecipação permite preparar até quatro semanas, sem criar ordens automaticamente.
-  let sgmPlanoInicio = '', sgmPlanoSemanas = 4; // Sem data fixa: avança uma semana a cada virada, continuamente.
+  // Horizonte operacional padrão de duas semanas; a consulta histórica permanece disponível.
+  let sgmPlanoInicio = '', sgmPlanoSemanas = 2; // Sem data fixa: avança uma semana a cada virada, continuamente.
   function diasDaSemana() {
     const referencia = sgmPlanoInicio || hoje();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(referencia)) return [];
@@ -1130,7 +1130,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       inicio.append(calendario); barra.append(inicio);
       const periodo = document.createElement('label'); periodo.textContent = 'Antecipar ';
       const semanas = document.createElement('select'); semanas.dataset.sgmPlanoSemanas = '1';
-      for (let i = 1; i <= 4; i++) {
+      for (let i = 1; i <= 2; i++) {
         const option = document.createElement('option'); option.value = String(i);
         option.textContent = i === 1 ? '1 semana' : i + ' semanas';
         option.selected = i === sgmPlanoSemanas; semanas.append(option);
@@ -1416,7 +1416,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       }
       sgmPlanoInicio = data.value;
     }
-    if (quantidade) sgmPlanoSemanas = Math.min(4, Math.max(1, Number(quantidade.value) || 4));
+    if (quantidade) sgmPlanoSemanas = Math.min(2, Math.max(1, Number(quantidade.value) || 2));
     document.querySelector('#content .sgm-op-gerar')?.remove();
     decorarPreprogramacao();
   }, true);
