@@ -66,7 +66,13 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     marcar('');
     preencher();
     const semana = $('rSemana');
-    if (segunda && [...semana.options].some(o => o.value === segunda)) semana.value = segunda;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(segunda)) {
+      if (![...semana.options].some(o => o.value === segunda)) {
+        const ultima = diasDaSemana(segunda)[4];
+        semana.append(opcao(segunda, br(segunda).slice(0, 5) + ' a ' + br(ultima) + ' · semana selecionada'));
+      }
+      semana.value = segunda;
+    }
     $('rEquipe').value = ['Equipe 1','Equipe 2'].includes(equipe) ? equipe : '';
     const oficinas = $('rOficina');
     oficinas.value = [...oficinas.options].some(o => o.value === oficina) ? oficina : '';
