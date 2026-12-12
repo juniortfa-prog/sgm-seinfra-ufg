@@ -31,7 +31,7 @@ test('V55.72: PDF identifica revisão de cada roteiro e data/hora de emissão',(
  assert.match(result.html,/12\/12\/2026 12:30/);
 });
 test('V55.72: ponte injetada continua sintaticamente válida',()=>{
-  const x=injetarPonteOperacao('<html><body><div id="content"></div></body></html>','https://sgm-seinfra-ufg.vercel.app','11111111-1111-4111-8111-111111111111','gestor');
+  const x=injetarPonteOperacao('<html><body><div id="content"></div><div id="data"></div></body></html>','https://sgm-seinfra-ufg.vercel.app','11111111-1111-4111-8111-111111111111','gestor');
   const scripts=[...x.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
   assert.equal(scripts.length,1);
   assert.doesNotThrow(()=>new Function(scripts[0][1]));
