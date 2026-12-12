@@ -5,13 +5,18 @@ import {injetarPonteOperacao} from '../src/sgm_operacao_ponte.mjs';
 const bridge=readFileSync(new URL('../src/sgm_operacao_ponte.mjs',import.meta.url),'utf8');
 const host=readFileSync(new URL('../src/sgm_operacao.mjs',import.meta.url),'utf8');
 
-test('V55.76: não há botão de geração semanal duplicando as OT existentes',()=>{
- assert.doesNotMatch(bridge,/dataSgmGerarSemana|data\.sgmGerarSemana/);
- assert.doesNotMatch(bridge,/Gerar programação da semana/);
- assert.match(bridge,/function decorarPrevisoesKanban\(\)/);
- assert.match(bridge,/fila permanente|pendentes sem data futura/i);
- assert.match(bridge,/data-sgm-abrir-semana-seguinte/);
- assert.match(bridge,/não há necessidade de gerar programação em lote/i);
+test('V55.77: geração semanal tem prévia e confirmação explícita',()=>{
+ assert.match(bridge,/sgmGerarSemana='1'/);
+ assert.match(bridge,/Gerar programação da semana/);
+ assert.match(bridge,/previsoesCompartilhadas\(dias\)/);
+ assert.match(bridge,/tipo==='nova'/);
+ assert.match(bridge,/tipo==='existente'/);
+ assert.match(bridge,/if\(!ok\|\|pendente\|\|tab!==22\)return/);
+ assert.match(bridge,/type:'SGM_OP_GERAR_SEMANA',segunda,novas,existentes/);
+ assert.match(host,/SGM_OP_GERAR_SEMANA: 'programacao-semana'/);
+ assert.match(host,/new Set\(existentes\.map/);
+ assert.match(host,/await gerarOtsLote\(client,s\.campaignId,novas\)/);
+ assert.match(host,/await moverOtParaDia\(client,s\.campaignId,mov\)/);
 });
 
 test('V55.76: OT novas são criadas no Banco e movimentadas pelo Kanban',()=>{

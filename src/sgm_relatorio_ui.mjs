@@ -49,8 +49,8 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
       (!$('rEquipe').value || r.equipe === $('rEquipe').value) &&
       (!$('rOficina').value || r.oficina === $('rOficina').value) &&
       r.ot.some(o => o.state !== 'cancelada'));
-    if (!rotas.length || rotas.some(r => r.revisao !== 'aprovado')) {
-      marcar('PDF não liberado: programe as OT no Kanban e aprove todos os roteiros da semana no Calendário. As OS permanecem disponíveis para consulta.', true);
+    if (!rotas.length || (s.inicio?.aprovacaoObrigatoria !== false && rotas.some(r => r.revisao !== 'aprovado'))) {
+      marcar(!rotas.length ? 'Não há OT oficialmente programada para esta semana. Programe pelo Kanban antes de emitir.' : 'PDF não liberado: os roteiros da semana ainda exigem aprovação.', true);
       return;
     }
     const { html, grupos } = montarRelatorio({

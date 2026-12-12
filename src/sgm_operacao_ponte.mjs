@@ -204,7 +204,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   let bancoOS = [];
   let rotasOficiais = [];
   const bancoSelecao = new Set();
-  const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0 };
+  const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0, novas: false };
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
   let planoPorOS = new Map();       // V55.58: os_id -> dia programado
   let estados = new Map();          // os_id -> estado de execução vindo do banco
@@ -1211,7 +1211,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const dias = Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i));
     const nomes = ['Segunda','Terça','Quarta','Quinta','Sexta'];
     const previstas = previsoesCompartilhadas(dias).filter(p=>(!semanalEquipe||p.team===semanalEquipe)&&(!semanalOficina||p.office===semanalOficina));
-    const imprimirLiberado = filtradas.length>0 && filtradas.every(r=>r.review==='Aprovado') && previstas.length===0;
+    const imprimirLiberado = filtradas.some(r=>(r.items||[]).length>0) && (semAprov || filtradas.every(r=>r.review==='Aprovado'));
     const roteirosPendentes = filtradas.filter(r=>r.review!=='Aprovado').length;
     const opcoes = semanas.map(x=>'<option value="'+esc(x)+'" '+(x===semanalInicio?'selected':'')+'>'+esc(dt(x))+' a '+esc(dt(deslocarDia(x,4)))+'</option>').join('');
     const equipeOpts = ['', 'Equipe 1','Equipe 2'].map(x=>'<option value="'+esc(x)+'" '+(x===semanalEquipe?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
@@ -1223,7 +1223,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         const os = (ot.rows || []).map(id=>D.rows.find(x=>x.id===id)).filter(Boolean);
         const osHtml = os.map(x=>'<li>OS '+esc(x.req || x.id)+' · '+esc(x.service || x.desc || 'Serviço')+'</li>').join('');
         const item = itens.get(it.otId);
-        const status = r.review === 'Aprovado' ? 'Roteiro aprovado' : 'Aguardando aprovação';
+        const status = semAprov ? 'Programação válida' : r.review === 'Aprovado' ? 'Roteiro aprovado' : 'Aguardando aprovação';
         const identificador = rotulos.get(String(it.otId).toLowerCase()) || ('OT-'+String(it.otId).slice(0,8).toUpperCase());
         return '<article class="sgm-semanal-card"><b>'+esc(identificador)+'</b><small>'+esc(r.team)+' · '+esc(r.office)+'</small><strong>'+esc(ot.building || ot.site || 'Local não informado')+'</strong><small>'+esc(it.start || 'Horário não definido')+(it.end?'–'+esc(it.end):'')+' · '+status+'</small><small>'+os.length+' OS vinculada(s) · '+esc(item?.state || 'programada')+'</small><details><summary>Consultar OS</summary><ul>'+osHtml+'</ul></details></article>';
       }));
@@ -1244,9 +1244,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     return '<section id="sgm-semanal-ot" class="panel" aria-label="Semanal OT, consulta de programação">'+
       '<div class="row space"><div><h2>Semanal OT</h2><p class="sub">Programação e propostas do mesmo planejamento do Calendário. Alterações somente no Kanban.</p></div><button type="button" class="action" data-sgm-semanal-pdf '+(!imprimirLiberado?'disabled title="Conclua a programação no Kanban e aprove todos os roteiros da seleção no Calendário"':'')+'>Gerar PDF</button></div>'+
       '<div class="sgm-semanal-filtros"><label>Semana<select data-sgm-semanal-semana>'+opcoes+'</select></label><label>Equipe<select data-sgm-semanal-equipe>'+equipeOpts+'</select></label><label>Oficina<select data-sgm-semanal-oficina>'+oficinaOpts+'</select></label></div>'+
-      '<p class="sub">'+nOT+' OT em roteiros · '+filtradas.length+' roteiros · '+nAprovadas+' aprovados · '+roteirosPendentes+' aguardando aprovação · '+previstas.length+' propostas sem roteiro. Sem edição ou aprovação nesta página.</p>'+
+      '<p class="sub">'+nOT+' OT em roteiros · '+filtradas.length+' roteiros · '+(semAprov ? 'aprovação dispensada · ' : nAprovadas+' aprovados · '+roteirosPendentes+' aguardando aprovação · ')+previstas.length+' propostas sem roteiro. Impressão inclui apenas as OT efetivamente programadas, sem previsões. Sem edição nesta página.</p>'+
       '<div class="sgm-semanal-grade">'+diasHTML+'</div>'+
-      '<p class="sub">'+previstas.length+' proposta(s) ainda sem roteiro · '+(imprimirLiberado?'Programação aprovada e liberada para PDF.':'PDF disponível somente após formar/programar as OT e aprovar todos os roteiros da seleção. Faça alterações no Kanban.')+'</p></section>';
+      '<p class="sub">'+previstas.length+' proposta(s) ainda sem roteiro · '+(imprimirLiberado?'Relatório liberado com as OT oficialmente programadas. Propostas não gravadas não serão impressas.':'A impressão exige OT programadas e, quando aplicável, roteiros aprovados. Faça alterações no Kanban.')+'</p></section>';
   }
   function decorarPrevisoesKanban() {
     if(tab!==22) return;
@@ -1256,19 +1256,39 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const existentesSemana=pendentes.filter(p=>p.tipo==='existente').length;
     const barra=document.querySelector('#content .v545-shell .v545-controls');
     if (barra && !barra.querySelector('.sgm-semana-orientacao')) {
-      const info=document.createElement('p');
+      const info=document.createElement('section');
       info.className='sgm-semana-orientacao';
-      info.style.cssText='flex-basis:100%;margin:5px 0 0;padding:10px 12px;background:#e9f5fa;border:1px solid #bddde9;border-radius:8px;color:#194961;font-size:12px;line-height:1.5';
-      const diaInicial=days[0],diaFinal=days[4];
-      const pendentesAbertas=Object.values(sdiRecords).filter(o=>
+      info.style.cssText='flex-basis:100%;margin:5px 0 0;padding:12px 14px;background:#e9f5fa;border:1px solid #bddde9;border-radius:9px;color:#194961;font-size:12px;line-height:1.6';
+      const disponiveis=Object.values(sdiRecords).filter(o =>
         v53OTActiveCount(o)>0 && !['cancelada','concluida'].includes(itens.get(o.id)?.state) &&
-        !rotasVisiveis.some(r=>r.date>=hoje() && r.items?.some(it=>it.otId===o.id)) &&
-        (!v545Team || o.team===v545Team) && (!v545Office || o.office===v545Office)
-      ).length;
-      info.textContent='Semana de '+dt(diaInicial)+' a '+dt(diaFinal)+' · '+pendentesAbertas+
-        ' OT pendentes sem data futura, disponíveis na coluna A programar. '+
-        'Arraste cada OT para o dia desejado. Não há necessidade de gerar programação em lote: as OT já existem. '+
-        'OS ainda sem OT devem ser agrupadas no Banco de OS.';
+        !rotasVisiveis.some(r=>r.date>=hoje() && r.items?.some(it=>it.otId===o.id))
+      );
+      const propostasNovas=pendentes.filter(p=>p.tipo==='nova');
+      const propostasExistentes=pendentes.filter(p=>p.tipo==='existente' && itens.get(p.otId)?.revision > 0);
+      const indice=new Map((D.rows||[]).map(r=>[r.id,r]));
+      const novasSemOT=bancoOS.filter(os=>!os.work_order_id && indice.get(os.os_id)?.sgmNova === true).length;
+      const inicioSemana=days[0],fimSemana=days[4];
+      const atrasado=fimSemana < hoje();
+      const quantidade=propostasNovas.length+propostasExistentes.length;
+      info.innerHTML='<div style="font-weight:800;font-size:14px;margin-bottom:5px">Programação semanal · '+
+        esc(dt(inicioSemana))+' a '+esc(dt(fimSemana))+'</div>'+
+        '<div><b>'+disponiveis.length+' OT</b> sem data futura, na fila permanente <b>A programar</b> · '+
+        '<b>'+propostasNovas.length+'</b> novas OT propostas pelo cálculo da semana · '+
+        '<b>'+propostasExistentes.length+'</b> OT existentes com sugestão de data.</div>'+
+        '<small>O botão abaixo grava somente as propostas com data calculada. OTs antigas sem sugestão continuam em A programar; você poderá arrastá-las manualmente. '+
+        (novasSemOT?novasSemOT+' OS cadastradas recentemente ainda aguardam OT e também podem ser tratadas pelo Banco de OS. ':'')+
+        'Não cria OT duplicada para uma OS já vinculada.</small>';
+      if(ehGestor()) {
+        const b=document.createElement('button');
+        b.className='action';b.type='button';b.dataset.sgmGerarSemana='1';
+        b.textContent='Gerar programação da semana ('+quantidade+' OT)';
+        b.disabled=Boolean(pendente||atrasado||quantidade===0||propostasNovas.length>300||propostasExistentes.length>300);
+        b.style.cssText='display:block;margin-top:10px';
+        info.append(b);
+        if(propostasNovas.length>300||propostasExistentes.length>300) {
+          const alerta=document.createElement('small');alerta.textContent='Lote acima do limite de 300 OT por tipo. Divida a programação em partes.';info.append(alerta);
+        }
+      }
       barra.append(info);
     }
     for (const dia of days) {
@@ -1299,6 +1319,61 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
   // V55.71: planejamento semanal em um só comando. Somente propostas não gravadas.
   // Sem autoaprovação e sem duplicar OS em OT já existente.
+  // A geração semanal aproveita a previsão calculada, mas só efetiva
+  // registros após prévia e confirmação do Gestor. A revalidação final é do banco.
+  document.addEventListener('click', async ev => {
+    const botao=ev.target.closest?.('[data-sgm-gerar-semana]');
+    if(!botao) return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(tab!==22 || pendente || !ehGestor())return;
+    const dias=v545Dates();
+    const segunda=dias[0];
+    if(dias[4]<hoje()) {informar('Não é permitido gerar programação de uma semana encerrada.',{erro:true});return;}
+    const previstas=previsoesCompartilhadas(dias);
+    const novas=[],existentes=[];
+    const osVistos=new Set(),otVistas=new Set();
+    for(const p of previstas) {
+      if(!dias.includes(p.dia) || isClosedDay(p.dia))continue;
+      if(p.tipo==='nova') {
+        const ids=p.osIds.filter(id=>!osVistos.has(id) &&
+          bancoOS.some(os=>os.os_id===id && !os.work_order_id));
+        if(!ids.length)continue;
+        ids.forEach(id=>osVistos.add(id));
+        novas.push({
+          team:p.team,office:p.office,
+          location_label:String(p.building||'Local sem especificação').slice(0,240),
+          title:(p.office+' · '+(p.building||'Local sem especificação')).slice(0,240),
+          os_ids:ids,planned_for:p.dia
+        });
+      } else if(p.tipo==='existente') {
+        const info=itens.get(p.otId);
+        if(!info || !Number.isSafeInteger(info.revision)||info.revision<1||otVistas.has(p.otId))continue;
+        if(rotasVisiveis.some(r=>r.date>=hoje()&&r.items?.some(it=>it.otId===p.otId)))continue;
+        otVistas.add(p.otId);
+        existentes.push({workOrderId:p.otId,date:p.dia,expectedRevision:info.revision});
+      }
+    }
+    if(novas.length+existentes.length===0){
+      informar('Não há novas propostas calculadas para esta semana. As OTs sem data futura continuam disponíveis na coluna A programar.');
+      return;
+    }
+    if(novas.length>300||existentes.length>300){
+      informar('Lote acima do máximo de 300 novas OT ou 300 existentes. Divida a programação.',{erro:true});
+      return;
+    }
+    const osTotal=novas.reduce((n,p)=>n+p.os_ids.length,0);
+    const msg='Gerar programação de '+dt(segunda)+' a '+dt(dias[4])+'?\\n\\n'+
+      novas.length+' OT novas ('+osTotal+' OS ainda sem vínculo)\\n'+
+      existentes.length+' OT existentes a programar.\\n\\n'+
+      'A operação GRAVARÁ as novas OT e suas datas no PostgreSQL institucional. '+
+      'As OT já programadas permanecem intactas; as demais pendências continuam em A programar. '+
+      'O Calendário e a impressão usarão somente a programação gravada. Confirmar?';
+    const ok=typeof uiConfirm==='function' ? await uiConfirm(msg):confirm(msg);
+    if(!ok||pendente||tab!==22)return;
+    pendente=true;informar('Gravando programação semanal e conferindo vínculos no PostgreSQL…',{processando:true});
+    enviar({type:'SGM_OP_GERAR_SEMANA',segunda,novas,existentes});
+  },true);
+
   // O antigo lote de geração de OT era incompatível com o Banco de OS.
   // A programação ocorre diretamente nos cartões existentes no Kanban.
   document.addEventListener('click', ev => {
@@ -2626,6 +2701,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         (!bancoFiltros.site || row.site === bancoFiltros.site) &&
         (!bancoFiltros.building || (row.building || row.unit || row.local) === bancoFiltros.building) &&
         (!bancoFiltros.office || row.office === bancoFiltros.office) &&
+        (!bancoFiltros.novas || (row.sgmNova === true && !item.work_order_id)) &&
         (!busca || canonical([row.id,row.req,row.service,row.desc,row.building,row.unit,row.local,row.site,row.office,row.team,item.work_order_title].join(' ')).includes(busca))
       );
   }
@@ -2662,6 +2738,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const filtrados = bancoFiltradas();
     const disponiveis = filtrados.filter(x => !x.item.work_order_id);
     const vinculadas = filtrados.filter(x => !!x.item.work_order_id);
+    const novasAguardando = registros.filter(x => x.row.sgmNova === true && !x.item.work_order_id);
     const pageSize = 80, pages = Math.max(1,Math.ceil(filtrados.length/pageSize));
     bancoFiltros.page = Math.min(bancoFiltros.page,pages-1);
     const pagina = filtrados.slice(bancoFiltros.page*pageSize,(bancoFiltros.page+1)*pageSize);
@@ -2682,7 +2759,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         : `<span class="sgmb-selo livre">Disponível para nova OT</span>`;
       return `<tr>
         <td><input type="checkbox" data-sgmb-select="${h(item.os_id)}" ${linked?'disabled':''} ${bancoSelecao.has(item.os_id)?'checked':''} aria-label="Selecionar OS ${h(row.req || item.os_id)}"></td>
-        <td><b>${h(row.req || item.os_id)}</b><small>${h(item.os_id)}</small></td>
+        <td><b>${h(row.req || item.os_id)}</b>${row.sgmNova === true && !linked ? '<span class="sgmb-selo nova">NOVA</span>' : ''}<small>${h(item.os_id)}</small></td>
         <td>${h(local)}<small>${h(row.site || '')}</small></td>
         <td>${h(row.office || 'Oficina não identificada')}<small>${h(row.team || 'Equipe a definir')}</small></td>
         <td>${h(row.service || 'Serviço não classificado')}<small>${h(row.desc || row.local || '')}</small></td>
@@ -2694,7 +2771,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #content .sgmb-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:0 0 14px}
       #content .sgmb-head h2{margin:2px 0 4px;font-size:25px;color:#163b56}
       #content .sgmb-head p{margin:0;color:#60788c;font-size:13px;max-width:820px}
-      #content .sgmb-kpis{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:10px;margin:12px 0}
+      #content .sgmb-kpis{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:10px;margin:12px 0}
       #content .sgmb-kpi{background:#fff;border:1px solid #d9e5ee;border-radius:10px;padding:12px 14px}
       #content .sgmb-kpi b{display:block;font-size:25px;color:#075f95}
       #content .sgmb-kpi span{font-size:11px;color:#60788c}
@@ -2711,10 +2788,16 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #content .sgmb-selo{display:inline-block;padding:3px 7px;border-radius:20px;font-size:10px;font-weight:750;white-space:nowrap}
       #content .sgmb-selo.livre{background:#e7f5ed;color:#176b43}
       #content .sgmb-selo.vinculado{background:#fff2dc;color:#87550b}
+      #content .sgmb-selo.nova{background:#d5f7e4;color:#0b6838;margin-left:7px;border:1px solid #9bdcb8}
+      #content .sgmb-kpi.sgmb-novas{border:1px solid #a4dbc0;background:#effaf4;cursor:pointer;text-align:left}
+      #content .sgmb-kpi.sgmb-novas:focus-visible{outline:3px solid #0f8b55;outline-offset:2px}
+      #content .sgmb-kpi.sgmb-novas.ativo{box-shadow:0 0 0 2px #0f8b55 inset}
+      #content .sgmb-menu-badge{display:inline-block;background:#d5f7e4;color:#075d32;border-radius:99px;margin-left:7px;padding:2px 7px;font-size:11px;font-weight:800}
       #content .sgmb-footer{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
       #content .sgmb-gerar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#eef7fc;border:1px solid #c9dfed;border-radius:10px;padding:12px;margin:12px 0}
       #content .sgmb-gerar button{min-height:38px}
       #content .sgmb-muted{font-size:12px;color:#60788c}
+      @media(max-width:1150px){#content .sgmb-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
       @media(max-width:700px){#content .sgmb-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#content .sgmb-head h2{font-size:21px}}
     </style>
     <section class="sgmb-head"><div><span class="sectionlabel">GESTÃO OPERACIONAL</span><h2>Banco de OS</h2>
@@ -2724,13 +2807,16 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <div class="sgmb-kpi"><b>${registros.filter(x=>!x.item.work_order_id).length}</b><span>OS disponíveis para gerar OT</span></div>
       <div class="sgmb-kpi"><b>${registros.filter(x=>!!x.item.work_order_id).length}</b><span>OS já vinculadas a OT</span></div>
       <div class="sgmb-kpi"><b>${bancoSelecao.size}</b><span>OS selecionadas</span></div>
+      <button type="button" class="sgmb-kpi sgmb-novas ${bancoFiltros.novas?'ativo':''}" data-sgmb-only-new aria-pressed="${bancoFiltros.novas?'true':'false'}" title="Filtrar apenas OS novas aguardando sua primeira OT">
+        <b>${novasAguardando.length}</b><span>Novas OS aguardando OT · clique para filtrar</span>
+      </button>
     </div>
     <div class="sgmb-filtros">
       <label>Localidade<select data-sgmb-filter="site">${bancoOptions(sites,bancoFiltros.site,'localidades')}</select></label>
       <label>Prédio / edificação<select data-sgmb-filter="building">${bancoOptions(buildings,bancoFiltros.building,'prédios')}</select></label>
       <label>Oficina<select data-sgmb-filter="office">${bancoOptions(offices,bancoFiltros.office,'oficinas')}</select></label>
       <label>Pesquisar OS / serviço<input type="search" data-sgmb-filter="q" value="${h(bancoFiltros.q)}" placeholder="Número da OS, serviço ou descrição"></label>
-      <button class="secondary" type="button" data-sgmb-clear>Limpar filtros</button>
+      <button class="secondary" type="button" data-sgmb-clear>Limpar filtros${bancoFiltros.novas?' (inclui NOVAS)':''}</button>
     </div>
     <div class="sgmb-gerar">
       <button class="action" type="button" data-sgmb-gerar ${podeGerar?'':'disabled'}>＋ Gerar nova OT (${bancoSelecao.size})</button>
@@ -2881,6 +2967,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (!menu) return;
     const banco = menu.querySelector('[data-tab="24"]');
     if (!banco) return;
+    const osIndice = new Map((D.rows || []).map(row => [row.id,row]));
+    const novasPendentes = bancoOS.filter(os => !os.work_order_id && osIndice.get(os.os_id)?.sgmNova === true).length;
+    let badge = banco.querySelector('.sgmb-menu-badge');
+    if (novasPendentes > 0) {
+      if (!badge) { badge=document.createElement('span');badge.className='sgmb-menu-badge';banco.append(badge); }
+      badge.textContent=String(novasPendentes);
+      badge.setAttribute('aria-label', novasPendentes+' novas OS sem OT');
+    } else badge?.remove();
     if (tab === 24) {
       menu.querySelectorAll('.active').forEach(el => { if(el !== banco) el.classList.remove('active'); });
       banco.classList.add('active');
@@ -2913,6 +3007,15 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     // Checkboxes (inclusive cabeçalho): o evento change processa a seleção.
     const checkbox = ev.target.closest?.('[data-sgmb-select],[data-sgmb-select-filtered]');
     if (checkbox) { ev.stopImmediatePropagation(); return; }
+    const somenteNovas = ev.target.closest?.('[data-sgmb-only-new]');
+    if (somenteNovas) {
+      ev.preventDefault();ev.stopImmediatePropagation();
+      bancoFiltros.novas=!bancoFiltros.novas;
+      bancoFiltros.page=0;
+      bancoSelecao.clear();
+      renderBancoOS();
+      return;
+    }
     const gerar = ev.target.closest?.('[data-sgmb-gerar]');
     if (gerar) {
       ev.preventDefault(); ev.stopImmediatePropagation();
@@ -2942,7 +3045,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     // SELECT: nunca redesenhar no clique/abertura, somente no evento change.
     const limpar = ev.target.closest?.('[data-sgmb-clear]');
-    if (limpar) { ev.preventDefault(); ev.stopImmediatePropagation(); Object.assign(bancoFiltros,{site:'',building:'',office:'',q:'',page:0}); renderBancoOS(); return; }
+    if (limpar) { ev.preventDefault(); ev.stopImmediatePropagation(); Object.assign(bancoFiltros,{site:'',building:'',office:'',q:'',page:0,novas:false}); renderBancoOS(); return; }
     const pagina = ev.target.closest?.('[data-sgmb-page]');
     if (pagina) { ev.preventDefault(); ev.stopImmediatePropagation(); bancoFiltros.page = Math.max(0,bancoFiltros.page + Number(pagina.dataset.sgmbPage)); renderBancoOS(); }
   }, true);

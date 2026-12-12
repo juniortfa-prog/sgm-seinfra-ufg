@@ -19,10 +19,11 @@ test('V55.70: proposta não é OT gravada; programação exige ação do gestor 
   assert.match(bridge,/Programar OT existente/);
   assert.match(bridge,/propostas não são OT gravadas|Propostas não são OT gravadas/i);
 });
-test('V55.70: relatório mostra OS antes da aprovação, mas bloqueia PDF',()=>{
-  assert.match(bridge,/const imprimirLiberado = filtradas.length>0 && filtradas.every/);
-  assert.match(bridge,/PDF disponível somente após/);
-  assert.match(relatorio,/rotas\.some\(r => r\.revisao !== 'aprovado'\)/);
+test('V55.77: relatório imprime somente OT oficiais, respeitando configuração de aprovação',()=>{
+  assert.match(bridge,/const imprimirLiberado = filtradas.some/);
+  assert.match(bridge,/semAprov \|\| filtradas.every/);
+  assert.match(bridge,/Relatório liberado com as OT oficialmente programadas/);
+  assert.match(relatorio,/s\.inicio\?\.aprovacaoObrigatoria !== false && rotas\.some/);
   assert.match(relatorio,/PDF não liberado/);
 });
 test('V55.70: script de interface injetado permanece com sintaxe válida',()=>{
