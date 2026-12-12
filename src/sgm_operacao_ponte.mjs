@@ -1120,23 +1120,23 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
 
   function decorarPreprogramacao() {
-    // A geração/desfazimento de OT pertence à Mobilização, não ao quadro Kanban.
-    if (tab !== 0) return;
+    // A geração em lote e a antecipação do horizonte pertencem ao Kanban.
+    if (tab !== 22) return;
     const alvo = document.querySelector('#content');
     if (!alvo) return;
     if (ehGestor() && !alvo.querySelector('.sgm-op-gerar')) {
       const dias = diasDaSemana();
       const lista = propostas();
       const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
-      const barra = document.createElement('div'); barra.className = 'sgm-op-gerar';
-      const inicio = document.createElement('label'); inicio.textContent = 'Semana inicial (opcional) ';
+      const barra = document.createElement('section'); barra.className = 'sgm-op-gerar panel'; barra.setAttribute('aria-label','Programação antecipada e geração de OT');
+      const inicio = document.createElement('label'); inicio.textContent = 'Iniciar planejamento em ';
       const calendario = document.createElement('input'); calendario.type = 'date';
       calendario.dataset.sgmPlanoInicio = '1'; calendario.value = sgmPlanoInicio; calendario.min = hoje();
       calendario.setAttribute('aria-label', 'Escolher semana inicial da antecipação');
       inicio.append(calendario); barra.append(inicio);
-      const periodo = document.createElement('label'); periodo.textContent = 'Antecipar ';
+      const periodo = document.createElement('label'); periodo.textContent = 'Horizonte de programação ';
       const semanas = document.createElement('select'); semanas.dataset.sgmPlanoSemanas = '1';
-      for (let i = 1; i <= 2; i++) {
+      for (let i = 1; i <= 4; i++) {
         const option = document.createElement('option'); option.value = String(i);
         option.textContent = i === 1 ? '1 semana' : i + ' semanas';
         option.selected = i === sgmPlanoSemanas; semanas.append(option);
@@ -1590,7 +1590,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       }
       sgmPlanoInicio = data.value;
     }
-    if (quantidade) sgmPlanoSemanas = Math.min(2, Math.max(1, Number(quantidade.value) || 2));
+    if (quantidade) sgmPlanoSemanas = Math.min(4, Math.max(1, Number(quantidade.value) || 2));
     document.querySelector('#content .sgm-op-gerar')?.remove();
     decorarPreprogramacao();
   }, true);
@@ -1622,7 +1622,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const atual = hoje();
     if (atual === sgmDiaHorizonte) return;
     sgmDiaHorizonte = atual;
-    if (pendente || tab !== 0 || sgmPlanoInicio) return;
+    if (pendente || tab !== 22 || sgmPlanoInicio) return;
     document.querySelector('#content .sgm-op-gerar')?.remove();
     decorarPreprogramacao();
   }, 60000);
