@@ -1211,7 +1211,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const dias = Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i));
     const nomes = ['Segunda','Terça','Quarta','Quinta','Sexta'];
     const previstas = previsoesCompartilhadas(dias).filter(p=>(!semanalEquipe||p.team===semanalEquipe)&&(!semanalOficina||p.office===semanalOficina));
-    const imprimirLiberado = filtradas.length>0 && filtradas.every(r=>r.review==='Aprovado') && previstas.length===0;
+    const imprimirLiberado = filtradas.some(r=>(r.items||[]).length>0) && (semAprov || filtradas.every(r=>r.review==='Aprovado'));
     const roteirosPendentes = filtradas.filter(r=>r.review!=='Aprovado').length;
     const opcoes = semanas.map(x=>'<option value="'+esc(x)+'" '+(x===semanalInicio?'selected':'')+'>'+esc(dt(x))+' a '+esc(dt(deslocarDia(x,4)))+'</option>').join('');
     const equipeOpts = ['', 'Equipe 1','Equipe 2'].map(x=>'<option value="'+esc(x)+'" '+(x===semanalEquipe?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
@@ -1223,7 +1223,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         const os = (ot.rows || []).map(id=>D.rows.find(x=>x.id===id)).filter(Boolean);
         const osHtml = os.map(x=>'<li>OS '+esc(x.req || x.id)+' · '+esc(x.service || x.desc || 'Serviço')+'</li>').join('');
         const item = itens.get(it.otId);
-        const status = r.review === 'Aprovado' ? 'Roteiro aprovado' : 'Aguardando aprovação';
+        const status = semAprov ? 'Programação válida' : r.review === 'Aprovado' ? 'Roteiro aprovado' : 'Aguardando aprovação';
         const identificador = rotulos.get(String(it.otId).toLowerCase()) || ('OT-'+String(it.otId).slice(0,8).toUpperCase());
         return '<article class="sgm-semanal-card"><b>'+esc(identificador)+'</b><small>'+esc(r.team)+' · '+esc(r.office)+'</small><strong>'+esc(ot.building || ot.site || 'Local não informado')+'</strong><small>'+esc(it.start || 'Horário não definido')+(it.end?'–'+esc(it.end):'')+' · '+status+'</small><small>'+os.length+' OS vinculada(s) · '+esc(item?.state || 'programada')+'</small><details><summary>Consultar OS</summary><ul>'+osHtml+'</ul></details></article>';
       }));
@@ -1244,9 +1244,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     return '<section id="sgm-semanal-ot" class="panel" aria-label="Semanal OT, consulta de programação">'+
       '<div class="row space"><div><h2>Semanal OT</h2><p class="sub">Programação e propostas do mesmo planejamento do Calendário. Alterações somente no Kanban.</p></div><button type="button" class="action" data-sgm-semanal-pdf '+(!imprimirLiberado?'disabled title="Conclua a programação no Kanban e aprove todos os roteiros da seleção no Calendário"':'')+'>Gerar PDF</button></div>'+
       '<div class="sgm-semanal-filtros"><label>Semana<select data-sgm-semanal-semana>'+opcoes+'</select></label><label>Equipe<select data-sgm-semanal-equipe>'+equipeOpts+'</select></label><label>Oficina<select data-sgm-semanal-oficina>'+oficinaOpts+'</select></label></div>'+
-      '<p class="sub">'+nOT+' OT em roteiros · '+filtradas.length+' roteiros · '+nAprovadas+' aprovados · '+roteirosPendentes+' aguardando aprovação · '+previstas.length+' propostas sem roteiro. Sem edição ou aprovação nesta página.</p>'+
+      '<p class="sub">'+nOT+' OT em roteiros · '+filtradas.length+' roteiros · '+(semAprov ? 'aprovação dispensada · ' : nAprovadas+' aprovados · '+roteirosPendentes+' aguardando aprovação · ')+previstas.length+' propostas sem roteiro. Impressão inclui apenas as OT efetivamente programadas, sem previsões. Sem edição nesta página.</p>'+
       '<div class="sgm-semanal-grade">'+diasHTML+'</div>'+
-      '<p class="sub">'+previstas.length+' proposta(s) ainda sem roteiro · '+(imprimirLiberado?'Programação aprovada e liberada para PDF.':'PDF disponível somente após formar/programar as OT e aprovar todos os roteiros da seleção. Faça alterações no Kanban.')+'</p></section>';
+      '<p class="sub">'+previstas.length+' proposta(s) ainda sem roteiro · '+(imprimirLiberado?'Relatório liberado com as OT oficialmente programadas. Propostas não gravadas não serão impressas.':'A impressão exige OT programadas e, quando aplicável, roteiros aprovados. Faça alterações no Kanban.')+'</p></section>';
   }
   function decorarPrevisoesKanban() {
     if(tab!==22) return;
@@ -2771,7 +2771,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #content .sgmb-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:0 0 14px}
       #content .sgmb-head h2{margin:2px 0 4px;font-size:25px;color:#163b56}
       #content .sgmb-head p{margin:0;color:#60788c;font-size:13px;max-width:820px}
-      #content .sgmb-kpis{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:10px;margin:12px 0}
+      #content .sgmb-kpis{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:10px;margin:12px 0}
       #content .sgmb-kpi{background:#fff;border:1px solid #d9e5ee;border-radius:10px;padding:12px 14px}
       #content .sgmb-kpi b{display:block;font-size:25px;color:#075f95}
       #content .sgmb-kpi span{font-size:11px;color:#60788c}
@@ -2797,6 +2797,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #content .sgmb-gerar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#eef7fc;border:1px solid #c9dfed;border-radius:10px;padding:12px;margin:12px 0}
       #content .sgmb-gerar button{min-height:38px}
       #content .sgmb-muted{font-size:12px;color:#60788c}
+      @media(max-width:1150px){#content .sgmb-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
       @media(max-width:700px){#content .sgmb-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#content .sgmb-head h2{font-size:21px}}
     </style>
     <section class="sgmb-head"><div><span class="sectionlabel">GESTÃO OPERACIONAL</span><h2>Banco de OS</h2>
