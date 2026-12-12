@@ -1101,23 +1101,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
   }
 
-  // ---- Gerar OT (somente gestor) ----
-  document.addEventListener('click', async ev => {
+  // Geração de OT exclusivamente pelo Banco de OS. Bloqueia qualquer
+  // botão legado que ainda esteja presente em cache/markup antigo.
+  document.addEventListener('click', ev => {
     const b = ev.target.closest?.('[data-sgm-gerar-ot]');
     if (!b) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
-    if (pendente || !ehGestor()) return;
-    const lista = propostas();
-    if (!lista.length) { informar('Nenhuma OT nova para gerar nesta semana.'); return; }
-    const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
-    const dias = diasDaSemana();
-    const msg = `Gerar ${lista.length} OT (${os} OS) para a semana de ${dt(dias[0])} a ${dt(dias[4])}?\n\nElas serão gravadas no banco e entram nos roteiros de cada dia, aguardando aprovação. Todos os perfis passam a ver a mesma programação.`;
-    let ok = false; try { ok = typeof uiConfirm === 'function' ? await uiConfirm(msg) : confirm(msg); } catch { ok = false; }
-    if (!ok) return;
-    pendente = true;
-    informar(`Gravando ${lista.length} OT no banco…`, { processando: true });
-    decorarKanban();
-    enviar({ type: 'SGM_OP_GERAR_OT', propostas: lista });
+    informar('A geração de OT agora é feita exclusivamente pelo menu Banco de OS.');
   }, true);
 
   // ---- Desfazer OT (somente gestor) ----
