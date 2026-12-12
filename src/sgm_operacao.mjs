@@ -210,7 +210,7 @@ window.addEventListener('message', ev => {
   if (s.verComo && m.type === 'SGM_OP_RONDA' && m.acao !== 'carregar') { postar({ type: 'SGM_OP_RONDA_DADOS', erro: MSG_SO_LEITURA }); return; }
   if (m.type === 'SGM_OP_RELATORIO_SEMANAL') {
     const segunda = typeof m.segunda === 'string' ? m.segunda : '';
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(segunda) ||
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(segunda) ||
         !['', 'Equipe 1', 'Equipe 2'].includes(m.equipe) ||
         typeof m.oficina !== 'string' || m.oficina.length > 100) return;
     relatorio.abrirSelecionado({ segunda, equipe: m.equipe, oficina: m.oficina });
@@ -218,7 +218,7 @@ window.addEventListener('message', ev => {
   }
   if (m.type === 'SGM_OP_APROVAR_SEMANA') {
     const segunda = String(m.segunda || '');
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(segunda) ||
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(segunda) ||
         !['gestor','supervisor'].includes(s.role) || s.inicio?.aprovacaoObrigatoria === false ||
         s.verComo) { avisar('Aprovação não autorizada para esta sessão.', true); return; }
     const dia = new Date(segunda + 'T12:00:00Z');
