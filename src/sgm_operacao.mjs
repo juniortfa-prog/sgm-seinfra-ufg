@@ -167,7 +167,7 @@ function abrirLinkExterno(url) {
   avisar(`O navegador bloqueou a aba do ${d.nome}. Permita pop-ups para este site e clique de novo.`, true);
 }
 
-const GRAVACOES = { SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban',
+const GRAVACOES = { SGM_OP_APROVAR_SEMANA: 'aprovacao-semana', SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban',
   SGM_OP_LOTE_OS: 'lote', SGM_OP_TRANSICAO: 'transicao', SGM_OP_CONCLUIR_OTS: 'concluir',
   SGM_OP_ENCERRAR_OS: 'encerrar', SGM_OP_REABRIR_OS: 'encerrar' };
 // V55.62 — o iframe isolado não consegue sobrepor o cabeçalho do host.
@@ -208,6 +208,50 @@ window.addEventListener('message', ev => {
   // V55.48 — no "Ver como" nada é gravado: a página recusa antes de chamar o banco.
   if (s.verComo && GRAVACOES[m.type]) { void executar('', async () => { throw Error(MSG_SO_LEITURA); }, GRAVACOES[m.type]); return; }
   if (s.verComo && m.type === 'SGM_OP_RONDA' && m.acao !== 'carregar') { postar({ type: 'SGM_OP_RONDA_DADOS', erro: MSG_SO_LEITURA }); return; }
+  if (m.type === 'SGM_OP_RELATORIO_SEMANAL') {
+    const segunda = typeof m.segunda === 'string' ? m.segunda : '';
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(segunda) ||
+        !['', 'Equipe 1', 'Equipe 2'].includes(m.equipe) ||
+        typeof m.oficina !== 'string' || m.oficina.length > 100) return;
+    relatorio.abrirSelecionado({ segunda, equipe: m.equipe, oficina: m.oficina });
+    return;
+  }
+  if (m.type === 'SGM_OP_APROVAR_SEMANA') {
+    const segunda = String(m.segunda || '');
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(segunda) ||
+        !['gestor','supervisor'].includes(s.role) || s.inicio?.aprovacaoObrigatoria === false ||
+        s.verComo) { avisar('Aprovação não autorizada para esta sessão.', true); return; }
+    const dia = new Date(segunda + 'T12:00:00Z');
+    if (!Number.isFinite(dia.getTime()) || dia.toISOString().slice(0,10) !== segunda ||
+        dia.getUTCDay() !== 1) return;
+    const fim = new Date(dia); fim.setUTCDate(dia.getUTCDate() + 4);
+    const sexta = fim.toISOString().slice(0, 10);
+    const rotas = (s.pacote.programacao.kanban || [])
+      .filter(x => x.dia >= segunda && x.dia <= sexta && x.ot?.length);
+    const pendentes = rotas.filter(x => ['rascunho','revisar'].includes(x.revisao));
+    if (!pendentes.length) { avisar('Não há roteiros pendentes de aprovação nessa semana.'); return; }
+    if (rotas.some(x => x.revisao !== 'aprovado' && !['rascunho','revisar'].includes(x.revisao))) {
+      avisar('Existe roteiro com situação incompatível. Atualize a programação antes de aprovar.', true); return;
+    }
+    // Os roteiros existentes são aprovados individualmente pela RPC auditada.
+    // Em caso de falha, não afirmar atomicidade: registrar quantos foram aprovados.
+    void executar('Aprovando os roteiros da semana no PostgreSQL…', async () => {
+      let aprovados = 0;
+      for (const rota of pendentes) {
+        try {
+          await aprovarRoteiroLocal(client, s.campaignId, s.pacote.programacao, rota.id,
+            { from: s.periodo.from, to: s.periodo.to });
+          aprovados++;
+        } catch (erro) {
+          throw Error('Aprovação parcial: ' + aprovados + '/' + pendentes.length +
+            ' roteiros aprovados. Os demais não foram aprovados. Detalhe: ' + erro.message);
+        }
+      }
+      return 'Semana de ' + segunda.split('-').reverse().join('/') + ' aprovada: ' +
+        aprovados + ' roteiro(s), com auditoria individual.';
+    }, 'aprovacao-semana');
+    return;
+  }
   if (m.type === 'SGM_OP_FRAME_PRONTO') postar({ type: 'SGM_OP_PROGRAMACAO', pacote: s.pacote });
   else if (m.type === 'SGM_OP_PRONTO') avisar(`${rolesV55[s.role]} · ${resumo()} · gravação no banco (nuvem).`);
   else if (m.type === 'SGM_OP_ERRO') avisar(`A interface não conseguiu montar a programação: ${m.mensagem}`, true);
