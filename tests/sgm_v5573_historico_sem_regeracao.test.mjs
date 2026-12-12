@@ -7,7 +7,7 @@ const source=readFileSync(new URL('../src/sgm_operacao_ponte.mjs',import.meta.ur
 test('V55.73: propostas antigas nunca voltam a solicitar geração',()=>{
  assert.match(source,/if \(!datas\.has\(dia\) \|\| dia < agora \|\| isClosedDay\(dia\)\) continue/);
  assert.match(source,/if \(dia < hoje\(\)\) continue/);
- assert.match(source,/Esta semana já passou/);
+ assert.match(source,/Não é necessário gerar outra OT para OS já vinculadas/);
 });
 test('V55.73: OS encerradas, concluídas ou já vinculadas não são reabertas por uma proposta',()=>{
  assert.match(source,/const resolvida = id => encerradas\.has\(id\) \|\| estados\.get\(id\)\?\.os_state === 'concluida'/);
