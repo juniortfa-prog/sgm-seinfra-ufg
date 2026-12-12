@@ -1226,6 +1226,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const nomes = ['Segunda','Terça','Quarta','Quinta','Sexta'];
     const previstas = previsoesCompartilhadas(dias).filter(p=>(!semanalEquipe||p.team===semanalEquipe)&&(!semanalOficina||p.office===semanalOficina));
     const imprimirLiberado = filtradas.length>0 && filtradas.every(r=>r.review==='Aprovado') && previstas.length===0;
+    const roteirosPendentes = filtradas.filter(r=>r.review!=='Aprovado').length;
     const opcoes = semanas.map(x=>'<option value="'+esc(x)+'" '+(x===semanalInicio?'selected':'')+'>'+esc(dt(x))+' a '+esc(dt(deslocarDia(x,4)))+'</option>').join('');
     const equipeOpts = ['', 'Equipe 1','Equipe 2'].map(x=>'<option value="'+esc(x)+'" '+(x===semanalEquipe?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
     const oficinaOpts = ['',...oficinas].map(x=>'<option value="'+esc(x)+'" '+(x===semanalOficina?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
@@ -1257,7 +1258,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     return '<section id="sgm-semanal-ot" class="panel" aria-label="Semanal OT, consulta de programação">'+
       '<div class="row space"><div><h2>Semanal OT</h2><p class="sub">Programação e propostas do mesmo planejamento do Calendário. Alterações somente no Kanban.</p></div><button type="button" class="action" data-sgm-semanal-pdf '+(!imprimirLiberado?'disabled title="Conclua a programação no Kanban e aprove todos os roteiros da seleção no Calendário"':'')+'>Gerar PDF</button></div>'+
       '<div class="sgm-semanal-filtros"><label>Semana<select data-sgm-semanal-semana>'+opcoes+'</select></label><label>Equipe<select data-sgm-semanal-equipe>'+equipeOpts+'</select></label><label>Oficina<select data-sgm-semanal-oficina>'+oficinaOpts+'</select></label></div>'+
-      '<p class="sub">'+nOT+' OT em roteiros · '+filtradas.length+' roteiros · '+nAprovadas+' aprovados. Sem edição ou aprovação nesta página.</p>'+
+      '<p class="sub">'+nOT+' OT em roteiros · '+filtradas.length+' roteiros · '+nAprovadas+' aprovados · '+roteirosPendentes+' aguardando aprovação · '+previstas.length+' propostas sem roteiro. Sem edição ou aprovação nesta página.</p>'+
       '<div class="sgm-semanal-grade">'+diasHTML+'</div>'+
       '<p class="sub">'+previstas.length+' proposta(s) ainda sem roteiro · '+(imprimirLiberado?'Programação aprovada e liberada para PDF.':'PDF disponível somente após formar/programar as OT e aprovar todos os roteiros da seleção. Faça alterações no Kanban.')+'</p></section>';
   }
@@ -1265,15 +1266,17 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if(tab!==22) return;
     const days=v545Dates(), previstas=previsoesCompartilhadas(days);
     const pendentes = previstas.filter(p=>p.dia>=hoje() && (!v545Team||p.team===v545Team) && (!v545Office||p.office===v545Office));
+    const novasSemana=pendentes.filter(p=>p.tipo==='nova').length;
+    const existentesSemana=pendentes.filter(p=>p.tipo==='existente').length;
     const barra=document.querySelector('#content .v545-shell .v545-controls');
     if(barra && !document.querySelector('[data-sgm-gerar-semana]') && ehGestor()) {
       const gerar=document.createElement('button');
       gerar.type='button';gerar.className='action';gerar.dataset.sgmGerarSemana='1';
-      gerar.textContent='Gerar programação da semana ('+pendentes.length+' propostas)';
+      gerar.textContent='Gerar programação da semana ('+novasSemana+' novas · '+existentesSemana+' existentes)';
       gerar.disabled=pendente || !pendentes.length;
       barra.append(gerar);
       const nota=document.createElement('small');nota.className='sgm-semana-lote-aviso';
-      nota.textContent='Um comando para formar as novas OT e programar as OT existentes. A aprovação dos roteiros continua no Calendário.';
+      nota.textContent='Conciliação semanal: '+novasSemana+' OT a formar · '+existentesSemana+' OT existentes sem roteiro futuro. Um comando registra as propostas; a aprovação continua no Calendário.';
       barra.append(nota);
     }
     for (const dia of days) {
@@ -1383,11 +1386,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const inicio = inicioDaSemana(dia),fim = deslocarDia(inicio,4);
     const rotas = (v42State.routes || []).filter(r=>r.date >= inicio && r.date <= fim && (r.items || []).length);
     const pend = rotas.filter(r=>r.review!=='Aprovado');
+    const aguardando = previsoesCompartilhadas(Array.from({length:5},(_,i)=>deslocarDia(inicio,i))).filter(p=>p.dia>=hoje());
     const autorizado = (papelRotulo === 'Gestor' || papelRotulo === 'Supervisor') && !semAprov;
     const barra = document.createElement('section'); barra.id='sgm-aprovar-semana';barra.className='panel sgm-aprovar-semana';
-    barra.innerHTML='<div><strong>Semana de '+esc(dt(inicio))+' a '+esc(dt(fim))+'</strong><p class="sub">'+rotas.length+' roteiros · '+pend.length+' aguardando aprovação. A programação é alterada no Kanban.</p></div>'+
-      '<button type="button" class="action" data-sgm-aprovar-semana="'+esc(inicio)+'" '+(!autorizado||!pend.length?'disabled':'')+'>'+
-      (pend.length ? 'Aprovar semana' : 'Semana sem pendências')+'</button>';
+    barra.innerHTML='<div><strong>Semana de '+esc(dt(inicio))+' a '+esc(dt(fim))+'</strong><p class="sub">'+rotas.length+' roteiros · '+pend.length+' aguardando aprovação · '+aguardando.length+' propostas a formalizar. '+(aguardando.length?'Gere a programação no Kanban antes de aprovar a semana.':'A programação é alterada no Kanban.')+'</p></div>'+
+      '<button type="button" class="action" data-sgm-aprovar-semana="'+esc(inicio)+'" '+(!autorizado||!pend.length||aguardando.length?'disabled':'')+'>'+
+      (aguardando.length ? 'Programação incompleta' : pend.length ? 'Aprovar semana' : 'Semana sem pendências')+'</button>';
     const calendar = alvo.querySelector('.monthGridSection');
     if (calendar) calendar.before(barra); else alvo.prepend(barra);
   }
