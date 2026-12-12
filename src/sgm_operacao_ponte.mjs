@@ -2331,10 +2331,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       }] });
       return;
     }
-    const filtro = ev.target.closest?.('[data-sgmb-filter]');
-    if (filtro && filtro.tagName === 'SELECT') {
-      bancoFiltros[filtro.dataset.sgmbFilter] = filtro.value; bancoFiltros.page = 0; renderBancoOS(); return;
-    }
+    // SELECT: nunca redesenhar no clique/abertura, somente no evento change.
     const limpar = ev.target.closest?.('[data-sgmb-clear]');
     if (limpar) { ev.preventDefault(); ev.stopImmediatePropagation(); Object.assign(bancoFiltros,{site:'',building:'',office:'',q:'',page:0}); renderBancoOS(); return; }
     const pagina = ev.target.closest?.('[data-sgmb-page]');
@@ -2349,7 +2346,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   });
   document.addEventListener('change', ev => {
     const filtro = ev.target.closest?.('[data-sgmb-filter]');
-    if (filtro) { bancoFiltros[filtro.dataset.sgmbFilter] = filtro.value; bancoFiltros.page = 0; renderBancoOS(); }
+    if (filtro) {
+      ev.stopImmediatePropagation();
+      bancoFiltros[filtro.dataset.sgmbFilter] = filtro.value;
+      bancoFiltros.page = 0;
+      renderBancoOS();
+      return;
+    }
     const checkbox = ev.target.closest?.('[data-sgmb-select]');
     if (checkbox) {
       const id = checkbox.dataset.sgmbSelect;
