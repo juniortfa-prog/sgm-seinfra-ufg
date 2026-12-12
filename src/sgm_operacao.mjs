@@ -288,9 +288,10 @@ window.addEventListener('message', ev => {
   else if (m.type === 'SGM_OP_MOVER_DIA') {
     void executar('Gravando a movimentação no banco…', async () => {
       const r = await moverOtParaDia(client, s.campaignId, m.movimento);
+      const semAprovacao = s.inicio?.aprovacaoObrigatoria === false;
       return r.changed === false ? 'A OT já estava neste dia.'
-        : r.route_created ? `OT programada para ${br(r.planned_for)}. O roteiro do dia foi criado e aguarda aprovação.`
-          : `OT programada para ${br(r.planned_for)}, no roteiro do dia.`;
+        : r.route_created ? `OT programada para ${br(r.planned_for)}. Roteiro do dia criado${semAprovacao ? ' e programação válida, sem etapa de aprovação.' : ', aguardando aprovação.'}`
+          : `OT programada para ${br(r.planned_for)}, no roteiro do dia${semAprovacao ? ' (programação válida).' : '.'}`;
     });
   } else if (m.type === 'SGM_OP_REABRIR') {
     void executar('Reabrindo o roteiro no banco…', async () => {
@@ -381,7 +382,7 @@ window.addEventListener('message', ev => {
     void executar('Gravando as OT no banco…', async () => {
       if (s.role !== 'gestor') throw Error('Somente o gestor gera OT.');
       const r = await gerarOtsLote(client, s.campaignId, m.propostas);
-      return `${r.created} OT gravadas no banco (${r.placed} já nos roteiros dos dias, aguardando aprovação).`;
+      return `${r.created} OT gravadas no banco. ${r.placed} já programadas e ${r.created-r.placed} disponíveis em A programar no Kanban.`;
     });
   }
 });
