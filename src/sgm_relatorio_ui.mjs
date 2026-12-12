@@ -62,5 +62,15 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     }
     marcar(grupos ? `Relatório aberto em nova aba (${grupos} lista${grupos > 1 ? 's' : ''}). Lá, clique em "Imprimir / Salvar em PDF".` : 'Relatório aberto: não há OT para essa escolha.');
   });
-  return { fechar: () => { if (dlg.open) dlg.close(); } };
+  function abrirSelecionado({ segunda, equipe = '', oficina = '' } = {}) {
+    marcar('');
+    preencher();
+    const semana = $('rSemana');
+    if (segunda && [...semana.options].some(o => o.value === segunda)) semana.value = segunda;
+    $('rEquipe').value = ['Equipe 1','Equipe 2'].includes(equipe) ? equipe : '';
+    const oficinas = $('rOficina');
+    oficinas.value = [...oficinas.options].some(o => o.value === oficina) ? oficina : '';
+    if (!dlg.open) dlg.showModal();
+  }
+  return { abrirSelecionado, fechar: () => { if (dlg.open) dlg.close(); } };
 }
