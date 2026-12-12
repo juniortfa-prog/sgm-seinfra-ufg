@@ -1154,25 +1154,24 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       }
       const texto = document.createElement('span');
       const descricao = sgmPlanoInicio ? 'Período escolhido' : 'Horizonte móvel automático';
-      texto.innerHTML = lista.length
-        ? `${descricao} · <b>${dt(dias[0])} a ${dt(dias[dias.length - 1])}</b>: <b>${lista.length} OT</b> com <b>${os} OS</b> ainda não gravadas no banco.`
-        : `${descricao} · <b>${dias.length ? dt(dias[0]) + ' a ' + dt(dias[dias.length - 1]) : ''}</b>: nenhuma OT nova para gerar (já gravadas, dias passados ou sem capacidade).`;
+      const abertasSemProgramacao = Object.values(sdiRecords).filter(o => {
+        const i = itens.get(o.id);
+        return i && !['cancelada','concluida'].includes(i.state) &&
+          v53OTActiveCount(o)>0 && !rotasVisiveis.some(r=>r.date>=hoje()&&r.items?.some(it=>it.otId===o.id));
+      }).length;
+      texto.innerHTML = `${descricao} · <b>${dias.length ? dt(dias[0]) + ' a ' + dt(dias[dias.length - 1]) : ''}</b>: <b>${abertasSemProgramacao} OT pendentes sem data futura</b>. Não é necessário gerar outra OT para OS já vinculadas. Use o Kanban para distribuir os cartões.`;
       barra.append(texto);
       barra.append(painelHorizonte(resumoHorizonte()));
       if (!sgmPlanoInicio) {
         const aviso = document.createElement('small');
-        aviso.textContent = 'O período avança automaticamente a cada semana. Novas OT só são gravadas após sua confirmação.';
+        aviso.textContent = 'As OTs não concluídas de dias anteriores permanecem em A programar para as semanas seguintes, sem duplicar OS ou apagar o histórico. Para criar novas OTs, use Banco de OS.';
         barra.append(aviso);
       }
-      if (lista.length) {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'action'; b.dataset.sgmGerarOt = '1';
-        b.textContent = `Gerar ${lista.length} OT do período`; b.disabled = pendente; barra.append(b);
-      }
-      const desf = desfaziveisDaSemana();
-      if (desf.length) {
-        const d = document.createElement('button'); d.type = 'button'; d.className = 'secondary'; d.dataset.sgmDesfazerSemana = '1';
-        d.textContent = `Desfazer ${desf.length} OT do período`; d.disabled = pendente; barra.append(d);
-      }
+      const irSemana=document.createElement('button');
+      irSemana.type='button'; irSemana.className='secondary'; irSemana.dataset.sgmAbrirSemanaSeguinte='1';
+      irSemana.textContent='Abrir próxima semana no Kanban →';barra.append(irSemana);
+      // Não exibir comandos legados de criação/cancelamento em lote neste fluxo:
+      // OS novas são agrupadas em Banco de OS; OT existentes são reprogramadas aqui.
       alvo.prepend(barra);
     }
   }
@@ -1283,15 +1282,21 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const novasSemana=pendentes.filter(p=>p.tipo==='nova').length;
     const existentesSemana=pendentes.filter(p=>p.tipo==='existente').length;
     const barra=document.querySelector('#content .v545-shell .v545-controls');
-    if(barra && !document.querySelector('[data-sgm-gerar-semana]') && ehGestor()) {
-      const gerar=document.createElement('button');
-      gerar.type='button';gerar.className='action';gerar.dataset.sgmGerarSemana='1';
-      gerar.textContent='Gerar programação da semana ('+novasSemana+' novas · '+existentesSemana+' existentes)';
-      gerar.disabled=pendente || !pendentes.length;
-      barra.append(gerar);
-      const nota=document.createElement('small');nota.className='sgm-semana-lote-aviso';
-      nota.textContent='Conciliação semanal: '+novasSemana+' OT a formar · '+existentesSemana+' OT existentes sem roteiro futuro. Um comando registra as propostas; a aprovação continua no Calendário.';
-      barra.append(nota);
+    if (barra && !barra.querySelector('.sgm-semana-orientacao')) {
+      const info=document.createElement('p');
+      info.className='sgm-semana-orientacao';
+      info.style.cssText='flex-basis:100%;margin:5px 0 0;padding:10px 12px;background:#e9f5fa;border:1px solid #bddde9;border-radius:8px;color:#194961;font-size:12px;line-height:1.5';
+      const diaInicial=days[0],diaFinal=days[4];
+      const pendentesAbertas=Object.values(sdiRecords).filter(o=>
+        v53OTActiveCount(o)>0 && !['cancelada','concluida'].includes(itens.get(o.id)?.state) &&
+        !rotasVisiveis.some(r=>r.date>=hoje() && r.items?.some(it=>it.otId===o.id)) &&
+        (!v545Team || o.team===v545Team) && (!v545Office || o.office===v545Office)
+      ).length;
+      info.textContent='Semana de '+dt(diaInicial)+' a '+dt(diaFinal)+' · '+pendentesAbertas+
+        ' OT pendentes sem data futura, disponíveis na coluna A programar. '+
+        'Arraste cada OT para o dia desejado. Não há necessidade de gerar programação em lote: as OT já existem. '+
+        'OS ainda sem OT devem ser agrupadas no Banco de OS.';
+      barra.append(info);
     }
     for (const dia of days) {
       if (dia < hoje()) continue;
@@ -1321,34 +1326,18 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
   // V55.71: planejamento semanal em um só comando. Somente propostas não gravadas.
   // Sem autoaprovação e sem duplicar OS em OT já existente.
-  document.addEventListener('click',async ev=>{
-    const botao=ev.target.closest?.('[data-sgm-gerar-semana]');
-    if(!botao || tab!==22 || pendente || !ehGestor())return;
+  // O antigo lote de geração de OT era incompatível com o Banco de OS.
+  // A programação ocorre diretamente nos cartões existentes no Kanban.
+  document.addEventListener('click', ev => {
+    const botao=ev.target.closest?.('[data-sgm-abrir-semana-seguinte]');
+    if(!botao)return;
     ev.preventDefault();ev.stopImmediatePropagation();
-    const dias=v545Dates(),hojeISO=hoje();
-    if(dias[4]<hojeISO){informar('Esta semana já passou. Consulte o histórico e programe as OT pendentes nas semanas futuras.');return;}
-    const lista=previsoesCompartilhadas(dias).filter(p=>p.dia>=hojeISO &&
-      (!v545Team||p.team===v545Team) && (!v545Office||p.office===v545Office));
-    if(!lista.length){informar('Não há novas propostas para esta semana.');return;}
-    const novas=lista.filter(p=>p.tipo==='nova').map(p=>({
-      team:p.team,office:p.office,
-      location_label:p.building||'Local a conferir',
-      title:(p.office+' · '+(p.building||'Local a conferir')).slice(0,240),
-      os_ids:p.osIds,planned_for:p.dia,
-    }));
-    const existentes=lista.filter(p=>p.tipo==='existente').map(p=>({
-      workOrderId:p.otId,date:p.dia,expectedRevision:itens.get(p.otId)?.revision
-    }));
-    const os=novas.reduce((n,p)=>n+p.os_ids.length,0);
-    const resumo='Semana '+dt(dias[0])+' a '+dt(dias[4])+':\n'+
-      novas.length+' novas OT ('+os+' OS) e '+existentes.length+' OT existentes para programar.\n\n'+
-      'O sistema fará o processamento em lote. As OT serão vinculadas aos roteiros, sem aprovação automática. '+
-      'Em caso de conflito, as alterações já realizadas serão informadas. Confirmar?';
-    const ok=typeof uiConfirm==='function'?await uiConfirm(resumo):confirm(resumo);
-    if(!ok)return;
-    pendente=true;informar('Gerando a programação semanal em lote…',{processando:true});
-    botao.disabled=true;
-    enviar({type:'SGM_OP_GERAR_SEMANA',segunda:dias[0],novas,existentes});
+    const base=v545Base();
+    const semanaAtual=inicioDaSemana(hoje());
+    const proxima=deslocarDia(semanaAtual,7);
+    v545Week=Math.max(0,Math.round((Date.parse(proxima+'T12:00:00Z')-Date.parse(base+'T12:00:00Z'))/604800000));
+    tab=22;render();
+    document.querySelector('.v545-board')?.scrollIntoView({block:'start',behavior:'smooth'});
   },true);
 
   function decorarCalendarioIntegrado() {
