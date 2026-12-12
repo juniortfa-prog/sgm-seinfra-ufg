@@ -1311,7 +1311,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         if(p.tipo==='existente') {
           bt.textContent='Programar OT existente';bt.dataset.sgmPreverOt=p.otId;
         } else {
-          bt.textContent='Gerar e programar OT';bt.dataset.sgmPreverNova=String(painel.querySelectorAll('[data-sgm-prever-nova]').length);
+          bt.textContent='Abrir Banco de OS';bt.dataset.sgmPreverNova=String(painel.querySelectorAll('[data-sgm-prever-nova]').length);
           bt.dataset.sgmPreverDados=JSON.stringify({team:p.team,office:p.office,location_label:p.building||'Local a conferir',title:(p.office+' · '+(p.building||'Local a conferir')).slice(0,240),os_ids:p.osIds,planned_for:p.dia});
         }
         card.append(bt);painel.append(card);
@@ -2650,29 +2650,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }).observe(document.getElementById('content') || document.body, { childList: true });
   } catch (e) { console.error(e); }
 
-  // V55.55 — "Salvar ordem" (Ordens de trabalho → Preparar ordem): cria no banco a OT com as OS marcadas,
-  // já no dia escolhido em "Data prevista de atendimento". Somente o gestor (o banco confere).
+  // Banco de OS é o único ponto de criação de OTs nesta homologação.
+  // Preparar ordem permanece acessível para consulta, sem gravação duplicada.
   document.addEventListener('click', ev => {
     const b = ev.target.closest?.('#sdiSave');
     if (!b) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
-    const avisar = t => { if (typeof v53Toast === 'function') v53Toast(t); else uiAlert(t); };
-    if (!ehGestor()) { avisar('Somente o gestor cria OT. Peça ao gestor, ou use "Mudar dia" se a OS já estiver numa OT.'); return; }
-    if (pendente) { avisar('Aguarde: gravando a operação anterior…'); return; }
-    let g = null;
-    try { g = sdiGroups().find(x => x.key === sdiCurrentGroup); } catch {}
-    if (!g) { avisar('Escolha a equipe, a oficina e o edifício.'); return; }
-    if (!['Equipe 1', 'Equipe 2'].includes(g.team)) { avisar('Este edifício está sem equipe definida. Corrija o local da OS antes de criar a OT.'); return; }
-    let ids = [...document.querySelectorAll('#content .sdi-checkbox:checked:not(:disabled)')].map(c => c.dataset.sdiRow).filter(Boolean);
-    ids = ids.filter(id => !otAbertaDa(id) && !encerradas.has(id) && estados.get(id)?.os_state !== 'concluida');
-    if (!ids.length) { avisar('Marque as OS que vão para a ordem (as que já estão em outra OT não entram).'); return; }
-    const dia = document.getElementById('sdiDate')?.value || '';
-    if (!dia || !diaUtil(dia) || dia < hoje() || (settings.start && dia < settings.start)) { avisar('Escolha em "Data prevista de atendimento" um dia útil, a partir de hoje e do início do serviço.'); return; }
-    const local = String(g.building || 'Local sem especificação').trim().slice(0, 240);
-    pendente = true; b.disabled = true;
-    informar('Criando a OT no banco…', { processando: true });
-    avisar(`Criando a OT com ${ids.length} OS para ${dia.split('-').reverse().join('/')}…`);
-    enviar({ type: 'SGM_OP_GERAR_OT', propostas: [{ team: g.team, office: g.office, location_label: local, title: `${g.office} · ${local}`.slice(0, 240), os_ids: ids, planned_for: dia }] });
+    informar('Para gerar nova OT, acesse Planejamento → Banco de OS.');
   }, true);
 
   // Banco de OS — central de demandas abertas. A geração ocorre somente aqui;
