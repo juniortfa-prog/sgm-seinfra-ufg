@@ -56,7 +56,7 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     const { html, grupos } = montarRelatorio({
       kanban: s.pacote.programacao.kanban, rows: s.rows, execucao: s.pacote.execucao,
       segunda: $('rSemana').value, equipe: $('rEquipe').value || null, oficina: $('rOficina').value || null,
-      ocultarConcluidas: $('rOcultar').checked, geradoEm: br(hoje()), liberadoEm: s.inicio?.serviceStart, semAprovacao: s.inicio?.aprovacaoObrigatoria === false,
+      ocultarConcluidas: $('rOcultar').checked, geradoEm: new Date().toLocaleString('pt-BR', { dateStyle:'short', timeStyle:'short' }), liberadoEm: s.inicio?.serviceStart, semAprovacao: s.inicio?.aprovacaoObrigatoria === false,
     });
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
     const janela = window.open(url, '_blank');
