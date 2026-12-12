@@ -161,6 +161,11 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgm-semanal-dia header{display:flex;justify-content:space-between;gap:5px;margin:0 0 8px;padding-bottom:7px;border-bottom:1px solid #dbe5ef}
     #content .sgm-semanal-card{display:grid;gap:5px;border:1px solid #dbe5ef;border-radius:7px;background:#fff;padding:9px;margin-bottom:8px;font-size:12px}
     #content .sgm-semanal-card small{font-size:11px;color:#536b7e}
+    #content .sgm-proposta{border-style:dashed}
+    #content .sgm-previsoes-dia{display:grid;gap:8px;margin-bottom:9px}
+    #content .sgm-previsoes-dia>strong{font-size:11px;color:#526b7d}
+    #content .sgm-fonte-dia{display:block;font-size:10px;line-height:1.2;color:#355d7c;margin-top:3px}
+
     #content .sgm-semanal-card ul{margin:4px 0;padding-left:17px}
     #content .sgm-aprovar-semana{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
     #content .sgm-aprovar-semana .sub{margin:4px 0 0}
@@ -1186,14 +1191,41 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     for (let n = -4; n <= 12; n++) semanas.add(deslocarDia(atual, 7*n));
     return [...semanas].sort();
   };
+  // Fonte compartilhada: roteiros reais + previsão do motor. Propostas não são OT gravadas.
+  function previsoesCompartilhadas(dias) {
+    const datas = new Set(dias);
+    const osParaOT = new Map(), comRoteiro = new Set();
+    for (const ot of Object.values(sdiRecords)) for (const id of ot.rows || []) osParaOT.set(id, ot.id);
+    for (const rota of v42State.routes || []) for (const item of rota.items || []) comRoteiro.add(item.otId);
+    const propostas = [], existentes = new Map(), vistos = new Set();
+    for (const job of planoOriginal().all || []) {
+      const dia = isoDay(calendarDate(job.start));
+      if (!datas.has(dia) || isClosedDay(dia)) continue;
+      const novos = [];
+      for (const os of job.r || []) {
+        if (isClosed(os) || v543DeferredRefrig(os) || vistos.has(os.id)) continue;
+        vistos.add(os.id);
+        const otId = osParaOT.get(os.id);
+        if (otId) {
+          const ot = sdiRecords[otId], info = itens.get(otId);
+          if (!ot || comRoteiro.has(otId) || !v53OTActiveCount(ot) || ['cancelada','concluida'].includes(info?.state)) continue;
+          if (!existentes.has(otId)) existentes.set(otId, { tipo:'existente', dia, otId, team:ot.team, office:ot.office, building:ot.building, osIds:ot.rows || [] });
+        } else novos.push(os.id);
+      }
+      if (novos.length) propostas.push({tipo:'nova',dia,team:job.team,office:job.office,building:job.building,osIds:novos});
+    }
+    return [...existentes.values(),...propostas];
+  }
   function conteudoSemanal() {
     const semanas = semanasDisponiveis();
     if (!semanas.includes(semanalInicio)) semanalInicio = inicioDaSemana(hoje());
     const todas = (v42State.routes || []).filter(r=>r.date >= semanalInicio && r.date <= deslocarDia(semanalInicio,4));
-    const oficinas = [...new Set((v42State.routes || []).map(r => r.office).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    const oficinas = [...new Set([...(v42State.routes || []).map(r => r.office),...previsoesCompartilhadas(Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i))).map(p=>p.office)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
     const filtradas = todas.filter(r=>(!semanalEquipe || r.team===semanalEquipe) && (!semanalOficina || r.office===semanalOficina));
     const dias = Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i));
     const nomes = ['Segunda','Terça','Quarta','Quinta','Sexta'];
+    const previstas = previsoesCompartilhadas(dias).filter(p=>(!semanalEquipe||p.team===semanalEquipe)&&(!semanalOficina||p.office===semanalOficina));
+    const imprimirLiberado = filtradas.length>0 && filtradas.every(r=>r.review==='Aprovado') && previstas.length===0;
     const opcoes = semanas.map(x=>'<option value="'+esc(x)+'" '+(x===semanalInicio?'selected':'')+'>'+esc(dt(x))+' a '+esc(dt(deslocarDia(x,4)))+'</option>').join('');
     const equipeOpts = ['', 'Equipe 1','Equipe 2'].map(x=>'<option value="'+esc(x)+'" '+(x===semanalEquipe?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
     const oficinaOpts = ['',...oficinas].map(x=>'<option value="'+esc(x)+'" '+(x===semanalOficina?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
@@ -1208,17 +1240,87 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         const identificador = rotulos.get(String(it.otId).toLowerCase()) || ('OT-'+String(it.otId).slice(0,8).toUpperCase());
         return '<article class="sgm-semanal-card"><b>'+esc(identificador)+'</b><small>'+esc(r.team)+' · '+esc(r.office)+'</small><strong>'+esc(ot.building || ot.site || 'Local não informado')+'</strong><small>'+esc(it.start || 'Horário não definido')+(it.end?'–'+esc(it.end):'')+' · '+status+'</small><small>'+os.length+' OS vinculada(s) · '+esc(item?.state || 'programada')+'</small><details><summary>Consultar OS</summary><ul>'+osHtml+'</ul></details></article>';
       }));
-      return '<section class="sgm-semanal-dia"><header><b>'+nomes[i]+'</b><small>'+esc(dt(dia))+' · '+cartoes.filter(Boolean).length+' OT</small></header>'+(cartoes.filter(Boolean).join('') || '<p class="sub">Sem OT em roteiro.</p>')+'</section>';
+      const sugestoes = previstas.filter(p=>p.dia===dia).map(p=>
+        '<article class="sgm-semanal-card sgm-proposta"><b>'+(p.tipo==='existente'?'OT existente a programar':'OS previstas · formar OT')+'</b>'+
+        '<small>'+esc(p.team)+' · '+esc(p.office)+'</small><strong>'+esc(p.building||'Local a conferir')+'</strong>'+
+        '<small>'+p.osIds.length+' OS · previsão ainda não confirmada</small><p class="sub">Para alterar ou confirmar, acesse o Kanban.</p></article>').join('');
+      return '<section class="sgm-semanal-dia"><header><b>'+nomes[i]+'</b><small>'+esc(dt(dia))+' · '+cartoes.filter(Boolean).length+' OT em roteiro · '+previstas.filter(p=>p.dia===dia).length+' propostas</small></header>'+
+        (cartoes.filter(Boolean).join('')+sugestoes || '<p class="sub">Sem serviços previstos.</p>')+'</section>';
     }).join('');
     const nOT = filtradas.reduce((n,r)=>n+(r.items?.length||0),0);
     const nAprovadas = filtradas.filter(r=>r.review==='Aprovado').length;
     return '<section id="sgm-semanal-ot" class="panel" aria-label="Semanal OT, consulta de programação">'+
-      '<div class="row space"><div><h2>Semanal OT</h2><p class="sub">Consulta da programação gravada no PostgreSQL. Ajustes somente no Kanban.</p></div><button type="button" class="action" data-sgm-semanal-pdf>Gerar PDF</button></div>'+
+      '<div class="row space"><div><h2>Semanal OT</h2><p class="sub">Programação e propostas do mesmo planejamento do Calendário. Alterações somente no Kanban.</p></div><button type="button" class="action" data-sgm-semanal-pdf '+(!imprimirLiberado?'disabled title="Conclua a programação no Kanban e aprove todos os roteiros da seleção no Calendário"':'')+'>Gerar PDF</button></div>'+
       '<div class="sgm-semanal-filtros"><label>Semana<select data-sgm-semanal-semana>'+opcoes+'</select></label><label>Equipe<select data-sgm-semanal-equipe>'+equipeOpts+'</select></label><label>Oficina<select data-sgm-semanal-oficina>'+oficinaOpts+'</select></label></div>'+
       '<p class="sub">'+nOT+' OT em roteiros · '+filtradas.length+' roteiros · '+nAprovadas+' aprovados. Sem edição ou aprovação nesta página.</p>'+
       '<div class="sgm-semanal-grade">'+diasHTML+'</div>'+
-      '<p class="sub">Esta visão mostra os roteiros efetivamente registrados. Datas sugeridas e OT ainda sem roteiro não são tratadas como programação confirmada.</p></section>';
+      '<p class="sub">'+previstas.length+' proposta(s) ainda sem roteiro · '+(imprimirLiberado?'Programação aprovada e liberada para PDF.':'PDF disponível somente após formar/programar as OT e aprovar todos os roteiros da seleção. Faça alterações no Kanban.')+'</p></section>';
   }
+  function decorarPrevisoesKanban() {
+    if(tab!==22) return;
+    const days=v545Dates(), previstas=previsoesCompartilhadas(days);
+    for (const dia of days) {
+      const col=document.querySelector('.v545-column[data-v545-drop="'+dia+'"] .v545-column-body');
+      if (!col || col.querySelector('.sgm-previsoes-dia')) continue;
+      const propostas=previstas.filter(p=>p.dia===dia && (!v545Team||p.team===v545Team) && (!v545Office||p.office===v545Office));
+      if(!propostas.length) continue;
+      const painel=document.createElement('section');painel.className='sgm-previsoes-dia';
+      const titulo=document.createElement('strong');titulo.textContent=propostas.length+' proposta(s) do planejamento · não gravadas neste dia';
+      painel.append(titulo);
+      for (const p of propostas) {
+        const card=document.createElement('article');card.className='sgm-semanal-card sgm-proposta';
+        const cab=document.createElement('b');cab.textContent=p.tipo==='existente'?'OT existente · aguarda programação':'Nova OT necessária';
+        const detail=document.createElement('small');detail.textContent=p.team+' · '+p.office+' · '+p.osIds.length+' OS · '+(p.building||'Local a conferir');
+        card.append(cab,detail);
+        const bt=document.createElement('button');bt.type='button';bt.className='secondary';
+        if(p.tipo==='existente') {
+          bt.textContent='Programar OT existente';bt.dataset.sgmPreverOt=p.otId;
+        } else {
+          bt.textContent='Gerar e programar OT';bt.dataset.sgmPreverNova=String(painel.querySelectorAll('[data-sgm-prever-nova]').length);
+          bt.dataset.sgmPreverDados=JSON.stringify({team:p.team,office:p.office,location_label:p.building||'Local a conferir',title:(p.office+' · '+(p.building||'Local a conferir')).slice(0,240),os_ids:p.osIds,planned_for:p.dia});
+        }
+        card.append(bt);painel.append(card);
+      }
+      col.prepend(painel);
+    }
+  }
+  function decorarCalendarioIntegrado() {
+    if(tab!==12) return;
+    const first=(typeof monthlyView==='string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(monthlyView))?monthlyView:inicioDaSemana(hoje());
+    const inicio=inicioDaSemana(first),dias=Array.from({length:49},(_,i)=>deslocarDia(inicio,i));
+    const propostas=previsoesCompartilhadas(dias);
+    for(const cell of document.querySelectorAll('.monthCell[data-month-day]')) {
+      if(cell.dataset.sgmFonte) continue;
+      const date=cell.dataset.monthDay;
+      const reais=(v42State.routes||[]).filter(r=>r.date===date).reduce((n,r)=>n+(r.items?.length||0),0);
+      const espera=propostas.filter(p=>p.dia===date).length;
+      if(!reais&&!espera) continue;
+      const hint=document.createElement('small');hint.className='sgm-fonte-dia';
+      hint.textContent=reais+' OT em roteiro · '+espera+' proposta(s)';
+      cell.append(hint);cell.dataset.sgmFonte='1';
+    }
+    const content=document.querySelector('#content .monthGridSection');
+    if(content && !content.querySelector('.sgm-legenda-fontes')){
+      const expl=document.createElement('p');expl.className='sub sgm-legenda-fontes';
+      expl.textContent='O calendário apresenta previsões do motor e roteiros reais. OT só está confirmada quando vinculada a roteiro no PostgreSQL. Consulte e ajuste as propostas no Kanban.';
+      content.append(expl);
+    }
+  }
+  document.addEventListener('click',async ev=>{
+    const botao=ev.target.closest?.('[data-sgm-prever-ot],[data-sgm-prever-nova]');
+    if(!botao||tab!==22||pendente)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(botao.dataset.sgmPreverOt){
+      const id=botao.dataset.sgmPreverOt;
+      v545Editing=id+'|';render();
+      document.querySelector('[data-v545-form="'+id+'"]')?.scrollIntoView({block:'nearest'});
+    } else if(botao.dataset.sgmPreverDados && ehGestor()) {
+      let proposta;try{proposta=JSON.parse(botao.dataset.sgmPreverDados)}catch{return}
+      const ok=await uiConfirm('Gerar uma OT para '+proposta.os_ids.length+' OS e programar em '+dt(proposta.planned_for)+'? O roteiro ficará pendente de aprovação.');
+      if(!ok)return;
+      pendente=true;enviar({type:'SGM_OP_GERAR_OT',propostas:[proposta]});
+    }
+  },true);
   function decorarSemanalOT() {
     if (tab !== 9) return;
     const alvo = document.getElementById('content');
@@ -1290,6 +1392,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     trocarRotulos();
     decorarPreprogramacao();
     decorarPlanejamento();
+    decorarCalendarioIntegrado();
     if (tab !== 22) return;
     const shell = document.querySelector('#content .v545-shell');
     if (!shell) return;
@@ -1299,6 +1402,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       shell.insertBefore(box, shell.querySelector('.v545-board') || shell.firstChild);
     }
     box.textContent = aviso; box.dataset.processando = String(pendente);
+    decorarPrevisoesKanban();
     for (const card of shell.querySelectorAll('.v545-card[data-v545-card]')) {
       const item = itens.get(card.dataset.v545Card);
       const movivel = Boolean(item && podeMover() && (semAprov || item.review !== 'aprovado') &&
@@ -2511,7 +2615,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
-    !!el.closest('[data-sgm-semanal-pdf],[data-sgm-aprovar-semana]') ||
+    !!el.closest('[data-sgm-semanal-pdf],[data-sgm-aprovar-semana],[data-sgm-prever-ot],[data-sgm-prever-nova]') ||
     !!el.closest('[data-month-day],#monthPrev,#monthNext,#monthToday,#monthStart,#agendaPrev,#agendaNext') ||
     !!el.closest('[data-v42-goto],[data-v545-week],[data-v545-search],[data-v545-more],[data-v545-open-daily]') ||
     !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],.v33-modal [data-v]') ||
