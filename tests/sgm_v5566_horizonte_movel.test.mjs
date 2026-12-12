@@ -40,7 +40,10 @@ test('V55.66: geração de OT continua expressamente condicionada à confirmaç�
   assert.match(bridge, /Horizonte móvel automático/);
   assert.match(bridge, /data-sgm-plano-automatico/);
   assert.match(bridge, /Nenhum pedido de criação de OT é disparado automaticamente/);
-  assert.match(bridge, /const lista = propostas\(\);[\s\S]*const msg = `Gerar/);
-  assert.match(bridge, /if \(!ok\) return;[\s\S]*SGM_OP_GERAR_OT/);
+  // V55.75: a geração foi transferida do Kanban para Banco de OS.
+  assert.match(bridge, /function bancoView\(\)/);
+  assert.match(bridge, /const ok = typeof uiConfirm === 'function'/);
+  assert.match(bridge, /if \(!ok \|\| pendente \|\| tab !== 24\) return/);
+  assert.match(bridge, /type: 'SGM_OP_GERAR_OT', propostas:/);
   assert.match(bridge, /montarPropostasOT\(jobs, \{ dias, inicio: settings.start \|\| '', hoje: hoje\(\), usadas \}\)/);
 });
