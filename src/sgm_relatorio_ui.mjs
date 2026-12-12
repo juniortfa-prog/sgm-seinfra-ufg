@@ -43,6 +43,16 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     ev.preventDefault();
     const s = getSessao();
     if (!s || !$('rSemana').value) return;
+    const primeira = $('rSemana').value;
+    const sexta = diasDaSemana(primeira)[4];
+    const rotas = s.pacote.programacao.kanban.filter(r => r.dia >= primeira && r.dia <= sexta &&
+      (!$('rEquipe').value || r.equipe === $('rEquipe').value) &&
+      (!$('rOficina').value || r.oficina === $('rOficina').value) &&
+      r.ot.some(o => o.state !== 'cancelada'));
+    if (!rotas.length || rotas.some(r => r.revisao !== 'aprovado')) {
+      marcar('PDF não liberado: programe as OT no Kanban e aprove todos os roteiros da semana no Calendário. As OS permanecem disponíveis para consulta.', true);
+      return;
+    }
     const { html, grupos } = montarRelatorio({
       kanban: s.pacote.programacao.kanban, rows: s.rows, execucao: s.pacote.execucao,
       segunda: $('rSemana').value, equipe: $('rEquipe').value || null, oficina: $('rOficina').value || null,
