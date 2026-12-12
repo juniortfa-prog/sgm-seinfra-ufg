@@ -14,14 +14,14 @@ const shiftDay = (iso, offset) => {
   return d.toISOString().slice(0, 10);
 };
 
-test('V55.66: proposta padrão compreende quatro semanas de segunda a sexta', () => {
+test('V55.66: proposta padrão compreende duas semanas de segunda a sexta', () => {
   const days = runInNewContext(trecho + '\n diasDaSemana()', {
     hoje: () => '2026-12-11', shiftDay, Date,
   });
-  assert.equal(days.length, 20);
+  assert.equal(days.length, 10);
   assert.equal(days[0], '2026-12-07');
-  assert.equal(days.at(-1), '2027-01-01');
-  assert.equal(new Set(days).size, 20);
+  assert.equal(days.at(-1), '2026-12-18');
+  assert.equal(new Set(days).size, 10);
   assert.equal(days.every(d => ![0,6].includes(new Date(d + 'T12:00:00Z').getUTCDay())), true);
 });
 
@@ -32,11 +32,11 @@ test('V55.66: horizonte avança automaticamente na semana seguinte', () => {
   });
   assert.equal(days.primeira[0], '2026-12-07');
   assert.equal(days.segunda[0], '2026-12-14');
-  assert.equal(days.segunda.at(-1), '2027-01-08');
+  assert.equal(days.segunda.at(-1), '2026-12-25');
 });
 
 test('V55.66: geração de OT continua expressamente condicionada à confirmação do gestor', () => {
-  assert.match(bridge, /sgmPlanoSemanas = 4/);
+  assert.match(bridge, /sgmPlanoSemanas = 2/);
   assert.match(bridge, /Horizonte móvel automático/);
   assert.match(bridge, /data-sgm-plano-automatico/);
   assert.match(bridge, /Nenhum pedido de criação de OT é disparado automaticamente/);
