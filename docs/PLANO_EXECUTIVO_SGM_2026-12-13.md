@@ -136,9 +136,9 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 
 ## Pré-homologação integrada — 13/12/2026
 
-**Classificação: NÃO APTO PARA HOMOLOGAÇÃO.** A regressão técnica local passou.
-A aprovação funcional permanece pendente: faltam sessões autenticadas com
-perfis fictícios no navegador e a confirmação dos checks do novo commit no PR.
+**Classificação: NÃO APTO PARA HOMOLOGAÇÃO.** A regressão técnica local e o
+GitHub Actions passaram. Faltam sessões autenticadas com perfis fictícios
+no navegador para validar os fluxos e a impressão de ponta a ponta.
 
 ### Ambiente e resultados
 
@@ -158,9 +158,12 @@ perfis fictícios no navegador e a confirmação dos checks do novo commit no PR
   do HTML de referência sem erro de sintaxe.
 - GitHub Actions do commit de origem: falharam o job de regressão e as duas
   verificações preventivas. Os logs apontaram falhas na suíte JavaScript.
-  O resultado de CI fica associado ao SHA realmente executado.
+  No commit técnico `4964f1c`, passaram os jobs de regressão e de
+  verificação preventiva em push e pull request. [Regressão](https://github.com/juniortfa-prog/sgm-seinfra-ufg/actions/runs/49176923967) e [verificação preventiva](https://github.com/juniortfa-prog/sgm-seinfra-ufg/actions/runs/49176923973).
 - Vercel: a prévia do commit de origem apareceu como `READY`. Nenhuma
   operação de produção, merge ou migração institucional foi executada.
+  A [prévia do commit técnico](https://vercel.com/jr-martins/sgm-seinfra-ufg/7PksAdMPyCvXYXNqcQDYmtfKsEog)
+  passou. O PR #59 permaneceu em draft.
 
 ### Cobertura e pendências funcionais
 
