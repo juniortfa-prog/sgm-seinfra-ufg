@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { contarOtSemanais } from '../src/sgm_relatorio_ui.mjs';
-import { selecionar, montarRelatorio } from '../src/sgm_relatorio_semana.mjs';
+import { selecionar, montarRelatorio, semanasComOT } from '../src/sgm_relatorio_semana.mjs';
+import { validarBancoOS } from '../src/sgm_programacao_adapter.mjs';
 
 const ot = (id, state='programada') => ({
   work_order_id:id, title:'Manutenção elétrica',location_label:'Centro de Aulas',
@@ -40,4 +41,24 @@ test('filtro por equipe mantém só suas OT',()=>{
   const {html}=montarRelatorio({kanban:dados,rows:{},segunda:'2026-12-14',equipe:'Equipe 2',geradoEm:'13/12/2026'});
   assert.match(html,/B-OS/);
   assert.doesNotMatch(html,/A-OS/);
+});
+test('PDF deduplica uma OT repetida e omite equipes e semanas apenas canceladas',()=>{
+  const dados=[roteiro('2026-12-14',[ot('A')]),roteiro('2026-12-15',[ot('A')]),
+    roteiro('2026-12-15',[ot('C','cancelada')],'Equipe 2'),
+    roteiro('2026-12-21',[ot('D','cancelada')])];
+  assert.deepEqual(semanasComOT(dados),['2026-12-14']);
+  const {html,grupos}=montarRelatorio({kanban:dados,rows:{},segunda:'2026-12-14',geradoEm:'13/12/2026'});
+  assert.equal(grupos,1);
+  assert.equal((html.match(/A-OS/g)||[]).length,1);
+  assert.doesNotMatch(html,/C-OS|D-OS/);
+});
+test('Banco de OS preserva a data atual e o atraso histórico como campos distintos',()=>{
+  const history={original_planned_for:'2026-12-01',reschedule_count:1,incomplete:false,
+    changes:[{from:'2026-12-01',to:'2026-12-14',recorded_at:'2026-12-04T13:00:00Z',days_late_at_change:3}]};
+  const item={os_id:'QA-1',progress_state:'programada',work_order_id:'OT-1',work_order_state:'programada',
+    planned_for:'2026-12-14',days_late:0,schedule_history:history};
+  const payload={campaign_id:'qa',count:1,items:[item]};
+  assert.deepEqual(validarBancoOS(payload,'qa'),[item]);
+  assert.throws(()=>validarBancoOS({...payload,items:[{...item,
+    schedule_history:{...history,reschedule_count:-1}}]},'qa'),/inconsistente/);
 });

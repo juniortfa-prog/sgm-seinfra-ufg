@@ -21,22 +21,30 @@ export const nomeDia = dia => `${NOMES_DIA[utc(dia).getUTCDay()]}, ${br(dia, fal
 
 // Semanas que têm OT nos roteiros (para o seletor), em ordem.
 export function semanasComOT(kanban) {
-  return [...new Set((kanban ?? []).filter(r => r.ot?.length).map(r => segundaDaSemana(r.dia)))].sort();
+  return [...new Set((kanban ?? []).filter(r => r.ot?.some(o => o.state !== 'cancelada'))
+    .map(r => segundaDaSemana(r.dia)))].sort();
 }
 
 // Separa por equipe → oficina → dia → OT. "Todas" = null.
 export function selecionar(kanban, { segunda, equipe = null, oficina = null }) {
   const dias = new Set(diasDaSemana(segunda));
   const grupos = new Map();
+  const vistas = new Set();
   for (const r of kanban ?? []) {
     if (!dias.has(r.dia) || !r.ot?.length) continue;
     if (equipe && r.equipe !== equipe) continue;
     if (oficina && r.oficina !== oficina) continue;
+    const ots = [...r.ot].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)).filter(o => {
+      if (o.state === 'cancelada' || !o.work_order_id || vistas.has(o.work_order_id)) return false;
+      vistas.add(o.work_order_id);
+      return true;
+    });
+    if (!ots.length) continue;
     const k = `${r.equipe}|${r.oficina}`;
     if (!grupos.has(k)) grupos.set(k, { equipe: r.equipe, oficina: r.oficina, dias: new Map() });
     const g = grupos.get(k);
     if (!g.dias.has(r.dia)) g.dias.set(r.dia, []);
-    g.dias.get(r.dia).push({ roteiro: r, ots: [...r.ot].filter(o => o.state !== 'cancelada').sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)) });
+    g.dias.get(r.dia).push({ roteiro: r, ots });
   }
   return [...grupos.values()].sort((a, b) => a.equipe.localeCompare(b.equipe) || a.oficina.localeCompare(b.oficina, 'pt-BR'));
 }

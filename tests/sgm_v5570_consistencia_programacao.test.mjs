@@ -20,8 +20,8 @@ test('V55.70: proposta não é OT gravada; programação exige ação do gestor 
   assert.match(bridge,/propostas não são OT gravadas|Propostas não são OT gravadas/i);
 });
 test('V55.77: relatório imprime somente OT oficiais, respeitando configuração de aprovação',()=>{
-  assert.match(bridge,/const imprimirLiberado = filtradas.some/);
-  assert.match(bridge,/semAprov \|\| filtradas.every/);
+  assert.match(bridge,/const imprimirLiberado = rotasOficiais.length>0/);
+  assert.match(bridge,/semAprov \|\| rotasOficiais.every/);
   assert.match(bridge,/Relatório liberado com as OT oficialmente programadas/);
   assert.match(relatorio,/s\.inicio\?\.aprovacaoObrigatoria !== false && rotas\.some/);
   assert.match(relatorio,/PDF não liberado/);

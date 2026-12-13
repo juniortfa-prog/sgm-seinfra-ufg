@@ -7,15 +7,15 @@ const host=readFileSync(new URL('../src/sgm_operacao.mjs',import.meta.url),'utf8
 
 test('V55.77: geração semanal tem prévia e confirmação explícita',()=>{
  assert.match(bridge,/sgmGerarSemana='1'/);
- assert.match(bridge,/Gerar programação da semana/);
+ assert.match(bridge,/Programar .*? OT existentes nesta semana/);
  assert.match(bridge,/previsoesCompartilhadas\(dias\)/);
- assert.match(bridge,/tipo==='nova'/);
+ assert.match(bridge,/novas:\[\],existentes/);
  assert.match(bridge,/tipo==='existente'/);
  assert.match(bridge,/if\(!ok\|\|pendente\|\|tab!==22\)return/);
- assert.match(bridge,/type:'SGM_OP_GERAR_SEMANA',segunda,novas,existentes/);
+ assert.match(bridge,/type:'SGM_OP_GERAR_SEMANA',segunda,novas:\[\],existentes/);
  assert.match(host,/SGM_OP_GERAR_SEMANA: 'programacao-semana'/);
  assert.match(host,/new Set\(existentes\.map/);
- assert.match(host,/await gerarOtsLote\(client,s\.campaignId,novas\)/);
+ assert.match(host,/SGM_OP_GERAR_OT/);
  assert.match(host,/await moverOtParaDia\(client,s\.campaignId,mov\)/);
 });
 

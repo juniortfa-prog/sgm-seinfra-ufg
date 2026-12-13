@@ -133,3 +133,63 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [ ] Teste autenticado de janela de impressão/Salvar como PDF; verificar A4 paisagem, contagens, filtro por equipe/oficina, ausência de OT canceladas.
 - [ ] Preservação histórica da primeira programação e registros de atraso ainda requer implementação de dados persistentes; não considerar concluída.
 - [ ] Sem merge e sem publicação. Nenhuma OS/OT ou tabela foi alterada por esta entrega.
+
+## Pré-homologação integrada — 13/12/2026
+
+**Classificação: NÃO APTO PARA HOMOLOGAÇÃO.** A regressão técnica local passou.
+A aprovação funcional permanece pendente: faltam sessões autenticadas com
+perfis fictícios no navegador e a confirmação dos checks do novo commit no PR.
+
+### Ambiente e resultados
+
+- Branch `feat/sgm-fluxo-simplificado-etapa1-20261213`. Base recebida
+  `c0c5fdc0e676ff70236d7f3795dc787cdb0978ec`. PR #59 aberto em draft.
+- `npm ci` instalou 33 pacotes e informou zero vulnerabilidades. A árvore
+  instalada foi verificada com `npm ls --all --omit=optional`.
+- Baseline `npm test`: 359 testes, 345 aprovados, 14 reprovados. Após os
+  ajustes: **361 aprovados, zero reprovados e zero pulados**.
+- PostgreSQL 17 descartável: **20 arquivos SQL com rollback aprovados**.
+  A fixture estrutural de Auth foi preparada à parte. O banco descartável
+  recebeu somente esquema e dados fictícios de teste.
+- Importador offline: 5 aprovados e 1 pulado. A pré-verificação preventiva
+  dos arquivos candidatos ao commit passou. `npm run build` passou com
+  aviso do Vite sobre tamanho de pacote. Verificados 13 vínculos para
+  recursos compilados em quatro páginas e compilados 13 scripts inline
+  do HTML de referência sem erro de sintaxe.
+- GitHub Actions do commit de origem: falharam o job de regressão e as duas
+  verificações preventivas. Os logs apontaram falhas na suíte JavaScript.
+  O resultado de CI fica associado ao SHA realmente executado.
+- Vercel: a prévia do commit de origem apareceu como `READY`. Nenhuma
+  operação de produção, merge ou migração institucional foi executada.
+
+### Cobertura e pendências funcionais
+
+| Área | Evidência técnica | A validar no navegador com dados fictícios |
+| --- | --- | --- |
+| Banco de OS | Contrato de abertas, data/atraso persistidos, marcação de novas, exclusão de duplicadas, geração SQL e vinculação com revisão em mock | Busca, filtros, paginação e vínculo a uma OT existente |
+| Kanban e Calendário | Modelo compartilhado e testes SQL de mudança de dia, reabertura de roteiro e limites de escopo | Coerência visual de contagens, fila sem data e OT canceladas após mover |
+| Semanal OT | Abertura dinâmica, quatro semanas futuras disponíveis, filtro e conteúdo do HTML de impressão, A4 paisagem, contagem por OT única, exclusão de canceladas | Salvar PDF e comparar a paginação e as OS com a tela |
+| Execução | Testes SQL de conclusão individual e em lote, impedimento, revisão, idempotência e fluxo institucional; reabertura administrativa coberta por mock de revisão e justificativa | Reabertura de OS/OT, trilha, estado e indicadores de ponta a ponta |
+| Consultas e Resultados | Contrato da consulta e erro explícito do ranking; verificações dos indicadores e filtros | Comparar status, rankings por equipe/oficina/responsável e localidades entre sessões com os mesmos filtros |
+| Cadastramento e permissões | Testes de RLS, Colaborador, acesso, área e privilégios padrão | Navegação e autorização por operação como Gestor, Supervisor, Encarregado, Colaborador e Secretaria de OS |
+
+### Correções
+
+- O contador semanal rejeitava datas ISO válidas por escapar duas vezes
+  a expressão regular. A contagem e o HTML imprimível agora eliminam OTs
+  duplicadas e omitem semanas ou grupos compostos só por canceladas.
+- O controle da emissão semanal usa somente roteiros com OTs válidas.
+  O seletor mostra o horizonte de quatro semanas a partir da semana
+  operacional e preserva a consulta a semanas com programação efetiva.
+- Os testes de navegação e programação foram alinhados ao fluxo aprovado:
+  criação no Banco de OS e programação semanal de OTs existentes no Kanban.
+- A migration `20261213230359_sgm_historico_reprogramacao.sql` preserva
+  datas anteriores e novas no evento de agenda. O Banco de OS exibe
+  primeira data recuperável, data atual, mudanças confirmadas e dias
+  decorridos após o prazo anterior no momento da mudança. Eventos legados
+  são recuperados quando os roteiros ainda existem. Lacunas são marcadas
+  como histórico incompleto e não são contabilizadas como mudanças
+  confirmadas. O atraso apresentado por mudança se refere à programação
+  da OT e não equivale à comprovação de SLA por OS.
+- A migration foi validada só no banco descartável e precisa de revisão
+  e autorização antes de qualquer aplicação institucional.

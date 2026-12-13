@@ -1125,7 +1125,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const semanasDisponiveis = () => {
     const atual = inicioDaSemana(hoje());
     const semanas = new Set((v42State.routes || []).map(r => inicioDaSemana(r.date)).filter(Boolean));
-    for (let n = -4; n <= 12; n++) semanas.add(deslocarDia(atual, 7*n));
+    for (let n = 0; n < 4; n++) semanas.add(deslocarDia(atual, 7*n));
     return [...semanas].sort();
   };
   // Fonte compartilhada: roteiros reais + previsão do motor. Propostas não são OT gravadas.
@@ -1220,7 +1220,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const dias = Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i));
     const nomes = ['Segunda','Terça','Quarta','Quinta','Sexta'];
     const previstas = previsoesCompartilhadas(dias).filter(p=>(!semanalEquipe||p.team===semanalEquipe)&&(!semanalOficina||p.office===semanalOficina));
-    const imprimirLiberado = filtradas.some(r=>(r.items||[]).some(x => itens.get(x.otId)?.state !== 'cancelada')) && (semAprov || filtradas.filter(r=>(r.items||[]).some(x => itens.get(x.otId)?.state !== 'cancelada')).every(r=>r.review==='Aprovado'));
+    const otAtivas = r => (r.items||[]).filter(x => itens.has(x.otId) && itens.get(x.otId).state !== 'cancelada');
+    const rotasOficiais = filtradas.filter(r=>otAtivas(r).length>0);
+    const imprimirLiberado = rotasOficiais.length>0 && (semAprov || rotasOficiais.every(r=>r.review==='Aprovado'));
     const roteirosPendentes = filtradas.filter(r=>r.review!=='Aprovado').length;
     const opcoes = semanas.map(x=>'<option value="'+esc(x)+'" '+(x===semanalInicio?'selected':'')+'>'+esc(dt(x))+' a '+esc(dt(deslocarDia(x,4)))+'</option>').join('');
     const equipeOpts = ['', 'Equipe 1','Equipe 2'].map(x=>'<option value="'+esc(x)+'" '+(x===semanalEquipe?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
@@ -1248,7 +1250,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       return '<section class="sgm-semanal-dia"><header><b>'+nomes[i]+'</b><small>'+esc(dt(dia))+' · '+cartoes.filter(Boolean).length+' OT em roteiro · '+previstas.filter(p=>p.dia===dia).length+' propostas</small></header>'+
         (cartoes.filter(Boolean).join('')+sugestoes || '<p class="sub">Sem serviços previstos.</p>')+'</section>';
     }).join('');
-    const nOT = filtradas.reduce((n,r)=>n+(r.items||[]).filter(x=>itens.get(x.otId)?.state!=='cancelada').length,0);
+    const nOT = new Set(rotasOficiais.flatMap(r=>otAtivas(r).map(x=>x.otId))).size;
     const nAprovadas = filtradas.filter(r=>r.review==='Aprovado').length;
     return '<section id="sgm-semanal-ot" class="panel" aria-label="Semanal OT, consulta de programação">'+
       '<div class="row space"><div><h2>Semanal OT</h2><p class="sub">Programação e propostas do mesmo planejamento do Calendário. Alterações somente no Kanban.</p></div><button type="button" class="action" data-sgm-semanal-pdf '+(!imprimirLiberado?'disabled title="Conclua a programação no Kanban e aprove todos os roteiros da seleção no Calendário"':'')+'>Gerar PDF</button></div>'+
@@ -2826,6 +2828,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const status = linked
         ? `<span class="sgmb-selo vinculado">Vinculada · ${h(curto('OT',item.work_order_id))}</span><small>${h(item.work_order_title || 'OT existente')} · ${h(item.work_order_state || '')}</small>`
         : `<span class="sgmb-selo livre">Disponível para nova OT</span>`;
+      const historico = item.schedule_history;
+      const agendaAnterior = historico ? `<details><summary>Histórico da programação · ${h(historico.reschedule_count)} reprogramação(ões)${historico.incomplete?' confirmada(s)':''}</summary>
+        <small>Primeira data: ${historico.original_planned_for?h(dt(historico.original_planned_for)):'indisponível'} · Atual: ${item.planned_for?h(dt(item.planned_for)):'sem data'}</small>
+        ${historico.incomplete?'<small>Parte do histórico anterior não pôde ser recuperada.</small>':''}
+        ${historico.changes.map(m=>`<small>${m.from?h(dt(m.from)):'Data anterior indisponível'} → ${m.to?h(dt(m.to)):'data de destino indisponível'} · alteração em ${h(new Date(m.recorded_at).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}))}${m.days_late_at_change==null?'':` · ${h(m.days_late_at_change)} dia(s) após a data anterior`}</small>`).join('')}</details>` : '';
       return `<tr>
         <td><input type="checkbox" data-sgmb-select="${h(item.os_id)}" ${linked?'disabled':''} ${bancoSelecao.has(item.os_id)?'checked':''} aria-label="Selecionar OS ${h(row.req || item.os_id)}"></td>
         <td><b>${h(row.req || item.os_id)}</b>${row.sgmNova === true && !linked ? '<span class="sgmb-selo nova">NOVA</span>' : ''}<small>${h(item.os_id)}</small></td>
@@ -2833,7 +2840,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         <td>${h(row.office || 'Oficina não identificada')}<small>${h(row.team || 'Equipe a definir')}</small></td>
         <td>${h(row.service || 'Serviço não classificado')}<small>${h(row.desc || row.local || '')}</small></td>
         <td>${row.gut == null?'—':h(row.gut)} <small>${h(row.hierarchy || row.priority || '')}</small></td>
-        <td>${status}${etiquetaPrazo}</td>
+        <td>${status}${etiquetaPrazo}${agendaAnterior}</td>
       </tr>`;
     };
     return `<style>

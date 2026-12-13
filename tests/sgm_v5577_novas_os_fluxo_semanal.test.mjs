@@ -29,20 +29,20 @@ test('V55.77: programação semanal depende de confirmação e mantém OT pré-e
  assert.match(bridge,/sgmGerarSemana='1'/);
  assert.match(bridge,/const previstas=previsoesCompartilhadas\(dias\)/);
  assert.match(bridge,/tipo==='existente'/);
- assert.match(bridge,/tipo==='nova'/);
- assert.match(bridge,/bancoOS\.some\(os=>os\.os_id===id && !os\.work_order_id\)/);
+ assert.match(bridge,/novas:\[\],existentes/);
+ assert.match(bridge,/Não há OT existentes elegíveis/);
  assert.match(bridge,/rotasVisiveis\.some\(r=>r\.date>=hoje\(\)/);
  assert.match(bridge,/uiConfirm\(msg\)/);
  assert.match(bridge,/SGM_OP_GERAR_SEMANA/);
- assert.match(host,/await gerarOtsLote\(client,s\.campaignId,novas\)/);
+ assert.match(host,/SGM_OP_GERAR_OT/);
  assert.match(host,/await moverOtParaDia\(client,s\.campaignId,mov\)/);
 });
 
 test('V55.77: impressão utiliza OT oficiais e dispensa aprovação quando parâmetro assim define',()=>{
  assert.match(report,/s\.inicio\?\.aprovacaoObrigatoria !== false/);
  assert.match(report,/s\.pacote\.programacao\.kanban\.filter/);
- assert.match(bridge,/imprimirLiberado = filtradas\.some/);
- assert.match(bridge,/semAprov \|\| filtradas\.every/);
+ assert.match(bridge,/imprimirLiberado = rotasOficiais\.length>0/);
+ assert.match(bridge,/semAprov \|\| rotasOficiais\.every/);
 });
 
 test('V55.77: script de ponte compila depois das alterações',()=>{

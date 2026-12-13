@@ -15,7 +15,7 @@ test('V55.76: prévia de quatro semanas mostra OT reais e fila permanente', () =
   assert.match(bridge, /Visão por semana · OT já registradas no PostgreSQL/);
   assert.match(bridge, /Fila A programar/);
   assert.match(bridge, /fila permanente|coluna A programar é permanente/i);
-  assert.match(bridge, /Gerar programação da semana/);
+  assert.match(bridge, /Programar .*? OT existentes nesta semana/);
   assert.match(bridge, /const previstas=previsoesCompartilhadas\(dias\)/);
 });
 

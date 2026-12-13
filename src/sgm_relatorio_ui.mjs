@@ -8,7 +8,7 @@ const br = s => s.split('-').reverse().join('/');
 export function contarOtSemanais(kanban) {
   const porSemana = new Map();
   for (const rota of Array.isArray(kanban) ? kanban : []) {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(rota?.dia ?? '')) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rota?.dia ?? '')) continue;
     const semana = segundaDaSemana(rota.dia);
     if (!porSemana.has(semana)) porSemana.set(semana, new Set());
     const ids = porSemana.get(semana);
