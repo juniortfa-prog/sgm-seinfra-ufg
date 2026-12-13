@@ -3,6 +3,23 @@ import { montarRelatorio, semanasComOT, segundaDaSemana, diasDaSemana } from './
 
 const $ = id => document.getElementById(id);
 const br = s => s.split('-').reverse().join('/');
+// A mesma OT não pode aparecer duas vezes nas contagens da semana.
+// A função é pura para permitir teste sem navegador ou acesso ao banco.
+export function contarOtSemanais(kanban) {
+  const porSemana = new Map();
+  for (const rota of Array.isArray(kanban) ? kanban : []) {
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(rota?.dia ?? '')) continue;
+    const semana = segundaDaSemana(rota.dia);
+    if (!porSemana.has(semana)) porSemana.set(semana, new Set());
+    const ids = porSemana.get(semana);
+    for (const ot of rota.ot ?? []) {
+      if (ot?.state === 'cancelada') continue;
+      const id = ot?.work_order_id ?? ot?.id ?? ot?.ot_id;
+      if (id) ids.add(String(id));
+    }
+  }
+  return new Map([...porSemana].map(([semana, ids]) => [semana, ids.size]));
+}
 const opcao = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
 
 export function montarRelatorioSemana({ getSessao, hoje }) {
@@ -34,11 +51,7 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
       return d.toISOString().slice(0, 10);
     });
     const semanas = [...new Set([...semanasComOT(kanban), ...futuro])].sort();
-    const contagem = new Map();
-    for (const rota of kanban) if (rota.ot?.some(o => o.state !== 'cancelada')) {
-      const chave = segundaDaSemana(rota.dia);
-      contagem.set(chave, (contagem.get(chave) || 0) + rota.ot.filter(o => o.state !== 'cancelada').length);
-    }
+    const contagem = contarOtSemanais(kanban);
     const sel = $('rSemana'), anterior = sel.value;
     sel.replaceChildren(...semanas.map(seg => opcao(seg, `${br(seg).slice(0, 5)} a ${br(diasDaSemana(seg)[4])}${seg === atual ? ' (esta semana)' : ''}${!contagem.get(seg) ? ' · sem OT em roteiro' : ' · ' + contagem.get(seg) + ' OT'}`)));
     if (!semanas.length) sel.append(opcao('', 'Nenhuma semana com OT programada'));
@@ -73,16 +86,17 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     });
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
     const janela = window.open(url, '_blank');
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
     if (!janela) {
       // Alternativa que não depende de uma janela emergente para obter o arquivo.
       const link = document.createElement('a');
       link.href = url;
       link.download = 'SGM-relatorio-' + $('rSemana').value + '.html';
       document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
       marcar('Nova aba bloqueada. O relatório foi disponibilizado em HTML: abra o arquivo no navegador e imprima/salve em PDF.', true);
       return;
     }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
     marcar(grupos ? `Relatório aberto em nova aba (${grupos} lista${grupos > 1 ? 's' : ''}). Lá, clique em "Imprimir / Salvar em PDF".` : 'Relatório aberto: não há OT para essa escolha.');
   });
   function abrirSelecionado({ segunda, equipe = '', oficina = '' } = {}) {
