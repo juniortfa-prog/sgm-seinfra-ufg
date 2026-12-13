@@ -2707,6 +2707,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // OS atrasada: ainda aberta, com atendimento programado antes de hoje.
   // OS antiga sem data de atendimento não possui prazo automaticamente inferido.
   const bancoDataProgramada = item => planoPorOS.get(item.os_id) || '';
+  // Na sexta e no fim de semana, a referência de pendência inclui a semana encerrada.
+  const bancoInicioSemanaOperacional = () => {
+    const base=inicioDaSemana(hoje());
+    return hoje()===deslocarDia(base,6) || hoje()===deslocarDia(base,5) ? deslocarDia(base,7) : base;
+  };
+  const bancoPendenteAnterior = ({row}) => Boolean(row.date && row.date < bancoInicioSemanaOperacional());
   const bancoEmAtraso = item => Boolean(bancoDataProgramada(item) && bancoDataProgramada(item) < hoje());
   const bancoSituacao = item => bancoEmAtraso(item) ? 'atrasadas' :
     !item.work_order_id ? 'sem_ot' : bancoDataProgramada(item) ? 'programadas' : 'sem_data';
@@ -2719,7 +2725,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         (!bancoFiltros.building || (row.building || row.unit || row.local) === bancoFiltros.building) &&
         (!bancoFiltros.office || row.office === bancoFiltros.office) &&
         (!bancoFiltros.novas || (row.sgmNova === true && !item.work_order_id)) &&
-        (!bancoFiltros.situacao || bancoSituacao(item) === bancoFiltros.situacao) &&
+        (!bancoFiltros.situacao || (bancoFiltros.situacao==='anteriores' ? bancoPendenteAnterior({item,row}) : bancoSituacao(item) === bancoFiltros.situacao)) &&
         (!busca || canonical([row.id,row.req,row.service,row.desc,row.building,row.unit,row.local,row.site,row.office,row.team,item.work_order_title].join(' ')).includes(busca))
       );
   }
@@ -2758,6 +2764,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const vinculadas = filtrados.filter(x => !!x.item.work_order_id);
     const novasAguardando = registros.filter(x => x.row.sgmNova === true && !x.item.work_order_id);
     const atrasadas = registros.filter(x => bancoEmAtraso(x.item));
+    const anteriores = registros.filter(bancoPendenteAnterior);
     const pageSize = 80, pages = Math.max(1,Math.ceil(filtrados.length/pageSize));
     bancoFiltros.page = Math.min(bancoFiltros.page,pages-1);
     const pagina = filtrados.slice(bancoFiltros.page*pageSize,(bancoFiltros.page+1)*pageSize);
@@ -2828,6 +2835,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #content .sgmb-kpi.sgmb-atrasadas{background:#fff5f0;border-color:#eab7a2;cursor:pointer;text-align:left}
       #content .sgmb-kpi.sgmb-atrasadas.ativo{box-shadow:0 0 0 2px #c45027 inset}
       #content .sgmb-kpi.sgmb-atrasadas b{color:#b53e20}
+      #content .sgmb-kpi.sgmb-anteriores{background:#fffaf0;border-color:#efd49c;cursor:pointer;text-align:left}
+      #content .sgmb-kpi.sgmb-anteriores.ativo{box-shadow:0 0 0 2px #a57111 inset}
+      #content .sgmb-kpi.sgmb-anteriores b{color:#94650d}
       #content .sgmb-kpi.sgmb-novas{border:1px solid #a4dbc0;background:#effaf4;cursor:pointer;text-align:left}
       #content .sgmb-kpi.sgmb-novas:focus-visible{outline:3px solid #0f8b55;outline-offset:2px}
       #content .sgmb-kpi.sgmb-novas.ativo{box-shadow:0 0 0 2px #0f8b55 inset}
@@ -2840,12 +2850,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       @media(max-width:700px){#content .sgmb-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#content .sgmb-head h2{font-size:21px}}
     </style>
     <section class="sgmb-head"><div><span class="sectionlabel">GESTÃO OPERACIONAL</span><h2>Banco de OS</h2>
-      <p>Consulte OS ainda não concluídas, inclusive programadas no Kanban. Atendimento vencido significa programação anterior a hoje ainda aberta; OS antiga sem prazo definido não é classificada automaticamente como atrasada. Uma OS vinculada não pode gerar outra OT.</p></div></section>
+      <p>Consulte OS ainda não concluídas, inclusive programadas no Kanban. Atendimento vencido = programação anterior a hoje ainda aberta. Pendentes anteriores = OS abertas em semanas anteriores, mesmo que reprogramadas ou sem OT. Abertura antiga não comprova atraso contratual. Uma OS vinculada não pode gerar outra OT.</p></div></section>
     <div class="sgmb-kpis">
       <div class="sgmb-kpi"><b>${bancoOS.length}</b><span>OS abertas no Banco</span></div>
       <div class="sgmb-kpi"><b>${registros.filter(x=>!x.item.work_order_id).length}</b><span>OS disponíveis para gerar OT</span></div>
       <div class="sgmb-kpi"><b>${registros.filter(x=>!!x.item.work_order_id).length}</b><span>OS já vinculadas a OT</span></div>
       <button type="button" class="sgmb-kpi sgmb-atrasadas ${bancoFiltros.situacao==='atrasadas'?'ativo':''}" data-sgmb-only-overdue aria-pressed="${bancoFiltros.situacao==='atrasadas'?'true':'false'}" title="Filtrar OS abertas com atendimento programado antes de hoje"><b>${atrasadas.length}</b><span>OS com atendimento vencido · clique para filtrar</span></button>
+      <button type="button" class="sgmb-kpi sgmb-anteriores ${bancoFiltros.situacao==='anteriores'?'ativo':''}" data-sgmb-only-older aria-pressed="${bancoFiltros.situacao==='anteriores'?'true':'false'}" title="OS abertas antes do início da semana operacional, inclusive programadas e sem OT"><b>${anteriores.length}</b><span>Pendentes de semanas anteriores · clique para filtrar</span></button>
       <div class="sgmb-kpi"><b>${bancoSelecao.size}</b><span>OS selecionadas</span></div>
       <button type="button" class="sgmb-kpi sgmb-novas ${bancoFiltros.novas?'ativo':''}" data-sgmb-only-new aria-pressed="${bancoFiltros.novas?'true':'false'}" title="Filtrar apenas OS novas aguardando sua primeira OT">
         <b>${novasAguardando.length}</b><span>Novas OS aguardando OT · clique para filtrar</span>
@@ -2855,7 +2866,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <label>Localidade<select data-sgmb-filter="site">${bancoOptions(sites,bancoFiltros.site,'localidades')}</select></label>
       <label>Prédio / edificação<select data-sgmb-filter="building">${bancoOptions(buildings,bancoFiltros.building,'prédios')}</select></label>
       <label>Oficina<select data-sgmb-filter="office">${bancoOptions(offices,bancoFiltros.office,'oficinas')}</select></label>
-      <label>Situação<select data-sgmb-filter="situacao"><option value="" ${!bancoFiltros.situacao?'selected':''}>Todas as situações</option><option value="atrasadas" ${bancoFiltros.situacao==='atrasadas'?'selected':''}>Atendimento vencido</option><option value="sem_ot" ${bancoFiltros.situacao==='sem_ot'?'selected':''}>Sem OT vinculada</option><option value="programadas" ${bancoFiltros.situacao==='programadas'?'selected':''}>Programadas, ainda abertas</option><option value="sem_data" ${bancoFiltros.situacao==='sem_data'?'selected':''}>OT sem data de execução</option></select></label>
+      <label>Situação<select data-sgmb-filter="situacao"><option value="" ${!bancoFiltros.situacao?'selected':''}>Todas as situações</option><option value="atrasadas" ${bancoFiltros.situacao==='atrasadas'?'selected':''}>Atendimento vencido</option><option value="anteriores" ${bancoFiltros.situacao==='anteriores'?'selected':''}>Pendentes de semanas anteriores</option><option value="sem_ot" ${bancoFiltros.situacao==='sem_ot'?'selected':''}>Sem OT vinculada</option><option value="programadas" ${bancoFiltros.situacao==='programadas'?'selected':''}>Programadas, ainda abertas</option><option value="sem_data" ${bancoFiltros.situacao==='sem_data'?'selected':''}>OT sem data de execução</option></select></label>
       <label>Pesquisar OS / serviço<input type="search" data-sgmb-filter="q" value="${h(bancoFiltros.q)}" placeholder="Número da OS, serviço ou descrição"></label>
       <button class="secondary" type="button" data-sgmb-clear>Limpar filtros${bancoFiltros.novas?' (inclui NOVAS)':''}</button>
     </div>
@@ -3056,6 +3067,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     // Checkboxes (inclusive cabeçalho): o evento change processa a seleção.
     const checkbox = ev.target.closest?.('[data-sgmb-select],[data-sgmb-select-filtered]');
     if (checkbox) { ev.stopImmediatePropagation(); return; }
+    const somenteAnteriores = ev.target.closest?.('[data-sgmb-only-older]');
+    if (somenteAnteriores) {
+      ev.preventDefault();ev.stopImmediatePropagation();
+      bancoFiltros.situacao=bancoFiltros.situacao==='anteriores'?'':'anteriores';
+      bancoFiltros.page=0;bancoSelecao.clear();renderBancoOS();return;
+    }
     const somenteAtrasadas = ev.target.closest?.('[data-sgmb-only-overdue]');
     if (somenteAtrasadas) {
       ev.preventDefault();ev.stopImmediatePropagation();
