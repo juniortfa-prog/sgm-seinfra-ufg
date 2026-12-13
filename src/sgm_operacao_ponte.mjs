@@ -1098,57 +1098,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
 
   function decorarPreprogramacao() {
-    // A geração em lote e a antecipação do horizonte pertencem ao Kanban.
-    if (tab !== 22) return;
-    const alvo = document.querySelector('#content');
-    if (!alvo) return;
-    if (ehGestor() && !alvo.querySelector('.sgm-op-gerar')) {
-      const dias = diasDaSemana();
-      const lista = propostas();
-      const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
-      const barra = document.createElement('section'); barra.className = 'sgm-op-gerar panel'; barra.setAttribute('aria-label','Programação antecipada e geração de OT');
-      const inicio = document.createElement('label'); inicio.textContent = 'Iniciar planejamento em ';
-      const calendario = document.createElement('input'); calendario.type = 'date';
-      calendario.dataset.sgmPlanoInicio = '1'; calendario.value = sgmPlanoInicio; calendario.min = hoje();
-      calendario.setAttribute('aria-label', 'Escolher semana inicial da antecipação');
-      inicio.append(calendario); barra.append(inicio);
-      const periodo = document.createElement('label'); periodo.textContent = 'Horizonte de programação ';
-      const semanas = document.createElement('select'); semanas.dataset.sgmPlanoSemanas = '1';
-      for (let i = 1; i <= 4; i++) {
-        const option = document.createElement('option'); option.value = String(i);
-        option.textContent = i === 1 ? '1 semana' : i + ' semanas';
-        option.selected = i === sgmPlanoSemanas; semanas.append(option);
-      }
-      periodo.append(semanas); barra.append(periodo);
-      if (sgmPlanoInicio) {
-        const auto = document.createElement('button'); auto.type = 'button'; auto.className = 'secondary';
-        auto.dataset.sgmPlanoAutomatico = '1'; auto.textContent = 'Voltar ao horizonte móvel';
-        barra.append(auto);
-      }
-      const texto = document.createElement('span');
-      const descricao = sgmPlanoInicio ? 'Período escolhido' : 'Horizonte móvel automático';
-      const abertasSemProgramacao = Object.values(sdiRecords).filter(o => {
-        const i = itens.get(o.id);
-        return i && !['cancelada','concluida'].includes(i.state) &&
-          v53OTActiveCount(o)>0 && !rotasVisiveis.some(r=>r.date>=hoje()&&r.items?.some(it=>it.otId===o.id));
-      }).length;
-      texto.innerHTML = `${descricao} · <b>${dias.length ? dt(dias[0]) + ' a ' + dt(dias[dias.length - 1]) : ''}</b>: <b>${abertasSemProgramacao} OT pendentes sem data futura</b>. Não é necessário gerar outra OT para OS já vinculadas. Use o Kanban para distribuir os cartões.`;
-      barra.append(texto);
-      barra.append(painelHorizonte(resumoHorizonte()));
-      if (!sgmPlanoInicio) {
-        const aviso = document.createElement('small');
-        aviso.textContent = 'As OTs não concluídas de dias anteriores permanecem em A programar para as semanas seguintes, sem duplicar OS ou apagar o histórico. Para criar novas OTs, use Banco de OS.';
-        barra.append(aviso);
-      }
-      const irSemana=document.createElement('button');
-      irSemana.type='button'; irSemana.className='secondary'; irSemana.dataset.sgmAbrirSemanaSeguinte='1';
-      irSemana.textContent='Abrir próxima semana no Kanban →';barra.append(irSemana);
-      // Não exibir comandos legados de criação/cancelamento em lote neste fluxo:
-      // OS novas são agrupadas em Banco de OS; OT existentes são reprogramadas aqui.
-      alvo.prepend(barra);
-    }
+    // V55.78 — A navegação entre semanas já existe no Kanban principal.
+    // O painel superior de horizonte era redundante e foi removido apenas
+    // visualmente. Geração de OT permanece exclusivamente no Banco de OS,
+    // com os fluxos de reprogramação e histórico preservados.
   }
-
 
   // V55.69 — Semanal OT é somente leitura e reflete os roteiros registrados.
   let semanalInicio = '', semanalEquipe = '', semanalOficina = '';
