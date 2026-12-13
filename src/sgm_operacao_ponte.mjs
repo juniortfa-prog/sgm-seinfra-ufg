@@ -1125,58 +1125,37 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
 
   function decorarPreprogramacao() {
-    // A geração em lote e a antecipação do horizonte pertencem ao Kanban.
-    if (tab !== 22) return;
+    // A navegação semanal e a geração de OT já possuem controles no próprio Kanban.
+    // Remove apenas o painel superior redundante de horizonte, sem alterar as
+    // propostas, os roteiros, as OT ou as operações de persistência no PostgreSQL.
+    // Mantém disponíveis os comandos de geração/desfazer na barra compacta quando
+    // houver ações elegíveis no período.
+    if (tab !== 22 || !ehGestor()) return;
     const alvo = document.querySelector('#content');
-    if (!alvo) return;
-    if (ehGestor() && !alvo.querySelector('.sgm-op-gerar')) {
-      const dias = diasDaSemana();
-      const lista = propostas();
-      const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
-      const barra = document.createElement('section'); barra.className = 'sgm-op-gerar panel'; barra.setAttribute('aria-label','Programação antecipada e geração de OT');
-      const inicio = document.createElement('label'); inicio.textContent = 'Iniciar planejamento em ';
-      const calendario = document.createElement('input'); calendario.type = 'date';
-      calendario.dataset.sgmPlanoInicio = '1'; calendario.value = sgmPlanoInicio; calendario.min = hoje();
-      calendario.setAttribute('aria-label', 'Escolher semana inicial da antecipação');
-      inicio.append(calendario); barra.append(inicio);
-      const periodo = document.createElement('label'); periodo.textContent = 'Horizonte de programação ';
-      const semanas = document.createElement('select'); semanas.dataset.sgmPlanoSemanas = '1';
-      for (let i = 1; i <= 4; i++) {
-        const option = document.createElement('option'); option.value = String(i);
-        option.textContent = i === 1 ? '1 semana' : i + ' semanas';
-        option.selected = i === sgmPlanoSemanas; semanas.append(option);
-      }
-      periodo.append(semanas); barra.append(periodo);
-      if (sgmPlanoInicio) {
-        const auto = document.createElement('button'); auto.type = 'button'; auto.className = 'secondary';
-        auto.dataset.sgmPlanoAutomatico = '1'; auto.textContent = 'Voltar ao horizonte móvel';
-        barra.append(auto);
-      }
-      const texto = document.createElement('span');
-      const descricao = sgmPlanoInicio ? 'Período escolhido' : 'Horizonte móvel automático';
-      texto.innerHTML = lista.length
-        ? `${descricao} · <b>${dt(dias[0])} a ${dt(dias[dias.length - 1])}</b>: <b>${lista.length} OT</b> com <b>${os} OS</b> ainda não gravadas no banco.`
-        : `${descricao} · <b>${dias.length ? dt(dias[0]) + ' a ' + dt(dias[dias.length - 1]) : ''}</b>: nenhuma OT nova para gerar (já gravadas, dias passados ou sem capacidade).`;
-      barra.append(texto);
-      barra.append(painelHorizonte(resumoHorizonte()));
-      if (!sgmPlanoInicio) {
-        const aviso = document.createElement('small');
-        aviso.textContent = 'O período avança automaticamente a cada semana. Novas OT só são gravadas após sua confirmação.';
-        barra.append(aviso);
-      }
-      if (lista.length) {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'action'; b.dataset.sgmGerarOt = '1';
-        b.textContent = `Gerar ${lista.length} OT do período`; b.disabled = pendente; barra.append(b);
-      }
-      const desf = desfaziveisDaSemana();
-      if (desf.length) {
-        const d = document.createElement('button'); d.type = 'button'; d.className = 'secondary'; d.dataset.sgmDesfazerSemana = '1';
-        d.textContent = `Desfazer ${desf.length} OT do período`; d.disabled = pendente; barra.append(d);
-      }
-      alvo.prepend(barra);
+    if (!alvo || alvo.querySelector('.sgm-op-gerar')) return;
+    const lista = propostas();
+    const desf = desfaziveisDaSemana();
+    if (!lista.length && !desf.length) return;
+    const barra = document.createElement('section');
+    barra.className = 'sgm-op-gerar panel';
+    barra.setAttribute('aria-label', 'Ações de OT do período');
+    barra.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin:6px 0';
+    if (lista.length) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'action'; b.dataset.sgmGerarOt = '1';
+      b.textContent = `Gerar ${lista.length} OT do período`;
+      b.disabled = pendente;
+      barra.append(b);
     }
+    if (desf.length) {
+      const d = document.createElement('button');
+      d.type = 'button'; d.className = 'secondary'; d.dataset.sgmDesfazerSemana = '1';
+      d.textContent = `Desfazer ${desf.length} OT do período`;
+      d.disabled = pendente;
+      barra.append(d);
+    }
+    alvo.prepend(barra);
   }
-
 
   // V55.69 — Semanal OT é somente leitura e reflete os roteiros registrados.
   let semanalInicio = '', semanalEquipe = '', semanalOficina = '';
