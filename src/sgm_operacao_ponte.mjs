@@ -1273,24 +1273,24 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const novasSemOT=bancoOS.filter(os=>!os.work_order_id && indice.get(os.os_id)?.sgmNova === true).length;
       const inicioSemana=days[0],fimSemana=days[4];
       const atrasado=fimSemana < hoje();
-      const quantidade=propostasNovas.length+propostasExistentes.length;
+      const quantidade=propostasExistentes.length;
       info.innerHTML='<div style="font-weight:800;font-size:14px;margin-bottom:5px">Programação semanal · '+
         esc(dt(inicioSemana))+' a '+esc(dt(fimSemana))+'</div>'+
         '<div><b>'+disponiveis.length+' OT</b> sem data futura, na fila permanente <b>A programar</b> · '+
-        '<b>'+propostasNovas.length+'</b> novas OT propostas pelo cálculo da semana · '+
+        '<b>'+propostasNovas.length+'</b> OS agrupadas em propostas de novas OT (somente Banco de OS) · '
         '<b>'+propostasExistentes.length+'</b> OT existentes com sugestão de data.</div>'+
-        '<small>O botão abaixo grava somente as propostas com data calculada. OTs antigas sem sugestão continuam em A programar; você poderá arrastá-las manualmente. '+
+        '<small>O botão abaixo programa apenas OT existentes, sem criar novas OT. Sugestões não são agendamentos confirmados; OT sem data continua em A programar e pode ser arrastada manualmente. '+
         (novasSemOT?novasSemOT+' OS cadastradas recentemente ainda aguardam OT e também podem ser tratadas pelo Banco de OS. ':'')+
         'Não cria OT duplicada para uma OS já vinculada.</small>';
       if(ehGestor()) {
         const b=document.createElement('button');
         b.className='action';b.type='button';b.dataset.sgmGerarSemana='1';
-        b.textContent='Gerar programação da semana ('+quantidade+' OT)';
-        b.disabled=Boolean(pendente||atrasado||quantidade===0||propostasNovas.length>300||propostasExistentes.length>300);
+        b.textContent='Programar '+quantidade+' OT existentes nesta semana';
+        b.disabled=Boolean(pendente||atrasado||quantidade===0||propostasExistentes.length>300);
         b.style.cssText='display:block;margin-top:10px';
         info.append(b);
-        if(propostasNovas.length>300||propostasExistentes.length>300) {
-          const alerta=document.createElement('small');alerta.textContent='Lote acima do limite de 300 OT por tipo. Divida a programação em partes.';info.append(alerta);
+        if(propostasExistentes.length>300) {
+          const alerta=document.createElement('small');alerta.textContent='Lote acima do limite de 300 OT existentes. Divida a programação em partes.';info.append(alerta);
         }
       }
       barra.append(info);
@@ -1334,22 +1334,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const segunda=dias[0];
     if(dias[4]<hoje()) {informar('Não é permitido gerar programação de uma semana encerrada.',{erro:true});return;}
     const previstas=previsoesCompartilhadas(dias);
-    const novas=[],existentes=[];
-    const osVistos=new Set(),otVistas=new Set();
+    const existentes=[];
+    const otVistas=new Set();
     for(const p of previstas) {
       if(!dias.includes(p.dia) || isClosedDay(p.dia))continue;
-      if(p.tipo==='nova') {
-        const ids=p.osIds.filter(id=>!osVistos.has(id) &&
-          bancoOS.some(os=>os.os_id===id && !os.work_order_id));
-        if(!ids.length)continue;
-        ids.forEach(id=>osVistos.add(id));
-        novas.push({
-          team:p.team,office:p.office,
-          location_label:String(p.building||'Local sem especificação').slice(0,240),
-          title:(p.office+' · '+(p.building||'Local sem especificação')).slice(0,240),
-          os_ids:ids,planned_for:p.dia
-        });
-      } else if(p.tipo==='existente') {
+      if(p.tipo==='existente') {
         const info=itens.get(p.otId);
         if(!info || !Number.isSafeInteger(info.revision)||info.revision<1||otVistas.has(p.otId))continue;
         if(rotasVisiveis.some(r=>r.date>=hoje()&&r.items?.some(it=>it.otId===p.otId)))continue;
@@ -1357,26 +1346,24 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         existentes.push({workOrderId:p.otId,date:p.dia,expectedRevision:info.revision});
       }
     }
-    if(novas.length+existentes.length===0){
-      informar('Não há novas propostas calculadas para esta semana. As OTs sem data futura continuam disponíveis na coluna A programar.');
+    if(existentes.length===0){
+      informar('Não há OT existentes elegíveis à programação automática nesta semana. As pendências continuam em A programar.');
       return;
     }
-    if(novas.length>300||existentes.length>300){
-      informar('Lote acima do máximo de 300 novas OT ou 300 existentes. Divida a programação.',{erro:true});
+    if(existentes.length>300){
+      informar('Lote acima do máximo de 300 OT existentes. Divida a programação.',{erro:true});
       return;
     }
-    const osTotal=novas.reduce((n,p)=>n+p.os_ids.length,0);
     const quebra = String.fromCharCode(10);
-    const msg='Gerar programação de '+dt(segunda)+' a '+dt(dias[4])+'?'+quebra+quebra+
-      novas.length+' OT novas ('+osTotal+' OS ainda sem vínculo)'+quebra+
+    const msg='Programar OT existentes de '+dt(segunda)+' a '+dt(dias[4])+'?'+quebra+quebra+
       existentes.length+' OT existentes a programar.'+quebra+quebra+
-      'A operação GRAVARÁ as novas OT e suas datas no PostgreSQL institucional. '+
+      'A operação GRAVARÁ somente datas de OT já existentes no PostgreSQL institucional; não criará OT. '+
       'As OT já programadas permanecem intactas; as demais pendências continuam em A programar. '+
       'O Calendário e a impressão usarão somente a programação gravada. Confirmar?';
     const ok=typeof uiConfirm==='function' ? await uiConfirm(msg):confirm(msg);
     if(!ok||pendente||tab!==22)return;
-    pendente=true;informar('Gravando programação semanal e conferindo vínculos no PostgreSQL…',{processando:true});
-    enviar({type:'SGM_OP_GERAR_SEMANA',segunda,novas,existentes});
+    pendente=true;informar('Programando OT existentes e conferindo vínculos no PostgreSQL…',{processando:true});
+    enviar({type:'SGM_OP_GERAR_SEMANA',segunda,novas:[],existentes});
   },true);
 
   // O antigo lote de geração de OT era incompatível com o Banco de OS.
