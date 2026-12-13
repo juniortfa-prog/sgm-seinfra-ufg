@@ -814,7 +814,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       cot.confirmar = false; render(); return;
     }
     ev.preventDefault(); ev.stopImmediatePropagation();
-    if (d.sgmcPagina) { cot.pagina = true; rnd.pagina = ''; rnd.aberto = null; cot.msg = ''; cot.erro = false; cot.confirmar = false; render(); window.scrollTo(0, 0); return; }
+    if (d.sgmcPagina) { tab = 15; cot.pagina = true; rnd.pagina = ''; rnd.aberto = null; cot.msg = ''; cot.erro = false; cot.confirmar = false; render(); window.scrollTo(0, 0); return; }
     if ('sgmcAjuda' in d) { cot.ajuda = !cot.ajuda; render(); return; }
     if ('sgmcTodas' in d) {
       const vis = otsParaConcluir().filter(x => (!cot.dia || x.dia === cot.dia) && (!cot.equipe || x.equipe === cot.equipe) && (!cot.oficina || x.oficina === cot.oficina));
