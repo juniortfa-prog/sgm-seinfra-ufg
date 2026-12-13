@@ -50,23 +50,31 @@ export function filtrarProgramacao(payload, ok) {
   return { ...payload, routes, route_count: routes.length, item_count: routes.reduce((n, r) => n + r.items.length, 0) };
 }
 
+// V55.83: consulta de ranking oficial à auditoria persistida, sem gravação.
+export async function consultarRankingAuditado(client,campaignId){
+  const {data,error}=await client.rpc('sgm_ranking_encerramentos',{p_campaign_id:campaignId});
+  if(error) return {registros:[],erro:'Ranking auditado temporariamente indisponível.'};
+  return {registros:Array.isArray(data)?data:[],erro:''};
+}
+
 // escopo (opcional, V55.48): escopos da pessoa vista no "Ver como"; sem ele, tudo o que o banco devolveu.
 export async function carregarOperacao(client, campaignId, from, to, hoje, escopo = null) {
   const janela = janelaExecucao(hoje), futura = janelaAntecipada(hoje);
-  const [programacao, semRoteiro, passado, adiante, encerradas, bancoOS] = await Promise.all([
+  const [programacao, semRoteiro, passado, adiante, encerradas, bancoOS, ranking] = await Promise.all([
     consultarProgramacao(client, campaignId, from, to),
     consultarOtSemRoteiro(client, campaignId),
     consultarAlvosExecucaoLocal(client, campaignId, janela.from, janela.to),
     consultarAlvosExecucaoLocal(client, campaignId, futura.from, futura.to),
     listarOsEncerradas(client, campaignId),
     consultarBancoOS(client, campaignId),
+    consultarRankingAuditado(client, campaignId),
   ]);
   const vistos = new Set(passado.map(e => `${e.work_order_id}|${e.os_id}`));
   const execucao = [...passado, ...adiante.filter(e => !vistos.has(`${e.work_order_id}|${e.os_id}`))];
-  if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje, encerradas, bancoOS };
+  if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje, encerradas, bancoOS, ranking };
   const ok = dentroDoEscopo(escopo);
   return { programacao: montarVisoesProgramacao(filtrarProgramacao(programacao, ok)), semRoteiro: semRoteiro.filter(i => ok(i.team, i.office)),
-    execucao: execucao.filter(e => ok(e.team, e.office)), hoje, encerradas, bancoOS };
+    execucao: execucao.filter(e => ok(e.team, e.office)), hoje, encerradas, bancoOS, ranking };
 }
 
 // Lote de OS de uma OT (Concluída, Impedida, Não localizada, Cancelamento
