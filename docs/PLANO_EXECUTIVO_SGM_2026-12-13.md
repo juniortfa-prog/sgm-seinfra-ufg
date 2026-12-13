@@ -30,3 +30,11 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [ ] Homologação visual/funcional na Vercel; nenhuma gravação operacional de OS/OT executada neste lote.
 - [ ] Implementar especialização das telas Finalizar OS, Finalizar OT, Reabrir e rankings; não confundir renomeação de navegação com funcionalidade implementada.
 - [ ] Avaliar e homologar vinculação de OS a OT existente, ainda não testada em produção.
+
+## Entrega 3 — Execução (13/12/2026)
+- [x] Aba **Finalizar OS** com pesquisa por OS/serviço/prédio, filtros por situação aberta/concluída/cancelada, equipe e oficina, paginação e abertura de ficha para encerramento via fluxos atuais.
+- [x] Aba **Finalizar OT**: fluxo de conclusão de OT existente mantido, renomeado e reposicionado no grupo Execução.
+- [x] Aba **Finalizadas OS/OT**: consulta de OS encerradas e OT concluídas/canceladas carregadas no recorte oficial, pesquisa por identificação/local e acesso à ficha da OS.
+- [x] Estados de OS baseados no Banco oficial de demandas abertas e registros de execução/encerramento, com índice para performance.
+- [ ] Reabertura de OS concluída por execução OT e reabertura administrativa de OT: **ainda não implementadas**. Não disponibilizar gravação sem RPC segura e registro histórico.
+- [ ] Verificar fluxos em navegador e homologar RPC de conclusão antes de uso em lote. Sem writes no PostgreSQL nesta entrega.
