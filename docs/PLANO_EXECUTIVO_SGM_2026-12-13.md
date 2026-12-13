@@ -123,3 +123,13 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [ ] Homologar perfil Gestor, Supervisor, Encarregado e Colaborador em navegador, PDF semanal real e escrita/reversão controlada antes de liberar PR.
 - [ ] Preservação histórica das datas anteriores de OS/OT reprogramadas continua pendente; o campo atual de atraso não fornece por si só o histórico de reagendamentos.
 - [ ] PR 59 continua **draft**; NÃO promover branch à produção.
+
+## Entrega 11 — Robustez da geração OT e Semanal OT (13/12/2026)
+- [x] Corrigida a pré-geração de OT: OS duplicada dentro do mesmo trabalho ou entre trabalhos não é enviada mais de uma vez; tamanho do lote possui limite seguro mesmo para valor inválido.
+- [x] Ajustado contador de OT do relatório semanal: utiliza IDs únicos por semana e exclui OT canceladas.
+- [x] Mantido o fluxo HTML imprimível, com fallback para download se abertura de nova aba estiver bloqueada e revogação do objeto após disponibilização.
+- [x] Criados `tests/sgm_entrega11_relatorio.mjs` (5 casos) e `tests/sgm_entrega11_geracao_ot.mjs` (5 casos), ambos sem conexão com dados institucionais.
+- [ ] Executar CI e comprovar aprovação: nenhum workflow run foi localizado nas consultas realizadas após a criação da rotina.
+- [ ] Teste autenticado de janela de impressão/Salvar como PDF; verificar A4 paisagem, contagens, filtro por equipe/oficina, ausência de OT canceladas.
+- [ ] Preservação histórica da primeira programação e registros de atraso ainda requer implementação de dados persistentes; não considerar concluída.
+- [ ] Sem merge e sem publicação. Nenhuma OS/OT ou tabela foi alterada por esta entrega.
