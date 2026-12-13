@@ -1277,8 +1277,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       info.innerHTML='<div style="font-weight:800;font-size:14px;margin-bottom:5px">Programação semanal · '+
         esc(dt(inicioSemana))+' a '+esc(dt(fimSemana))+'</div>'+
         '<div><b>'+disponiveis.length+' OT</b> sem data futura, na fila permanente <b>A programar</b> · '+
-        '<b>'+propostasNovas.length+'</b> OS agrupadas em propostas de novas OT (somente Banco de OS) · '
-        '<b>'+propostasExistentes.length+'</b> OT existentes com sugestão de data.</div>'+
+        '<b>'+propostasNovas.length+'</b> propostas de novas OT (criação somente pelo Banco de OS) · '+
+        '<b>'+propostasExistentes.length+'</b> OT existentes elegíveis para programação nesta semana.</div>'+
         '<small>O botão abaixo programa apenas OT existentes, sem criar novas OT. Sugestões não são agendamentos confirmados; OT sem data continua em A programar e pode ser arrastada manualmente. '+
         (novasSemOT?novasSemOT+' OS cadastradas recentemente ainda aguardam OT e também podem ser tratadas pelo Banco de OS. ':'')+
         'Não cria OT duplicada para uma OS já vinculada.</small>';
@@ -1339,6 +1339,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     for(const p of previstas) {
       if(!dias.includes(p.dia) || isClosedDay(p.dia))continue;
       if(p.tipo==='existente') {
+        // O lote deve respeitar os mesmos filtros exibidos no Kanban.
+        if((v545Team && p.team!==v545Team) || (v545Office && p.office!==v545Office)) continue;
         const info=itens.get(p.otId);
         if(!info || !Number.isSafeInteger(info.revision)||info.revision<1||otVistas.has(p.otId))continue;
         if(rotasVisiveis.some(r=>r.date>=hoje()&&r.items?.some(it=>it.otId===p.otId)))continue;
@@ -1355,7 +1357,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       return;
     }
     const quebra = String.fromCharCode(10);
-    const msg='Programar OT existentes de '+dt(segunda)+' a '+dt(dias[4])+'?'+quebra+quebra+
+    const escopo = [v545Team, v545Office].filter(Boolean).join(' / ') || 'Todas as equipes e oficinas';
+    const msg='Programar OT existentes de '+dt(segunda)+' a '+dt(dias[4])+' ('+escopo+')?'+quebra+quebra+
       existentes.length+' OT existentes a programar.'+quebra+quebra+
       'A operação GRAVARÁ somente datas de OT já existentes no PostgreSQL institucional; não criará OT. '+
       'As OT já programadas permanecem intactas; as demais pendências continuam em A programar. '+
