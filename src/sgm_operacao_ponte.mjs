@@ -3548,7 +3548,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         ${bloco('2. Formar e programar OT','No Banco de OS, selecione as demandas; gere OT ou vincule a uma compatível. Programe no Kanban.',[[24,'Banco de OS'],[22,'Kanban']])}
         ${bloco('3. Alterar data de atendimento','Use Mudar dia ou arraste a OT no Kanban. Consulte a programação no Calendário.',[[22,'Kanban'],[12,'Calendário']])}
         ${bloco('4. Finalizar OS','Pesquise a OS e abra a ficha. OS vinculada a OT aberta segue a finalização pela OT.',[[25,'Finalizar OS']])}
-        ${bloco('5. Finalizar OT','Abra o submenu Finalizar OT, selecione as OT elegíveis e confirme a data de conclusão.',[[15,'Ordens de trabalho']])}
+        ${bloco('5. Finalizar OT','Abra o submenu Finalizar OT, selecione as OT elegíveis e confirme a data de conclusão.',[['finalizarOT','Finalizar OT']])}
         ${bloco('6. Colaboradores','Utilize Minhas OT ou Agenda diária conforme seu perfil. É possível fixar o SGM na tela inicial do celular.',[[18,'Minhas OT'],[17,'Agenda diária']])}
         ${bloco('7. Programação e PDF','Confira a programação e gere o PDF Semanal OT para enviar às equipes.',[[9,'Semanal OT · PDF']])}
         ${bloco('8. Localização','Consulte OS sem localização e corrija as informações. Se faltar informação indispensável, use o encerramento justificado pela ficha.',[[6,'Sem localização'],[31,'Localidades · edifícios']])}
@@ -3583,6 +3583,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const botao=ev.target.closest?.('[data-sgml-go]');
     if(!botao)return;
     ev.preventDefault();ev.stopImmediatePropagation();
+    if(botao.dataset.sgmlGo==='finalizarOT'){
+      if(!podeConcluirOT()){if(typeof v53Toast==='function')v53Toast('Perfil sem permissão para finalizar OT.');return;}
+      tab=15;cot.pagina=true;render();window.scrollTo(0,0);return;
+    }
     const destino=Number(botao.dataset.sgmlGo);
     if(!Number.isInteger(destino)||!v42CanTab(destino)){
       if(typeof v53Toast==='function')v53Toast('Seu perfil não tem acesso a esta página.');
