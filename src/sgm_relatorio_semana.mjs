@@ -53,7 +53,7 @@ function linhaOS(id, row, ex) {
     + `<td>${esc(row.local || row.unit)}</td><td>${esc(row.service)}</td><td>${esc(desc)}</td><td>${res}</td></tr>`;
 }
 
-export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe = null, oficina = null, ocultarConcluidas = false, geradoEm, liberadoEm, semAprovacao = false }) {
+export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe = null, oficina = null, ocultarConcluidas = true, geradoEm, liberadoEm, semAprovacao = false }) {
   const exec = new Map((execucao ?? []).map(e => [`${e.work_order_id}|${e.os_id}`, e]));
   const feita = (o, id) => exec.get(`${o.work_order_id}|${id}`)?.os_state === 'concluida';
   const osDe = o => (o.os_ids ?? []).filter(id => !(ocultarConcluidas && feita(o, id)));
@@ -82,7 +82,7 @@ export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe =
     }).join('');
     return `<section><h1>SEINFRA/UFG · SGM — ${esc(g.equipe)} · ${esc(g.oficina)}</h1>
       <p class="sub">Programação da semana de ${periodo} · ${totOT} OT · ${totOS} OS${liberadoEm ? ` · execução liberada a partir de ${br(liberadoEm)}` : ''} · emitido em ${esc(geradoEm)}.</p>
-      <p class="sub"><b>Rastreabilidade dos roteiros:</b> ${esc(revisoes)}. O documento corresponde às revisões aprovadas no momento da emissão. Em caso de reprogramação, emita uma nova via.</p>
+      <p class="sub"><b>Rastreabilidade dos roteiros:</b> ${esc(revisoes)}. ${semAprovacao ? 'Programação registrada no PostgreSQL; aprovação dos roteiros dispensada nesta campanha.' : 'O documento corresponde às revisões aprovadas no momento da emissão.'} Em caso de reprogramação, emita uma nova via.</p>
       <p class="sub">Siga a ordem dos dias. Ao executar, anote o resultado e o responsável — a baixa no sistema será feita depois.</p>
       ${corpo}</section>`;
   }).filter((_, i) => grupos[i] && [...grupos[i].dias.values()].some(l => l.some(x => x.ots.some(o => osDe(o).length))));
