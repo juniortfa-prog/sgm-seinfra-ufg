@@ -439,7 +439,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const busca = document.querySelector('#sgmAdmin [data-sgma-busca]'); if (busca && busca.value !== adm.busca) busca.value = adm.busca;
   }
   const marcarMsg = (t, erro = false) => { adm.msg = t; adm.erro = erro; const p = document.getElementById('sgmaMsg'); if (p) { p.textContent = t; p.dataset.erro = String(erro); } };
-  const naAdmin = () => typeof tab !== 'undefined' && tab === 19 && ehGestor();
+  const naAdmin = () => typeof tab !== 'undefined' && (tab === 19 || tab === 31) && ehGestor();
 
   try {
     const adminOriginal = v42AdminView;
