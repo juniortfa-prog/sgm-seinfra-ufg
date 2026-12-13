@@ -1401,7 +1401,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   function decorarCalendarioIntegrado() {
     if(tab!==12) return;
-    const first=(typeof monthlyView==='string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(monthlyView))?monthlyView:inicioDaSemana(hoje());
+    const first=(typeof monthlyView==='string' && /^\d{4}-\d{2}-\d{2}$/.test(monthlyView))?monthlyView:inicioDaSemana(hoje());
     const inicio=inicioDaSemana(first),dias=Array.from({length:49},(_,i)=>deslocarDia(inicio,i));
     const propostas=previsoesCompartilhadas(dias);
     for(const cell of document.querySelectorAll('.monthCell[data-month-day]')) {
