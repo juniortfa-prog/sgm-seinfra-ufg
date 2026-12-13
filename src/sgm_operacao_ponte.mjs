@@ -1263,10 +1263,16 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const info=document.createElement('section');
       info.className='sgm-semana-orientacao';
       info.style.cssText='flex-basis:100%;margin:5px 0 0;padding:12px 14px;background:#e9f5fa;border:1px solid #bddde9;border-radius:9px;color:#194961;font-size:12px;line-height:1.6';
-      const disponiveis=Object.values(sdiRecords).filter(o =>
-        v53OTActiveCount(o)>0 && !['cancelada','concluida'].includes(itens.get(o.id)?.state) &&
-        !rotasVisiveis.some(r=>r.date>=hoje() && r.items?.some(it=>it.otId===o.id))
-      );
+      // Total pendente no mesmo escopo dos filtros usados pelo Kanban.
+      // Não confundir o saldo global com as OT exibidas para a equipe/oficina.
+      const disponiveis=Object.values(sdiRecords).filter(o => {
+        const item=itens.get(o.id);
+        return v53OTActiveCount(o)>0 && item &&
+          !['cancelada','concluida'].includes(item.state) &&
+          (!v545Team || item.team===v545Team) &&
+          (!v545Office || item.office===v545Office) &&
+          !rotasVisiveis.some(r=>r.date>=hoje() && r.items?.some(it=>it.otId===o.id));
+      });
       const propostasNovas=pendentes.filter(p=>p.tipo==='nova');
       const propostasExistentes=pendentes.filter(p=>p.tipo==='existente' && itens.get(p.otId)?.revision > 0);
       const indice=new Map((D.rows||[]).map(r=>[r.id,r]));
