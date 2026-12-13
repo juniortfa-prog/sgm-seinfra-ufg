@@ -1180,8 +1180,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     for (const ot of Object.values(sdiRecords))
       if (itens.get(ot.id)?.state !== 'cancelada')
         for (const id of ot.rows || []) osParaOT.set(id, ot.id);
+    // Uma OT vinculada somente a roteiro PASSADO continua elegível
+    // para reprogramação. Apenas a programação futura bloqueia nova sugestão.
     for (const rota of v42State.routes || [])
-      for (const item of rota.items || []) comRoteiro.add(item.otId);
+      if (rota.date >= agora)
+        for (const item of rota.items || []) comRoteiro.add(item.otId);
     const propostas = [], existentes = new Map(), vistos = new Set();
     for (const job of planoOriginal().all || []) {
       const dia = isoDay(calendarDate(job.start));
@@ -1199,6 +1202,54 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         } else novos.push(os.id);
       }
       for(let i=0;i<novos.length;i+=100) propostas.push({tipo:'nova',dia,team:job.team,office:job.office,building:job.building,osIds:novos.slice(i,i+100)});
+    }
+    // Priorizar saldos de OT anteriores ao invés de criar somente OT novas.
+    // O limite diário é conservador: uma OT adicional por frente produtiva,
+    // sem sobrepor os roteiros oficiais nem as propostas do cálculo.
+    const diasElegiveis = dias.filter(dia => dia >= agora && !isClosedDay(dia));
+    const ocupacao = new Map();
+    const registrarVaga = (dia, team, office) => {
+      const key = dia + '|' + team + '|' + office;
+      ocupacao.set(key, (ocupacao.get(key) || 0) + 1);
+    };
+    for (const rota of v42State.routes || [])
+      if (diasElegiveis.includes(rota.date))
+        for (const item of rota.items || [])
+          registrarVaga(rota.date, rota.team, rota.office);
+    for (const p of [...existentes.values(), ...propostas])
+      registrarVaga(p.dia, p.team, p.office);
+    const hierarquia = row => {
+      const pr = String(row.priority || '').toLowerCase();
+      if (/cr[ií]tica|institucional/.test(pr)) return 0;
+      if (/alta|emerg[eê]ncia/.test(pr)) return 1;
+      if (/m[eé]dia/.test(pr)) return 2;
+      return 3;
+    };
+    const fila = Object.values(sdiRecords).filter(ot => {
+      const info = itens.get(ot.id);
+      return info && !['cancelada','concluida'].includes(info.state) &&
+        !ot.validatedAt && v53OTActiveCount(ot) > 0 && !comRoteiro.has(ot.id) &&
+        !existentes.has(ot.id);
+    }).sort((a,b) => {
+      const osA = (a.rows||[]).map(id=>D.rows.find(r=>r.id===id)).filter(Boolean);
+      const osB = (b.rows||[]).map(id=>D.rows.find(r=>r.id===id)).filter(Boolean);
+      const rank = xs=>Math.min(3,...xs.map(hierarquia));
+      const gut = xs=>Math.max(0,...xs.map(row=>Number(row.gut)||0));
+      return rank(osA)-rank(osB) || gut(osB)-gut(osA) || (a.created||'').localeCompare(b.created||'');
+    });
+    for (const ot of fila) {
+      const info = itens.get(ot.id);
+      for(const dia of diasElegiveis) {
+        const key = dia + '|' + info.team + '|' + info.office;
+        const capacidade = cap(info.team,info.office);
+        const frentes = Math.max(0,Math.min(20,Number(capacidade?.fronts)||0));
+        if (!frentes || (ocupacao.get(key)||0)>=frentes) continue;
+        existentes.set(ot.id,{tipo:'existente',dia,otId:ot.id,
+          team:info.team,office:info.office,building:ot.building,osIds:ot.rows||[],
+          origem:'saldo de OT pendente'});
+        registrarVaga(dia,info.team,info.office);
+        break;
+      }
     }
     return [...existentes.values(),...propostas];
   }
@@ -1362,9 +1413,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       return;
     }
     const osTotal=novas.reduce((n,p)=>n+p.os_ids.length,0);
-    const msg='Gerar programação de '+dt(segunda)+' a '+dt(dias[4])+'?\\n\\n'+
-      novas.length+' OT novas ('+osTotal+' OS ainda sem vínculo)\\n'+
-      existentes.length+' OT existentes a programar.\\n\\n'+
+    const quebra = String.fromCharCode(10);
+    const msg='Gerar programação de '+dt(segunda)+' a '+dt(dias[4])+'?'+quebra+quebra+
+      novas.length+' OT novas ('+osTotal+' OS ainda sem vínculo)'+quebra+
+      existentes.length+' OT existentes a programar.'+quebra+quebra+
       'A operação GRAVARÁ as novas OT e suas datas no PostgreSQL institucional. '+
       'As OT já programadas permanecem intactas; as demais pendências continuam em A programar. '+
       'O Calendário e a impressão usarão somente a programação gravada. Confirmar?';
