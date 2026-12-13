@@ -53,7 +53,7 @@ function linhaOS(id, row, ex) {
     + `<td>${esc(row.local || row.unit)}</td><td>${esc(row.service)}</td><td>${esc(desc)}</td><td>${res}</td></tr>`;
 }
 
-export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe = null, oficina = null, ocultarConcluidas = true, geradoEm, liberadoEm, semAprovacao = false }) {
+export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe = null, oficina = null, ocultarConcluidas = false, geradoEm, liberadoEm, semAprovacao = false }) {
   const exec = new Map((execucao ?? []).map(e => [`${e.work_order_id}|${e.os_id}`, e]));
   const feita = (o, id) => exec.get(`${o.work_order_id}|${id}`)?.os_state === 'concluida';
   const osDe = o => (o.os_ids ?? []).filter(id => !(ocultarConcluidas && feita(o, id)));
