@@ -3220,13 +3220,17 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // V55.79 — Execução: consulta objetiva das OS por situação.
   // Operações de encerramento continuam usando a ficha e as RPC já auditadas.
   const exOs = { q:'', status:'aberta', office:'', team:'', page:0, finalPage:0, finalQ:'', finalTipo:'todos' };
+  let exAbertasCache = { lista:null, ids:new Set() };
   const exEstadoOS = row => {
+    if (exAbertasCache.lista !== bancoOS) exAbertasCache = {
+      lista:bancoOS, ids:new Set(bancoOS.map(x=>x.os_id))
+    };
     const e=encerradas.get(row.id);
     const st=estados.get(row.id)?.os_state;
     if (e?.tipo==='sem_execucao' || st==='cancelada') return 'cancelada';
     if (e?.tipo==='executada' || st==='concluida') return 'concluida';
     // Banco de OS é a fonte oficial de demandas ainda abertas.
-    return bancoOS.some(item=>item.os_id===row.id) ? 'aberta' : 'concluida';
+    return exAbertasCache.ids.has(row.id) ? 'aberta' : 'concluida';
   };
   const exRows = () => D.rows || [];
   const exPaginacao = (items, p, size=80) => {
