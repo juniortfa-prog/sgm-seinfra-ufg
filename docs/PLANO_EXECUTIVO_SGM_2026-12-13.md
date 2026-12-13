@@ -38,3 +38,13 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [x] Estados de OS baseados no Banco oficial de demandas abertas e registros de execução/encerramento, com índice para performance.
 - [ ] Reabertura de OS concluída por execução OT e reabertura administrativa de OT: **ainda não implementadas**. Não disponibilizar gravação sem RPC segura e registro histórico.
 - [ ] Verificar fluxos em navegador e homologar RPC de conclusão antes de uso em lote. Sem writes no PostgreSQL nesta entrega.
+
+## Entrega 4 — Consultas e rankings (13/12/2026)
+- [x] Menus Consultas: Status de OS/OT, Ranking de encerramento, Localidades OS/OT, Resultados gerais.
+- [x] Status: consulta e busca OS/OT, situação aberta/concluída/cancelada, indicadores e ação abrir ficha OS; OT direciona para tela existente de ordens de trabalho.
+- [x] Ranking de encerramento: agrupar OS com baixa registrada por equipe, oficina e identificador do responsável, preservando separados os casos sem execução. Sem deduplicação indevida na soma de encerramentos da ficha + execução via OT.
+- [x] Localidades: ranking de edifícios por totais e abertos de OS e OT, com busca e ordenação por OS/OT.
+- [x] Fonte exclusivamente pacote de operação oficial já disponibilizado ao cliente: D.rows, bancoOS, sdiRecords, encerradas e estados. Não foram criadas tabelas nem alterados registros.
+- [ ] Homologar interface no navegador, conferir contagens e permissões antes da publicação.
+- [ ] Integrar futuramente a auditoria completa dos eventos do PostgreSQL à identificação nominal no ranking de usuário; ausência de usuário permanece explicitamente indicada.
+- [ ] Concluir a reabertura de OT e OS concluídas via OT com RPC transacional e auditoria própria.
