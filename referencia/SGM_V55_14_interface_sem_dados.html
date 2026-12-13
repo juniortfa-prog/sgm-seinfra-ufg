@@ -4038,10 +4038,33 @@ v42State.users=v42State.users||[];window.__sgmV55Ready=true;v55SyncTerritory();
 
 render();
 
-</script><footer class="v33-footer"><div><b>SEINFRA · Universidade Federal de Goiás</b><span>Secretaria de Infraestrutura · Gestão da Manutenção</span></div><div><span>Fonte: exportação do sistema de OS da UFG (base de 09/11/2026) · OS concluídas preservadas no histórico local</span><span>Versão 55.14 · registros de execução salvos neste navegador — exporte o backup periodicamente</span></div></footer><script id="seinfra-v52-enhance">
+</script><footer class="v33-footer"><div><b>SEINFRA · Universidade Federal de Goiás</b><span>Secretaria de Infraestrutura · Gestão da Manutenção</span></div><div><span>Fonte: exportação do sistema de OS da UFG (base de 09/11/2026) · OS concluídas preservadas no histórico local</span><span>Versão 55.14 · registros de execução salvos neste navegador — exporte o backup periodicamente</span></div></footer><style id="sgm-visao-geral-titulos-css">
+/* Visão Geral: identidade de cabeçalho do Resumo do Plano para Diagnóstico e Resultados.
+   Mantém botões de PDF/fonte, sem modificar os cards ou filtros de Resultados. */
+.executive-strip.sgm-vg-title .executive-strip-heading {
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:16px!important;margin-bottom:14px!important;
+}
+.executive-strip.sgm-vg-title .executive-strip-heading>div {min-width:0}
+.executive-strip.sgm-vg-title .eyebrow-dark {
+  display:block!important;font-size:10px!important;font-weight:800!important;
+  color:#2784bf!important;letter-spacing:1.45px!important;
+}
+.executive-strip.sgm-vg-title .executive-strip-heading h2 {
+  font-size:24px!important;line-height:1.2!important;
+  font-weight:760!important;color:#102036!important;
+  letter-spacing:-.2px!important;margin:3px 0 0!important;
+}
+.executive-strip.sgm-vg-title .base-local-chip {flex-shrink:0}
+@media(max-width:700px){
+  .executive-strip.sgm-vg-title .executive-strip-heading {
+    flex-direction:column!important;align-items:flex-start!important;gap:10px!important;
+  }
+}
+</style><script id="seinfra-v52-enhance">
 (function(){
  var PRI={'crítica':'#b53432','alta':'#d9731a','média':'#d9a516','baixa':'#3f8fc0','muito baixa':'#8fb0c6','sem nota':'#b4c0c9'};
- var TITLES={'1':'Diagnóstico geral','11':'Resultados'};
+ var TITLES={'1':'Diagnóstico geral','11':'Resultados da manutenção'};
  function activeTab(){var b=document.querySelector('.nav-secondary button.active[data-tab]');return b?b.dataset.tab:null}
  function enhance(){
   var t=activeTab();
@@ -4590,11 +4613,13 @@ function v52Header(){
 }
 
 /* ---------- faixa de indicadores e título padrão ---------- */
-const FULL=[8,1],COMPACT=[0,23,12,22,9,4,5,13,14];
+const FULL=[8,1,11],COMPACT=[0,23,12,22,9,4,5,13,14];
 function v52Strip(){
   const es=document.querySelector('.executive-strip');if(!es||es.classList.contains('hidden'))return;
   es.classList.toggle('v52-titleonly',!FULL.includes(tab)&&!COMPACT.includes(tab));
-  const h=es.querySelector('h2');if(h)h.textContent=tab===8?'Resumo da manutenção':tabs[tab];
+  es.classList.toggle('sgm-vg-title',FULL.includes(tab));
+  const titles={8:'Resumo da manutenção',1:'Diagnóstico geral',11:'Resultados da manutenção'};
+  const h=es.querySelector('h2');if(h)h.textContent=titles[tab]??tabs[tab];
 }
 
 let busy=false;
