@@ -9,12 +9,14 @@ const host=readFileSync(new URL('../src/sgm_operacao.mjs', import.meta.url),'utf
 const ui=readFileSync(new URL('../src/sgm_relatorio_ui.mjs', import.meta.url),'utf8');
 
 test('V55.78: OT com roteiro passado é elegível, mas OT com data futura fica bloqueada',()=>{
- assert.match(ponte,/if \(rota\.date >= agora\)/);
- assert.match(ponte,/!comRoteiro\.has\(ot\.id\)/);
- assert.match(ponte,/const fila = Object\.values\(sdiRecords\)\.filter/);
- assert.match(ponte,/const hierarquia = row =>/);
- assert.match(ponte,/const capacidade = cap\(info\.team,info\.office\)/);
- assert.match(ponte,/\(ocupacao\.get\(key\)\|\|0\)>=frentes/);
+ assert.match(ponte,/if\(rota\.date>=hojeISO\)comRoteiroFuturo\.add/);
+ assert.match(ponte,/!comRoteiroFuturo\.has\(ot\.id\)/);
+ assert.match(ponte,/const otPendentes=Object\.values\(sdiRecords\)\.filter/);
+ assert.match(ponte,/const priorizar=osIds=>/);
+ assert.match(ponte,/cap\(team,office\)\?\.fronts/);
+ assert.match(ponte,/\(ocupacao\.get\(key\(dia,team,office\)\)\|\|0\)<frentes/);
+ assert.match(ponte,/otPendentes\.sort\(comparar\)\.forEach\(inserir\)/);
+ assert.match(ponte,/propostasNovas\.sort\(comparar\)\.forEach\(inserir\)/);
  assert.match(host,/jaProgramadasFuturo\.has\(p\.workOrderId\)/);
  assert.match(host,/versoesExistentes\.get\(p\.workOrderId\)!==p\.expectedRevision/);
 });
