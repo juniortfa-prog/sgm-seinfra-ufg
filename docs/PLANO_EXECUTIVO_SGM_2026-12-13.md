@@ -205,3 +205,10 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [ ] Validar visualmente Diagnóstico no preview gerado pelo novo commit, incluindo navegação Resumo do plano → Diagnóstico → Resultados.
 - [ ] Divergência de 110 encerradas no resumo estático versus 128 eventos auditados: **pendente de reconciliação da fonte**, sem manipulação artificial de números.
 - [ ] Confirmar testes automatizados e READY do novo deployment. PR #59 permanece draft, sem merge e sem publicação em produção.
+
+## Homologação visual — padronização de títulos da Visão Geral (13/12/2026)
+- [x] Resumo do Plano aprovado como referência de identidade visual do cabeçalho.
+- [x] Diagnóstico e Resultados passam a usar a mesma hierarquia (eyebrow “SEINFRA · CONTROLE DE ATENDIMENTOS”, título destacado e alinhamento das ações à direita).
+- [x] Não foram alterados indicadores, filtros, conteúdo dos Resultados ou registros PostgreSQL. Layout responsivo mantido.
+- [ ] Conferir renderização real das três subabas na nova prévia antes de aprovar todo o menu.
+- [ ] Divergência de 110/128 OS concluídas permanece em apuração, não declarar resolvida.
