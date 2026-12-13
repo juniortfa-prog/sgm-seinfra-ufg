@@ -112,7 +112,9 @@ export function validarBancoOS(payload, campaignId) {
     if (!item || !nonempty(item.os_id) || vistos.has(item.os_id) ||
         !['pendente', 'programada', 'em_execucao', 'nao_executada'].includes(item.progress_state) ||
         (item.work_order_id != null && !nonempty(item.work_order_id)) ||
-        (item.work_order_state != null && !['rascunho', 'programada', 'em_execucao', 'concluida', 'cancelada'].includes(item.work_order_state))) {
+        (item.work_order_state != null && !['rascunho', 'programada', 'em_execucao', 'concluida', 'cancelada'].includes(item.work_order_state)) ||
+        (item.planned_for != null && !datePattern.test(item.planned_for)) ||
+        (item.days_late != null && (!Number.isInteger(item.days_late) || item.days_late < 0))) {
       throw Error('SGM: OS duplicada ou situação inconsistente no Banco de OS');
     }
     vistos.add(item.os_id);
