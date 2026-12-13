@@ -1887,8 +1887,8 @@ const navGroups=[
  {label:'Planejamento',first:0,items:[[0,'Mobilização'],[24,'Banco de OS'],[22,'Kanban'],[12,'Calendário'],[9,'Semanal OT · PDF'],[14,'Viagens'],[6,'Sem localização']]},
  {label:'Execução',first:25,items:[[25,'Finalizar OS'],[26,'Finalizadas OS/OT'],[15,'Ordens de trabalho'],[10,'Acompanhamento'],[20,'Pendências'],[17,'Agenda diária'],[18,'Minhas OT']]},
  {label:'Consultas',first:27,items:[[27,'Status de OS/OT'],[28,'Ranking de encerramento'],[29,'Localidades OS/OT'],[11,'Resultados gerais']]},
- {label:'Cadastramento',first:4,items:[[4,'Profissionais'],[5,'Localidades · edifícios'],[19,'Acessos e administração']]},
- {label:'Manuais',first:21,items:[[21,'Fluxos operacionais'],[16,'Manual geral do sistema']]}
+ {label:'Cadastramento',first:4,items:[[4,'Profissionais'],[31,'Localidades · edifícios'],[19,'Acessos']]},
+ {label:'Manuais',first:30,items:[[30,'Fluxos rápidos'],[16,'Manual geral do sistema']]}
 ].map(g=>({...g,items:g.items.filter(([i])=>v42CanTab(i))})).filter(g=>g.items.length).map(g=>({...g,first:g.items[0][0]}));
 const navGroup=navGroups.find(g=>g.items.some(([i])=>i===tab))||navGroups[0];
 navEl.innerHTML=`<div class="nav-primary" aria-label="Etapas da gestão">${navGroups.map(g=>`<button type="button" data-tab="${g.first}" class="${g===navGroup?'active':''}" ${g===navGroup?'aria-current="true"':''}>${V35_NAV_ICONS[g.label]||''}<span>${esc(g.label)}</span><small>${g.items.length} ${g.items.length===1?'página':'páginas'}</small></button>`).join('')}</div>`+
