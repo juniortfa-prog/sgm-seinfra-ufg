@@ -209,6 +209,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
   let planoPorOS = new Map();       // V55.58: os_id -> dia programado
   let estados = new Map();          // os_id -> estado de execução vindo do banco
+  let rankingOficial = { registros:[], erro:'Ranking ainda não carregado.' };
   let lotePendente = null, ultimoLote = null, transicaoPendente = null, ultimaTransicao = null;
   let aviso = 'Arraste a OT para um dia útil a partir do início. Sem roteiro no dia, ele é criado (gestor ou supervisor). Roteiro aprovado: use “Reabrir para ajuste”. Tudo é gravado no banco.';
   const canonical = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -1595,6 +1596,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const x = dados(pacote);
     sdiRecords = x.records;
     estados = x.exec;
+    rankingOficial = pacote.ranking && typeof pacote.ranking==='object'
+      ? pacote.ranking : {registros:[],erro:'Ranking auditado não disponível neste pacote.'};
     // V55.53: OS encerradas pela ficha (lista do banco).
     for (const id of encerradas.keys()) if (typeof execution === 'object') delete execution[id];
     encerradas = new Map((pacote.encerradas || []).filter(e => e && typeof e.os_id === 'string').map(e => [e.os_id, e]));
@@ -3438,30 +3441,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       </div></section>`;
   }
   function csRankingDados() {
-    const rowsById = new Map((D.rows||[]).map(r=>[r.id,r]));
-    const eventos = new Map();
-    // Encerramentos pela ficha, com usuário e data da gravação.
-    for(const [id,e] of encerradas) {
-      const row=rowsById.get(id);
-      if(!row || !e || !['executada','sem_execucao'].includes(e.tipo)) continue;
-      eventos.set(id,{
-        id, team:row.team||'Sem equipe',office:row.office||'Sem oficina',
-        usuario:e.por||e.encerrado_por||'Não identificado',
-        tipo:e.tipo
-      });
-    }
-    // Conclusões oficiais da execução em OT. Não somar duas vezes a mesma OS.
-    for(const [id,e] of estados){
-      if(!e || e.os_state!=='concluida'||eventos.has(id))continue;
-      const row=rowsById.get(id);
-      if(!row)continue;
-      eventos.set(id,{
-        id,team:row.team||'Sem equipe',office:row.office||'Sem oficina',
-        usuario:e.closed_by_label||e.closed_by||'Não identificado',
-        tipo:'concluida'
-      });
-    }
-    return [...eventos.values()];
+    // A auditoria no PostgreSQL é a fonte da verdade. Não inferir o usuário
+    // pelos dados temporários do Calendário, nem misturar históricos reabertos.
+    return (rankingOficial.registros||[]).map(e=>({
+      id:e.os_id, team:e.equipe||'Sem equipe', office:e.oficina||'Sem oficina',
+      usuario:e.usuario||'Não identificado', tipo:e.resultado
+    }));
   }
   function csRankingView() {
     const eventos=csRankingDados();
@@ -3479,13 +3464,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const total=eventos.filter(x=>x.tipo!=='sem_execucao').length;
     return `<section id="sgmConsultas" class="panel" style="padding:18px">
       <h2>Ranking de encerramento</h2>
-      <p class="sub">Contagem de OS com registro de conclusão ou encerramento no pacote operacional. Registros sem identificação do responsável são agrupados como Não identificado; não atribuímos encerramentos a usuários por inferência.</p>
+      <p class="sub">Dados da auditoria oficial no PostgreSQL. Cada OS encerrada conta uma vez; reaberturas não entram no ranking atual.</p>
+      ${rankingOficial.erro?'<p role="alert" style="color:#a63636">'+h(rankingOficial.erro)+'</p>':''}
       <div class="sgma-kpis"><div class="sgma-kpi"><span>OS CONCLUÍDAS</span><b>${total}</b></div>
         <div class="sgma-kpi"><span>SEM EXECUÇÃO</span><b>${eventos.length-total}</b></div>
         <div class="sgma-kpi"><span>GRUPOS</span><b>${ordered.length}</b></div></div>
       <label>Ranking por <select data-sgcs-rank>${[['equipe','Equipe'],['oficina','Oficina'],['usuario','Usuário responsável']].map(([v,t])=>`<option value="${v}" ${cs.ranking===v?'selected':''}>${t}</option>`).join('')}</select></label>
       ${csTable(['Posição',cs.ranking==='usuario'?'Responsável':cs.ranking==='oficina'?'Oficina':'Equipe','Concluídas','Sem execução','Total'],body)}
-      <small>Fonte: registros de execução e encerramentos disponíveis no pacote. A auditoria completa de todos os eventos será integrada posteriormente.</small>
+      <small>Fonte: eventos de encerramento auditados, com identidade do responsável pela gravação. OS encerradas sem execução contabilizadas separadamente.</small>
       </section>`;
   }
   function csLocaisView() {
