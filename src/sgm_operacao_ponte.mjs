@@ -3478,7 +3478,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const csRenderAnterior=render;
   render=function(...args){
     if(![27,28,29].includes(tab))return csRenderAnterior.apply(this,args);
-    const t=tab;tab=3;
+    const t=tab;tab=11;
     const resultado=csRenderAnterior.apply(this,args);
     tab=t;
     const content=document.getElementById('content');
