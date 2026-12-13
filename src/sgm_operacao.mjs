@@ -7,7 +7,7 @@ import { documentoV55, rolesV55 } from './sgm_v55_boot.mjs';
 import { estiloInterfaceV55 } from './sgm_estilo_v55.mjs';
 import { consultarParametros, definirInicioServico } from './sgm_parametros.mjs';
 import { injetarPonteOperacao } from './sgm_operacao_ponte.mjs';
-import { carregarOperacao, concluirOts, encerrarOsFicha, reabrirOsFicha, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
+import { carregarOperacao, vincularOsOtExistente, concluirOts, encerrarOsFicha, reabrirOsFicha, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
 import { conectarBotaoLoteOriginalV557 } from './sgm_estados_operacionais_v557.mjs';
 import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
 import { situacaoAcesso, precisaTrocarSenha } from './sgm_acesso.mjs';
@@ -167,7 +167,7 @@ function abrirLinkExterno(url) {
   avisar(`O navegador bloqueou a aba do ${d.nome}. Permita pop-ups para este site e clique de novo.`, true);
 }
 
-const GRAVACOES = { SGM_OP_GERAR_SEMANA: 'programacao-semana', SGM_OP_APROVAR_SEMANA: 'aprovacao-semana', SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban',
+const GRAVACOES = { SGM_OP_GERAR_SEMANA: 'programacao-semana', SGM_OP_APROVAR_SEMANA: 'aprovacao-semana', SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban', SGM_OP_VINCULAR_OT: 'kanban',
   SGM_OP_LOTE_OS: 'lote', SGM_OP_TRANSICAO: 'transicao', SGM_OP_CONCLUIR_OTS: 'concluir',
   SGM_OP_ENCERRAR_OS: 'encerrar', SGM_OP_REABRIR_OS: 'encerrar' };
 // V55.62 — o iframe isolado não consegue sobrepor o cabeçalho do host.
@@ -389,6 +389,14 @@ window.addEventListener('message', ev => {
       return 'Programação da semana registrada: '+criadas+' novas OT e '+movidas+
         ' OT existentes. Confira no Kanban e no Calendário; a impressão utiliza as datas oficiais.';
     }, 'programacao-semana');
+  } else if (m.type === 'SGM_OP_VINCULAR_OT') {
+    void executar('Vinculando OS à OT existente no banco…', async () => {
+      if (s.role !== 'gestor') throw Error('Somente o Gestor pode vincular OS a uma OT.');
+      const r = await vincularOsOtExistente(client,s.campaignId,{
+        workOrderId:m.workOrderId,osIds:m.osIds,expectedRevision:m.expectedRevision,
+      });
+      return r.linked+' OS vinculada(s) à OT existente. Nenhuma nova OT foi criada. Consulte o Banco de OS e o Kanban.';
+    },'kanban');
   } else if (m.type === 'SGM_OP_GERAR_OT') {
     void executar('Gravando as OT no banco…', async () => {
       if (s.role !== 'gestor') throw Error('Somente o gestor gera OT.');

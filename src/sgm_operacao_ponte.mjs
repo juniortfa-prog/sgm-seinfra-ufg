@@ -204,7 +204,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   let bancoOS = [];
   let rotasOficiais = [];
   const bancoSelecao = new Set();
-  const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0, novas: false };
+  let bancoOTDestino = '';
+  const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0, novas: false, situacao: '' };
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
   let planoPorOS = new Map();       // V55.58: os_id -> dia programado
   let estados = new Map();          // os_id -> estado de execução vindo do banco
@@ -2703,6 +2704,25 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // o Kanban permanece responsável pela programação por arrastar e soltar.
   const bancoOptions = (valores, atual, rotulo) => `<option value="">Todas as ${rotulo}</option>` +
     [...new Set(valores.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(v=>`<option value="${h(v)}" ${v===atual?'selected':''}>${h(v)}</option>`).join('');
+  // OS atrasada: ainda aberta, com atendimento programado antes de hoje.
+  // OS antiga sem data de atendimento não possui prazo automaticamente inferido.
+  const bancoDataProgramada = item => planoPorOS.get(item.os_id) || '';
+  // Pendência de reprogramação: OS ainda aberta, vinculada a OT cujo
+  // atendimento previsto ficou em semana já encerrada. Não usar a data
+  // de abertura da OS, pois ela confundia passivo histórico com atraso.
+  const bancoInicioSemanaOperacional = () => {
+    const base=inicioDaSemana(hoje());
+    // Durante o fim de semana, a semana de segunda a sexta já terminou.
+    return [deslocarDia(base,5),deslocarDia(base,6)].includes(hoje())
+      ? deslocarDia(base,7) : base;
+  };
+  const bancoPendenteAnterior = ({item}) => {
+    const data=bancoDataProgramada(item);
+    return Boolean(item.work_order_id && data && data < bancoInicioSemanaOperacional());
+  };
+  const bancoEmAtraso = item => Boolean(bancoDataProgramada(item) && bancoDataProgramada(item) < hoje());
+  const bancoSituacao = item => bancoEmAtraso(item) ? 'atrasadas' :
+    !item.work_order_id ? 'sem_ot' : bancoDataProgramada(item) ? 'programadas' : 'sem_data';
   function bancoFiltradas() {
     const indice = new Map((D.rows || []).map(r => [r.id, r]));
     const busca = canonical(bancoFiltros.q);
@@ -2712,6 +2732,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         (!bancoFiltros.building || (row.building || row.unit || row.local) === bancoFiltros.building) &&
         (!bancoFiltros.office || row.office === bancoFiltros.office) &&
         (!bancoFiltros.novas || (row.sgmNova === true && !item.work_order_id)) &&
+        (!bancoFiltros.situacao || (bancoFiltros.situacao==='anteriores' ? bancoPendenteAnterior({item,row}) : bancoSituacao(item) === bancoFiltros.situacao)) &&
         (!busca || canonical([row.id,row.req,row.service,row.desc,row.building,row.unit,row.local,row.site,row.office,row.team,item.work_order_title].join(' ')).includes(busca))
       );
   }
@@ -2749,6 +2770,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const disponiveis = filtrados.filter(x => !x.item.work_order_id);
     const vinculadas = filtrados.filter(x => !!x.item.work_order_id);
     const novasAguardando = registros.filter(x => x.row.sgmNova === true && !x.item.work_order_id);
+    const atrasadas = registros.filter(x => bancoEmAtraso(x.item));
+    const anteriores = registros.filter(bancoPendenteAnterior);
     const pageSize = 80, pages = Math.max(1,Math.ceil(filtrados.length/pageSize));
     bancoFiltros.page = Math.min(bancoFiltros.page,pages-1);
     const pagina = filtrados.slice(bancoFiltros.page*pageSize,(bancoFiltros.page+1)*pageSize);
@@ -2759,11 +2782,31 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       canonical(r.office) === canonical(grupo?.office) && r.team === grupo?.team);
     const podeGerar = ehGestor() && selecionadas.length > 0 && selecionadas.length <= 100 &&
       grupoCompativel && ['Equipe 1','Equipe 2'].includes(grupo?.team);
+    // OT compatível: mesma equipe/oficina/prédio, não executada e com capacidade.
+    const destinos = grupoCompativel && grupo ? Object.values(sdiRecords).filter(ot => {
+      const item = itens.get(ot.id);
+      return item && ['rascunho','programada'].includes(item.state) &&
+        !ot.validatedAt && !item.checkedAt && !item.finalizedAt &&
+        canonical(ot.team)===canonical(grupo.team) &&
+        canonical(ot.office)===canonical(grupo.office) &&
+        canonical(ot.building || ot.site)===canonical(grupo.building || grupo.unit || grupo.local) &&
+        (ot.rows||[]).length+selecionadas.length<=100;
+    }) : [];
+    const otMesmoGrupo = grupoCompativel && grupo ? Object.values(sdiRecords).filter(ot =>
+      canonical(ot.team)===canonical(grupo.team) &&
+      canonical(ot.office)===canonical(grupo.office) &&
+      canonical(ot.building||ot.site)===canonical(grupo.building||grupo.unit||grupo.local)) : [];
+    if (!destinos.some(x=>x.id===bancoOTDestino)) bancoOTDestino='';
     const todasMarcadas = disponiveis.length > 0 && disponiveis.every(({item}) => bancoSelecao.has(item.os_id));
     const parcialmenteMarcadas = !todasMarcadas && disponiveis.some(({item}) => bancoSelecao.has(item.os_id));
     const linha = ({item,row}) => {
       const linked = !!item.work_order_id;
       const local = row.building || row.unit || row.local || 'Local não identificado';
+      const dataProgramada = bancoDataProgramada(item);
+      const etiquetaPrazo = bancoEmAtraso(item)
+        ? `<span class="sgmb-selo atrasada">Atendimento vencido · ${h(dt(dataProgramada))}</span>`
+        : dataProgramada ? `<small>Programada para ${h(dt(dataProgramada))}</small>`
+        : '<small>Sem data de execução definida</small>';
       const status = linked
         ? `<span class="sgmb-selo vinculado">Vinculada · ${h(curto('OT',item.work_order_id))}</span><small>${h(item.work_order_title || 'OT existente')} · ${h(item.work_order_state || '')}</small>`
         : `<span class="sgmb-selo livre">Disponível para nova OT</span>`;
@@ -2774,14 +2817,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         <td>${h(row.office || 'Oficina não identificada')}<small>${h(row.team || 'Equipe a definir')}</small></td>
         <td>${h(row.service || 'Serviço não classificado')}<small>${h(row.desc || row.local || '')}</small></td>
         <td>${row.gut == null?'—':h(row.gut)} <small>${h(row.hierarchy || row.priority || '')}</small></td>
-        <td>${status}</td>
+        <td>${status}${etiquetaPrazo}</td>
       </tr>`;
     };
     return `<style>
       #content .sgmb-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:0 0 14px}
       #content .sgmb-head h2{margin:2px 0 4px;font-size:25px;color:#163b56}
       #content .sgmb-head p{margin:0;color:#60788c;font-size:13px;max-width:820px}
-      #content .sgmb-kpis{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:10px;margin:12px 0}
+      #content .sgmb-kpis{display:grid;grid-template-columns:repeat(3,minmax(170px,1fr));gap:10px;margin:12px 0}
       #content .sgmb-kpi{background:#fff;border:1px solid #d9e5ee;border-radius:10px;padding:12px 14px}
       #content .sgmb-kpi b{display:block;font-size:25px;color:#075f95}
       #content .sgmb-kpi span{font-size:11px;color:#60788c}
@@ -2799,6 +2842,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #content .sgmb-selo.livre{background:#e7f5ed;color:#176b43}
       #content .sgmb-selo.vinculado{background:#fff2dc;color:#87550b}
       #content .sgmb-selo.nova{background:#d5f7e4;color:#0b6838;margin-left:7px;border:1px solid #9bdcb8}
+      #content .sgmb-selo.atrasada{display:block;width:max-content;margin-top:5px;background:#fff0e9;color:#a33613}
+      #content .sgmb-kpi.sgmb-atrasadas{background:#fff5f0;border-color:#eab7a2;cursor:pointer;text-align:left}
+      #content .sgmb-kpi.sgmb-atrasadas.ativo{box-shadow:0 0 0 2px #c45027 inset}
+      #content .sgmb-kpi.sgmb-atrasadas b{color:#b53e20}
+      #content .sgmb-kpi.sgmb-anteriores{background:#fffaf0;border-color:#efd49c;cursor:pointer;text-align:left}
+      #content .sgmb-kpi.sgmb-anteriores.ativo{box-shadow:0 0 0 2px #a57111 inset}
+      #content .sgmb-kpi.sgmb-anteriores b{color:#94650d}
       #content .sgmb-kpi.sgmb-novas{border:1px solid #a4dbc0;background:#effaf4;cursor:pointer;text-align:left}
       #content .sgmb-kpi.sgmb-novas:focus-visible{outline:3px solid #0f8b55;outline-offset:2px}
       #content .sgmb-kpi.sgmb-novas.ativo{box-shadow:0 0 0 2px #0f8b55 inset}
@@ -2811,13 +2861,15 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       @media(max-width:700px){#content .sgmb-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#content .sgmb-head h2{font-size:21px}}
     </style>
     <section class="sgmb-head"><div><span class="sectionlabel">GESTÃO OPERACIONAL</span><h2>Banco de OS</h2>
-      <p>Consulte todas as demandas ainda não concluídas. Filtre por localidade, prédio e oficina; selecione OS disponíveis e gere uma OT. A programação da data acontece exclusivamente no Kanban.</p></div></section>
+      <p>Consulte OS ainda não concluídas, inclusive programadas no Kanban. Atendimento vencido = programação anterior a hoje ainda aberta. Pendências anteriores = OS ainda abertas cuja programação permanece registrada em semana passada. OS antigas sem programação continuam no Banco, mas não são classificadas como atendimento vencido. Uma OS vinculada não pode gerar outra OT.</p></div></section>
     <div class="sgmb-kpis">
       <div class="sgmb-kpi"><b>${bancoOS.length}</b><span>OS abertas no Banco</span></div>
       <div class="sgmb-kpi"><b>${registros.filter(x=>!x.item.work_order_id).length}</b><span>OS disponíveis para gerar OT</span></div>
       <div class="sgmb-kpi"><b>${registros.filter(x=>!!x.item.work_order_id).length}</b><span>OS já vinculadas a OT</span></div>
+      <button type="button" class="sgmb-kpi sgmb-atrasadas ${bancoFiltros.situacao==='atrasadas'?'ativo':''}" data-sgmb-only-overdue aria-pressed="${bancoFiltros.situacao==='atrasadas'?'true':'false'}" title="Filtrar OS abertas com atendimento programado antes de hoje"><b>${atrasadas.length}</b><span>OS com atendimento vencido · clique para filtrar</span></button>
+      <button type="button" class="sgmb-kpi sgmb-anteriores ${bancoFiltros.situacao==='anteriores'?'ativo':''}" data-sgmb-only-older aria-pressed="${bancoFiltros.situacao==='anteriores'?'true':'false'}" title="OS não concluídas com programação em semana anterior"><b>${anteriores.length}</b><span>OS programadas em semanas anteriores e não concluídas · clique para filtrar</span></button>
       <div class="sgmb-kpi"><b>${bancoSelecao.size}</b><span>OS selecionadas</span></div>
-      <button type="button" class="sgmb-kpi sgmb-novas ${bancoFiltros.novas?'ativo':''}" data-sgmb-only-new aria-pressed="${bancoFiltros.novas?'true':'false'}" title="Filtrar apenas OS novas aguardando sua primeira OT">
+      <button type="button" class="sgmb-kpi sgmb-novas ${bancoFiltros.novas?'ativo':''}" data-sgmb-only-new aria-pressed="${bancoFiltros.novas?'true':'false'}" ${!novasAguardando.length&&!bancoFiltros.novas?'disabled':''} title="Filtrar apenas OS novas aguardando sua primeira OT">
         <b>${novasAguardando.length}</b><span>Novas OS aguardando OT · clique para filtrar</span>
       </button>
     </div>
@@ -2825,13 +2877,22 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <label>Localidade<select data-sgmb-filter="site">${bancoOptions(sites,bancoFiltros.site,'localidades')}</select></label>
       <label>Prédio / edificação<select data-sgmb-filter="building">${bancoOptions(buildings,bancoFiltros.building,'prédios')}</select></label>
       <label>Oficina<select data-sgmb-filter="office">${bancoOptions(offices,bancoFiltros.office,'oficinas')}</select></label>
+      <label>Situação<select data-sgmb-filter="situacao"><option value="" ${!bancoFiltros.situacao?'selected':''}>Todas as situações</option><option value="atrasadas" ${bancoFiltros.situacao==='atrasadas'?'selected':''}>Atendimento vencido</option><option value="anteriores" ${bancoFiltros.situacao==='anteriores'?'selected':''}>Programadas em semanas anteriores, não concluídas</option><option value="sem_ot" ${bancoFiltros.situacao==='sem_ot'?'selected':''}>Sem OT vinculada</option><option value="programadas" ${bancoFiltros.situacao==='programadas'?'selected':''}>Programadas, ainda abertas</option><option value="sem_data" ${bancoFiltros.situacao==='sem_data'?'selected':''}>OT sem data de execução</option></select></label>
       <label>Pesquisar OS / serviço<input type="search" data-sgmb-filter="q" value="${h(bancoFiltros.q)}" placeholder="Número da OS, serviço ou descrição"></label>
-      <button class="secondary" type="button" data-sgmb-clear>Limpar filtros${bancoFiltros.novas?' (inclui NOVAS)':''}</button>
+      <button class="secondary" type="button" data-sgmb-clear>Limpar filtros${bancoFiltros.novas?' (NOVAS ativo)':''}</button>
     </div>
+    ${bancoFiltros.novas ? '<div role="status" style="padding:10px 12px;border:1px solid #7ebd99;background:#eaf7ef;border-radius:7px;color:#175637;font-weight:700">Filtro NOVAS ativo: somente OS recém-cadastradas sem OT. Para ver as demais, clique em Limpar filtros.</div>' : ''}
     <div class="sgmb-gerar">
       <button class="action" type="button" data-sgmb-gerar ${podeGerar?'':'disabled'}>＋ Gerar nova OT (${bancoSelecao.size})</button>
       <span class="sgmb-muted">${selecionadas.length ? (grupoCompativel ? `${selecionadas.length} OS selecionadas · ${h(grupo?.office)} · ${h(grupo?.building || grupo?.unit || grupo?.local)}` : 'Selecione OS de um mesmo prédio, oficina e equipe.') : 'Selecione uma ou mais OS disponíveis do mesmo prédio e oficina.'}</span>
-      <span class="sgmb-muted" style="color:#9a5208;font-weight:700">Atenção: gerar a OT grava o vínculo das OS no banco oficial da SEINFRA.</span>
+      <div class="sgmb-vinculo" style="width:100%;padding:12px;background:#fff;border:1px solid #cbdfea;border-radius:8px">
+        <b style="display:block;color:#17415b;margin-bottom:6px">Adicionar OS a uma OT já existente</b>
+        ${!selecionadas.length?'<small>Marque uma ou mais OS disponíveis na tabela. Aparecerão apenas OT do mesmo prédio, equipe e oficina.</small>':
+        !grupoCompativel?'<small>Selecione OS de um único prédio, equipe e oficina.</small>':
+        !destinos.length?`<div style="background:#fff6e8;border:1px solid #eacb91;border-radius:6px;padding:9px;color:#81500d">Nenhuma OT aberta e compatível para ${h(grupo.building||grupo.unit||grupo.local)} · ${h(grupo.team)} · ${h(grupo.office)}. ${otMesmoGrupo.length?otMesmoGrupo.length+' OT deste grupo estão encerradas, canceladas ou em execução. ':''}Use <b>Gerar nova OT (${selecionadas.length})</b> acima, sem criar vínculo duplicado.</div>`:
+        `<label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>OT de destino:</b><select data-sgmb-existing-ot style="flex:1;min-width:250px;max-width:530px;min-height:36px"><option value="">Escolha a OT a complementar</option>${destinos.map(ot=>`<option value="${h(ot.id)}" ${bancoOTDestino===ot.id?'selected':''}>${h(curto('OT',ot.id))} · ${h(ot.title||ot.building)} · ${ot.rows?.length||0} OS · ${h(itens.get(ot.id)?.state||'')}</option>`).join('')}</select><button class="action" type="button" data-sgmb-vincular ${podeGerar && bancoOTDestino?'':'disabled'}>Adicionar ${selecionadas.length} OS à OT</button></label>`}
+      </div>
+      <span class="sgmb-muted" style="color:#9a5208;font-weight:700">Os comandos criam vínculos no PostgreSQL. Vincular a OT existente não cria outra OT. Exige mesmo prédio, equipe e oficina.</span>
       ${!ehGestor()?'<span class="sgmb-muted">Somente o Gestor pode gerar novas OTs.</span>':''}
       ${selecionadas.length && !['Equipe 1','Equipe 2'].includes(grupo?.team)?'<span class="sgmb-muted">A equipe do prédio precisa estar definida antes de gerar a OT.</span>':''}
     </div>
@@ -3017,13 +3078,58 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     // Checkboxes (inclusive cabeçalho): o evento change processa a seleção.
     const checkbox = ev.target.closest?.('[data-sgmb-select],[data-sgmb-select-filtered]');
     if (checkbox) { ev.stopImmediatePropagation(); return; }
+    const somenteAnteriores = ev.target.closest?.('[data-sgmb-only-older]');
+    if (somenteAnteriores) {
+      ev.preventDefault();ev.stopImmediatePropagation();
+      bancoFiltros.situacao=bancoFiltros.situacao==='anteriores'?'':'anteriores';
+      bancoFiltros.novas=false;
+      bancoFiltros.page=0;bancoSelecao.clear();renderBancoOS();return;
+    }
+    const somenteAtrasadas = ev.target.closest?.('[data-sgmb-only-overdue]');
+    if (somenteAtrasadas) {
+      ev.preventDefault();ev.stopImmediatePropagation();
+      bancoFiltros.situacao=bancoFiltros.situacao==='atrasadas'?'':'atrasadas';
+      bancoFiltros.novas=false;
+      bancoFiltros.page=0;bancoSelecao.clear();renderBancoOS();return;
+    }
     const somenteNovas = ev.target.closest?.('[data-sgmb-only-new]');
     if (somenteNovas) {
       ev.preventDefault();ev.stopImmediatePropagation();
       bancoFiltros.novas=!bancoFiltros.novas;
+      if(bancoFiltros.novas) bancoFiltros.situacao='';
       bancoFiltros.page=0;
       bancoSelecao.clear();
       renderBancoOS();
+      return;
+    }
+    const vincular = ev.target.closest?.('[data-sgmb-vincular]');
+    if (vincular) {
+      ev.preventDefault();ev.stopImmediatePropagation();
+      const indice = new Map((D.rows||[]).map(row=>[row.id,row]));
+      const selecionadas=[...bancoSelecao].map(id=>indice.get(id)).filter(Boolean);
+      const ot=sdiRecords[bancoOTDestino];
+      const info=ot && itens.get(ot.id);
+      const grupo=selecionadas[0];
+      const compativeis=selecionadas.length>0 && selecionadas.length<=100 &&
+        grupo && selecionadas.every(row=>bancoGrupo(row)===bancoGrupo(grupo));
+      if(!ehGestor() || !compativeis || !ot || !info ||
+         !['rascunho','programada'].includes(info.state) ||
+         !Number.isSafeInteger(info.revision) || info.revision<1 ||
+         canonical(ot.team)!==canonical(grupo.team) ||
+         canonical(ot.office)!==canonical(grupo.office) ||
+         canonical(ot.building||ot.site)!==canonical(grupo.building||grupo.unit||grupo.local) ||
+         (ot.rows||[]).length+selecionadas.length>100) {
+        informar('OT incompatível ou alterada. Atualize a página e selecione uma OT do mesmo prédio, equipe e oficina.',{erro:true});
+        return;
+      }
+      const osIds=selecionadas.map(row=>row.id);
+      const pergunta='Vincular '+osIds.length+' OS à OT existente '+curto('OT',ot.id)+'?'+
+        '\\n\\nEquipe: '+ot.team+' · Oficina: '+ot.office+' · Local: '+ot.building+
+        '\\nNão será criada outra OT. A operação atualiza o vínculo no PostgreSQL.';
+      const ok=typeof uiConfirm==='function'?await uiConfirm(pergunta):confirm(pergunta);
+      if(!ok||pendente||tab!==24)return;
+      pendente=true;informar('Vinculando OS à OT existente…',{processando:true});
+      enviar({type:'SGM_OP_VINCULAR_OT',workOrderId:ot.id,osIds,expectedRevision:info.revision});
       return;
     }
     const gerar = ev.target.closest?.('[data-sgmb-gerar]');
@@ -3055,7 +3161,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     // SELECT: nunca redesenhar no clique/abertura, somente no evento change.
     const limpar = ev.target.closest?.('[data-sgmb-clear]');
-    if (limpar) { ev.preventDefault(); ev.stopImmediatePropagation(); Object.assign(bancoFiltros,{site:'',building:'',office:'',q:'',page:0,novas:false}); renderBancoOS(); return; }
+    if (limpar) { ev.preventDefault(); ev.stopImmediatePropagation(); Object.assign(bancoFiltros,{site:'',building:'',office:'',q:'',page:0,novas:false,situacao:''}); renderBancoOS(); return; }
     const pagina = ev.target.closest?.('[data-sgmb-page]');
     if (pagina) { ev.preventDefault(); ev.stopImmediatePropagation(); bancoFiltros.page = Math.max(0,bancoFiltros.page + Number(pagina.dataset.sgmbPage)); renderBancoOS(); }
   }, true);
@@ -3067,6 +3173,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     renderBancoOS();
   });
   document.addEventListener('change', ev => {
+    const destino = ev.target.closest?.('[data-sgmb-existing-ot]');
+    if (destino) { ev.stopImmediatePropagation(); bancoOTDestino=destino.value;renderBancoOS();return; }
     const filtro = ev.target.closest?.('[data-sgmb-filter]');
     if (filtro) {
       ev.stopImmediatePropagation();
