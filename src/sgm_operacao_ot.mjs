@@ -115,6 +115,21 @@ export async function reabrirOsFicha(client, campaignId, { osId, motivo }) {
   return data;
 }
 
+// V55.82 — reversão administrativa autenticada (gestor, revisão e auditoria no PostgreSQL).
+export async function reabrirFinalizada(client, campaignId, { entity, id, motivo, revision, requestId }) {
+  const m=String(motivo??'').trim();
+  if(!UUID.test(campaignId??'') || !['OS','OT'].includes(entity) || typeof id!=='string' ||
+     id.length<1 || id.length>120 || (entity==='OT'&&!UUID.test(id)) ||
+     m.length<5 || m.length>500 || !Number.isSafeInteger(revision) || revision<1 ||
+     !UUID.test(requestId??'')) throw Error('Dados da reabertura inválidos.');
+  const {data,error}=await client.rpc('sgm_reabrir_finalizada',{
+    p_campaign_id:campaignId,p_entity:entity,p_entity_id:id,p_motivo:m,
+    p_expected_revision:revision,p_request_id:requestId
+  });
+  if(error)throw mensagemDoBanco(error,'Não foi possível reabrir o registro.');
+  return data;
+}
+
 export async function transicionarOT(client, campaignId, transicao) {
   return transicionarOTLocal(client, campaignId, transicao);
 }
