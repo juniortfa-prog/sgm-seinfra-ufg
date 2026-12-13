@@ -204,6 +204,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   let bancoOS = [];
   let rotasOficiais = [];
   const bancoSelecao = new Set();
+  let bancoOTDestino = '';
   const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0, novas: false, situacao: '' };
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
   let planoPorOS = new Map();       // V55.58: os_id -> dia programado
@@ -2767,6 +2768,17 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       canonical(r.office) === canonical(grupo?.office) && r.team === grupo?.team);
     const podeGerar = ehGestor() && selecionadas.length > 0 && selecionadas.length <= 100 &&
       grupoCompativel && ['Equipe 1','Equipe 2'].includes(grupo?.team);
+    // OT compatível: mesma equipe/oficina/prédio, não executada e com capacidade.
+    const destinos = grupoCompativel && grupo ? Object.values(sdiRecords).filter(ot => {
+      const item = itens.get(ot.id);
+      return item && ['rascunho','programada'].includes(item.state) &&
+        !ot.validatedAt && !item.checkedAt && !item.finalizedAt &&
+        canonical(ot.team)===canonical(grupo.team) &&
+        canonical(ot.office)===canonical(grupo.office) &&
+        canonical(ot.building || ot.site)===canonical(grupo.building || grupo.unit || grupo.local) &&
+        (ot.rows||[]).length+selecionadas.length<=100;
+    }) : [];
+    if (!destinos.some(x=>x.id===bancoOTDestino)) bancoOTDestino='';
     const todasMarcadas = disponiveis.length > 0 && disponiveis.every(({item}) => bancoSelecao.has(item.os_id));
     const parcialmenteMarcadas = !todasMarcadas && disponiveis.some(({item}) => bancoSelecao.has(item.os_id));
     const linha = ({item,row}) => {
@@ -2850,7 +2862,15 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     <div class="sgmb-gerar">
       <button class="action" type="button" data-sgmb-gerar ${podeGerar?'':'disabled'}>＋ Gerar nova OT (${bancoSelecao.size})</button>
       <span class="sgmb-muted">${selecionadas.length ? (grupoCompativel ? `${selecionadas.length} OS selecionadas · ${h(grupo?.office)} · ${h(grupo?.building || grupo?.unit || grupo?.local)}` : 'Selecione OS de um mesmo prédio, oficina e equipe.') : 'Selecione uma ou mais OS disponíveis do mesmo prédio e oficina.'}</span>
-      <span class="sgmb-muted" style="color:#9a5208;font-weight:700">Atenção: gerar a OT grava o vínculo das OS no banco oficial da SEINFRA.</span>
+      <label class="sgmb-muted" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        Vincular à OT existente:
+        <select data-sgmb-existing-ot style="max-width:390px;min-height:36px">
+          <option value="">Selecione uma OT compatível</option>
+          ${destinos.map(ot=>`<option value="${h(ot.id)}" ${bancoOTDestino===ot.id?'selected':''}>${h(curto('OT',ot.id))} · ${h(ot.title||ot.building)} · ${ot.rows?.length||0} OS</option>`).join('')}
+        </select>
+      </label>
+      <button class="secondary" type="button" data-sgmb-vincular ${podeGerar && bancoOTDestino?'':'disabled'}>Vincular ${selecionadas.length} OS à OT selecionada</button>
+      <span class="sgmb-muted" style="color:#9a5208;font-weight:700">Os comandos criam vínculos no PostgreSQL. Vincular a OT existente não cria outra OT. Exige mesmo prédio, equipe e oficina.</span>
       ${!ehGestor()?'<span class="sgmb-muted">Somente o Gestor pode gerar novas OTs.</span>':''}
       ${selecionadas.length && !['Equipe 1','Equipe 2'].includes(grupo?.team)?'<span class="sgmb-muted">A equipe do prédio precisa estar definida antes de gerar a OT.</span>':''}
     </div>
@@ -3051,6 +3071,36 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       renderBancoOS();
       return;
     }
+    const vincular = ev.target.closest?.('[data-sgmb-vincular]');
+    if (vincular) {
+      ev.preventDefault();ev.stopImmediatePropagation();
+      const indice = new Map((D.rows||[]).map(row=>[row.id,row]));
+      const selecionadas=[...bancoSelecao].map(id=>indice.get(id)).filter(Boolean);
+      const ot=sdiRecords[bancoOTDestino];
+      const info=ot && itens.get(ot.id);
+      const grupo=selecionadas[0];
+      const compativeis=selecionadas.length>0 && selecionadas.length<=100 &&
+        grupo && selecionadas.every(row=>bancoGrupo(row)===bancoGrupo(grupo));
+      if(!ehGestor() || !compativeis || !ot || !info ||
+         !['rascunho','programada'].includes(info.state) ||
+         !Number.isSafeInteger(info.revision) || info.revision<1 ||
+         canonical(ot.team)!==canonical(grupo.team) ||
+         canonical(ot.office)!==canonical(grupo.office) ||
+         canonical(ot.building||ot.site)!==canonical(grupo.building||grupo.unit||grupo.local) ||
+         (ot.rows||[]).length+selecionadas.length>100) {
+        informar('OT incompatível ou alterada. Atualize a página e selecione uma OT do mesmo prédio, equipe e oficina.',{erro:true});
+        return;
+      }
+      const osIds=selecionadas.map(row=>row.id);
+      const pergunta='Vincular '+osIds.length+' OS à OT existente '+curto('OT',ot.id)+'?'+
+        '\\n\\nEquipe: '+ot.team+' · Oficina: '+ot.office+' · Local: '+ot.building+
+        '\\nNão será criada outra OT. A operação atualiza o vínculo no PostgreSQL.';
+      const ok=typeof uiConfirm==='function'?await uiConfirm(pergunta):confirm(pergunta);
+      if(!ok||pendente||tab!==24)return;
+      pendente=true;informar('Vinculando OS à OT existente…',{processando:true});
+      enviar({type:'SGM_OP_VINCULAR_OT',workOrderId:ot.id,osIds,expectedRevision:info.revision});
+      return;
+    }
     const gerar = ev.target.closest?.('[data-sgmb-gerar]');
     if (gerar) {
       ev.preventDefault(); ev.stopImmediatePropagation();
@@ -3092,6 +3142,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     renderBancoOS();
   });
   document.addEventListener('change', ev => {
+    const destino = ev.target.closest?.('[data-sgmb-existing-ot]');
+    if (destino) { ev.stopImmediatePropagation(); bancoOTDestino=destino.value;renderBancoOS();return; }
     const filtro = ev.target.closest?.('[data-sgmb-filter]');
     if (filtro) {
       ev.stopImmediatePropagation();
