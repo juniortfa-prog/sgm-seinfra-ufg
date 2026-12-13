@@ -2710,7 +2710,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // Pendência de reprogramação: OS ainda aberta, vinculada a OT cujo
   // atendimento previsto ficou em semana já encerrada. Não usar a data
   // de abertura da OS, pois ela confundia passivo histórico com atraso.
-  const bancoInicioSemanaOperacional = () => inicioDaSemana(hoje());
+  const bancoInicioSemanaOperacional = () => {
+    const base=inicioDaSemana(hoje());
+    // Durante o fim de semana, a semana de segunda a sexta já terminou.
+    return [deslocarDia(base,5),deslocarDia(base,6)].includes(hoje())
+      ? deslocarDia(base,7) : base;
+  };
   const bancoPendenteAnterior = ({item}) => {
     const data=bancoDataProgramada(item);
     return Boolean(item.work_order_id && data && data < bancoInicioSemanaOperacional());
