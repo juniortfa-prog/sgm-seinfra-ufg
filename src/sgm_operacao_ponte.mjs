@@ -2710,7 +2710,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     [...new Set(valores.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(v=>`<option value="${h(v)}" ${v===atual?'selected':''}>${h(v)}</option>`).join('');
   // OS atrasada: ainda aberta, com atendimento programado antes de hoje.
   // OS antiga sem data de atendimento não possui prazo automaticamente inferido.
-  const bancoDataProgramada = item => planoPorOS.get(item.os_id) || '';
+  const bancoDataProgramada = item => item.planned_for || planoPorOS.get(item.os_id) || '';
   // Pendência de reprogramação: OS ainda aberta, vinculada a OT cujo
   // atendimento previsto ficou em semana já encerrada. Não usar a data
   // de abertura da OS, pois ela confundia passivo histórico com atraso.
@@ -2726,6 +2726,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   };
   const bancoEmAtraso = item => Boolean(bancoDataProgramada(item) && bancoDataProgramada(item) < hoje());
   const bancoDiasAtraso = item => {
+    if (Number.isInteger(item.days_late) && item.days_late>=0) return item.days_late;
     const data=bancoDataProgramada(item);
     if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return 0;
     const vencimento=Date.parse(data+'T12:00:00Z');
