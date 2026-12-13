@@ -92,3 +92,15 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [x] Auditoria de encerramentos: **128 OS distintas** com 128 eventos de encerramento; **66** com fechamento via execução e **62** encerradas pela ficha; não existem OS duplicadas no fechamento auditado atual.
 - [x] Nova RPC `sgm_ranking_encerramentos`: `anon` não executa; `authenticated` executa, com validação de usuário ativo na rotina interna.
 - [ ] Não foi executado teste ponta a ponta de interface autenticada ou geração real de PDF; build READY e conferência de SQL não substituem esses testes.
+
+## Entrega 8 — Integração Planejamento/Calendário/Semanal OT (13/12/2026)
+- [x] Migração V55.84 aplicada: `sgm_internal.read_bank_os` agora traz `planned_for` e `days_late` diretamente do vínculo OT↔roteiro persistido, sem depender da janela visual dos calendários. Mudança apenas na função de leitura; nenhuma OS/OT alterada.
+- [x] Banco de OS usa os dados oficiais para exibir a data de atendimento e os dias de atraso, com validação de campos no adaptador. Regex de data corrigida.
+- [x] Indicadores de atraso e fila operacional passam a considerar a data persistida mesmo se a programação sair da janela mostrada no Kanban.
+- [x] Kanban e Calendário preservados. Contagem em Calendário e Semanal OT ajustada para não contabilizar OT canceladas como programadas.
+- [x] Ao abrir Semanal OT e a janela do relatório aos sábados/domingos, a semana padrão é a próxima segunda a sexta (segunda 14/12/2026 no caso atual).
+- [x] Criado submenu **Planejamento → Alterar data OS/OT**: pesquisa OS/OT/local, seleciona dia útil, grava via RPC `SGM_OP_MOVER_DIA` autenticada já existente. OS vinculada acompanha a data da OT; sem OT deve primeiro passar pelo Banco de OS. OT em roteiro aprovado exige reabertura do roteiro no Kanban.
+- [x] Manual de fluxos atualizado com link direto ao submenu de alteração de data.
+- [x] Conferência de integridade read-only: 3238 OS abertas e 408 vínculos OS/OT antes/depois da migração; nenhuma reabertura V55.82 efetuada; função de consulta não é executável por anon.
+- [ ] Homologar interface e fluxo de PDF com usuário autenticado; sem gravações operacionais durante esta entrega.
+- [ ] Evolução futura: detectar histórico de atendimento perdido após reprogramação por log de eventos e calcular descumprimento original, independentemente da nova data.
