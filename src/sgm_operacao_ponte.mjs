@@ -3529,6 +3529,68 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if(t.hasAttribute('data-sgcs-page')){cs.pagina=Math.max(0,cs.pagina+Number(t.dataset.sgcsPage));render()}
   },true);
 
+
+  // V55.81 — Localidades e Acessos ligados às RPC administrativas já existentes;
+  // Fluxos rápidos exibidos sem habilitar operações que ainda não existem.
+  const mnuCanTab=v42CanTab;
+  v42CanTab = n => n===31 ? ehGestor() : n===30 ? true : mnuCanTab(n);
+  function mnuFluxosView() {
+    const botao=(id,titulo)=>'<button type="button" class="secondary" data-sgml-go="'+id+
+      '" style="padding:8px 12px;white-space:normal;text-align:left">'+h(titulo)+' →</button>';
+    const bloco=(titulo,passos,acoes)=>`<article style="border:1px solid #d6e4eb;background:#fff;border-radius:9px;padding:14px">
+      <h3 style="margin:0 0 9px;color:#183d54">${h(titulo)}</h3>
+      <p style="margin:0 0 12px;line-height:1.5">${h(passos)}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${acoes.map(x=>botao(x[0],x[1])).join('')}</div></article>`;
+    return `<section id="sgmManuais" class="panel" style="padding:18px">
+      <h2>Fluxos rápidos</h2><p class="sub">Escolha a operação e abra sua página. As gravações respeitam seu perfil.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;margin:14px 0">
+        ${bloco('1. Aprovar usuários','O usuário solicita acesso. O Gestor aprova e define perfil e escopo.',[[19,'Acessos']])}
+        ${bloco('2. Formar e programar OT','No Banco de OS, selecione as demandas; gere OT ou vincule a uma compatível. Programe no Kanban.',[[24,'Banco de OS'],[22,'Kanban']])}
+        ${bloco('3. Alterar data de atendimento','Use Mudar dia ou arraste a OT no Kanban. Consulte a programação no Calendário.',[[22,'Kanban'],[12,'Calendário']])}
+        ${bloco('4. Finalizar OS','Pesquise a OS e abra a ficha. OS vinculada a OT aberta segue a finalização pela OT.',[[25,'Finalizar OS']])}
+        ${bloco('5. Finalizar OT','Abra o submenu Finalizar OT, selecione as OT elegíveis e confirme a data de conclusão.',[[15,'Ordens de trabalho']])}
+        ${bloco('6. Colaboradores','Utilize Minhas OT ou Agenda diária conforme seu perfil. É possível fixar o SGM na tela inicial do celular.',[[18,'Minhas OT'],[17,'Agenda diária']])}
+        ${bloco('7. Programação e PDF','Confira a programação e gere o PDF Semanal OT para enviar às equipes.',[[9,'Semanal OT · PDF']])}
+        ${bloco('8. Localização','Consulte OS sem localização e corrija as informações. Se faltar informação indispensável, use o encerramento justificado pela ficha.',[[6,'Sem localização'],[31,'Localidades · edifícios']])}
+      </div>
+      <div style="padding:10px;border-left:3px solid #1f7a91;background:#eff7fa;font-size:13px">
+        <b>Instalar no celular:</b> abra o SGM no navegador e selecione "Adicionar à tela inicial" ou "Instalar aplicativo", se disponível.
+        <br><b>Reabrir OS:</b> os encerramentos pela ficha podem ser reabertos pelo Gestor, com motivo. Reabertura de OT concluída ainda depende de novo fluxo auditado.
+      </div></section>`;
+  }
+  const mnuRenderAnterior=render;
+  render=function(...args) {
+    if(tab!==30 && tab!==31 && tab!==19)return mnuRenderAnterior.apply(this,args);
+    const original=tab;
+    if(original===19 || original===31) adm.secao=original===31?'areas':'acessos';
+    if(original===30)tab=16;
+    if(original===31)tab=19;
+    const resultado=mnuRenderAnterior.apply(this,args);
+    tab=original;
+    if(original===30){
+      const content=document.getElementById('content');
+      if(content) content.innerHTML=mnuFluxosView();
+    }
+    const menu=document.querySelector('.nav-secondary');
+    if(menu){
+      menu.querySelectorAll('.active').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current')});
+      const ativo=menu.querySelector('[data-tab="'+original+'"]');
+      if(ativo){ativo.classList.add('active');ativo.setAttribute('aria-current','page');}
+    }
+    return resultado;
+  };
+  document.addEventListener('click',ev=>{
+    const botao=ev.target.closest?.('[data-sgml-go]');
+    if(!botao)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    const destino=Number(botao.dataset.sgmlGo);
+    if(!Number.isInteger(destino)||!v42CanTab(destino)){
+      if(typeof v53Toast==='function')v53Toast('Seu perfil não tem acesso a esta página.');
+      return;
+    }
+    tab=destino;cot.pagina=false;render();window.scrollTo(0,0);
+  },true);
+
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
