@@ -68,3 +68,9 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [x] Verificação de privilégios: anon EXECUTE=false; authenticated EXECUTE=true (checagem do Gestor no banco).
 - [ ] Homologação de reabertura real sob protocolo controlado, validação de UI em navegador e regressão. Não usar em registros institucionais até a homologação.
 - [ ] Auditar nome de responsáveis do ranking pela tabela completa de eventos, corrigir os casos sem usuário identificado.
+
+### Ajustes finais do lote 6
+- [x] Menus Execução e Consultas restritos à apresentação das três opções aprovadas em cada grupo; rotas antigas permanecem utilizáveis internamente para evitar perda de funcionalidades.
+- [x] Corrigida navegação dos três módulos de Consultas para manter o grupo primário correto, sem expor a guia legada técnica.
+- [x] Teste de chamada da função SQL sem autenticação: acesso negado (42501). Consulta de privilégios: anon sem EXECUTE, authenticated autorizado, somente Gestor autenticado executa gravação.
+- [ ] Comportamento da interface e reabertura real ainda não homologados. Não promover à produção automaticamente.
