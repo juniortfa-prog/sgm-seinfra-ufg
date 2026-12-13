@@ -22,3 +22,11 @@ Banco de OS inclui OS novas sem programação, explicitamente aprovado pelo Gest
 - [ ] Etapa 5: cadastramento e manuais.
 - [ ] Etapa final: regressão, revisão de permissões, publicação de cada lote estável.
 Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta etapa.**
+## Entrega em lote 2 — 13/12/2026
+- [x] Reorganização da navegação na interface de referência: 6 menus — Visão geral, Planejamento, Execução, Consultas, Cadastramento e Manuais. Páginas existentes mantêm IDs para preservar links e handlers; nomenclaturas não afirmam funcionalidade ainda inexistente.
+- [x] Planejamento: Mobilização, Banco de OS, Kanban, Calendário, Semanal OT (PDF), Viagens e Sem localização.
+- [x] Banco de OS abre pela fila operacional: OS sem OT ou atendimentos cuja programação venceu sem conclusão.
+- [x] Indicador clicável de OS não executadas na data e informação de dias corridos de atraso por OS, quando houver data programada anterior a hoje.
+- [ ] Homologação visual/funcional na Vercel; nenhuma gravação operacional de OS/OT executada neste lote.
+- [ ] Implementar especialização das telas Finalizar OS, Finalizar OT, Reabrir e rankings; não confundir renomeação de navegação com funcionalidade implementada.
+- [ ] Avaliar e homologar vinculação de OS a OT existente, ainda não testada em produção.
