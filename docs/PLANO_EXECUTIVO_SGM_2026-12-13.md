@@ -56,3 +56,15 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [x] Manuais com Fluxos rápidos: 8 cartões de procedimento e atalhos internos para usuários, Banco de OS, Kanban, Calendário, finalizar OS/OT, colaboradores, PDF e localização. Botão Finalizar OT abre a página específica já existente. O Manual geral legado permanece acessível.
 - [x] Orientação curta de instalação na tela inicial do celular sem afirmar que existe aplicativo nativo; aviso explícito de reabertura de OT ainda não implementada.
 - [ ] Homologação visual dos cadastros/links, checagem de permissões reais e validação da origem dos cadastros de Profissionais. Não realizar gravações institucionais de teste sem protocolo controlado.
+
+## Entrega 6 — Reabertura administrativa auditada (13/12/2026)
+- [x] Migration SQL V55.82 aplicada ao Supabase de produção: RPC `sgm_reabrir_finalizada`. A implantação cria exclusivamente funções; **não executou nenhuma reabertura**.
+- [x] Acesso exclusivo para Gestor ativo, usando auth.uid e validação de role real; chamada anônima revogada, authenticated pode chamar, mas somente Gestor executa a alteração.
+- [x] Reabertura de OT concluída: libera OT e todas as OS vinculadas para estado programada, com motivo, controle da revisão, audit trail e preservação dos apontamentos de execução.
+- [x] Reabertura de OS concluída via OT: devolve OS a programada e reabre OT, controle de concorrência e auditoria.
+- [x] OT cancelada com OS vinculadas pode ser reaberta, impedindo alteração de OT sem OS.
+- [x] Bloqueios para OT administrativamente conferida/finalizada, inconsistências de OS, pedido repetido e revisão desatualizada; idempotência baseada em request_id.
+- [x] Botão Reabrir na consulta Finalizadas OS/OT para Gestor, justificativa obrigatória (5–500 caracteres) e confirmação. Ponte iframe → host → RPC autenticada → recarga da programação.
+- [x] Verificação de privilégios: anon EXECUTE=false; authenticated EXECUTE=true (checagem do Gestor no banco).
+- [ ] Homologação de reabertura real sob protocolo controlado, validação de UI em navegador e regressão. Não usar em registros institucionais até a homologação.
+- [ ] Auditar nome de responsáveis do ranking pela tabela completa de eventos, corrigir os casos sem usuário identificado.
