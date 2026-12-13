@@ -48,3 +48,11 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [ ] Homologar interface no navegador, conferir contagens e permissões antes da publicação.
 - [ ] Integrar futuramente a auditoria completa dos eventos do PostgreSQL à identificação nominal no ranking de usuário; ausência de usuário permanece explicitamente indicada.
 - [ ] Concluir a reabertura de OT e OS concluídas via OT com RPC transacional e auditoria própria.
+
+## Entrega 5 — Cadastramento e manuais (13/12/2026)
+- [x] Menu Cadastramento com Profissionais, Localidades · edifícios e Acessos. As duas últimas entradas abrem as telas administrativas já integradas com RPC e verificações de Gestor, sem depender da antiga barra de subabas da Administração.
+- [x] Localidades preserva operações existentes de cadastro, correção e atribuição de áreas. Atualização da tela após retorno da RPC também funciona no novo ID de navegação 31.
+- [x] Acessos preserva solicitações, aprovação, perfis e escopos no ID 19. Usuários sem perfil Gestor não recebem acesso às funções administrativas.
+- [x] Manuais com Fluxos rápidos: 8 cartões de procedimento e atalhos internos para usuários, Banco de OS, Kanban, Calendário, finalizar OS/OT, colaboradores, PDF e localização. Botão Finalizar OT abre a página específica já existente. O Manual geral legado permanece acessível.
+- [x] Orientação curta de instalação na tela inicial do celular sem afirmar que existe aplicativo nativo; aviso explícito de reabertura de OT ainda não implementada.
+- [ ] Homologação visual dos cadastros/links, checagem de permissões reais e validação da origem dos cadastros de Profissionais. Não realizar gravações institucionais de teste sem protocolo controlado.
