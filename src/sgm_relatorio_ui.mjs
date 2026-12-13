@@ -8,8 +8,15 @@ const opcao = (v, t) => { const o = document.createElement('option'); o.value = 
 export function montarRelatorioSemana({ getSessao, hoje }) {
   const dlg = $('painelRelatorio'), msg = $('msgRelatorio');
   const marcar = (t, erro = false) => { msg.textContent = t; msg.dataset.erro = String(erro); };
-
+  // A lista operacional apresenta só o saldo pendente por padrão.
+  // O usuário pode desmarcar a opção para consultar o histórico concluído.
+  let filtroInicializado = false;
   function preencher() {
+    if (!filtroInicializado) {
+      const controle = $('rOcultar');
+      if (controle) controle.checked = true;
+      filtroInicializado = true;
+    }
     const s = getSessao();
     const kanban = s?.pacote?.programacao?.kanban ?? [];
     const atual = segundaDaSemana(hoje());
