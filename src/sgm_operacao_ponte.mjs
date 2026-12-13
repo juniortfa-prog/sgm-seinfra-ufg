@@ -17,15 +17,17 @@ export function rotuloCurto(prefixo, id) {
 // Função pura (testável): recebe os "jobs" já com o dia calculado.
 export function montarPropostasOT(jobs, { dias, inicio, hoje, usadas, maxOS = 100 }) {
   const propostas = [];
-  const tomadas = new Set(usadas);
-  for (const job of jobs) {
+  const tomadas = new Set(usadas ?? []);
+  const limite = Number.isSafeInteger(maxOS) && maxOS >= 1 && maxOS <= 100 ? maxOS : 100;
+  for (const job of jobs ?? []) {
     if (!dias.includes(job.dia) || job.dia < inicio || job.dia < hoje) continue;
     if (!['Equipe 1', 'Equipe 2'].includes(job.team) || !job.office) continue;
-    const ids = job.osIds.filter(id => !tomadas.has(id));
+    // Remover duplicidade inclusive dentro da mesma pré-programação.
+    const ids = [...new Set(job.osIds ?? [])].filter(id => !tomadas.has(id));
     if (!ids.length) continue;
     const local = String(job.building || 'Local sem especificação').trim().slice(0, 240);
-    for (let i = 0; i < ids.length; i += maxOS) {
-      const parte = ids.slice(i, i + maxOS);
+    for (let i = 0; i < ids.length; i += limite) {
+      const parte = ids.slice(i, i + limite);
       propostas.push({
         team: job.team, office: job.office, location_label: local,
         title: `${job.office} · ${local}`.slice(0, 240),
