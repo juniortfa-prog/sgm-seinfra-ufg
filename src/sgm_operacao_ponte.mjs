@@ -3227,7 +3227,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     };
     const e=encerradas.get(row.id);
     const st=estados.get(row.id)?.os_state;
-    if (e?.tipo==='sem_execucao' || st==='cancelada') return 'cancelada';
+    if (e?.tipo==='sem_execucao' || st==='cancelada' || st==='nao_executada') return 'cancelada';
     if (e?.tipo==='executada' || st==='concluida') return 'concluida';
     // Banco de OS é a fonte oficial de demandas ainda abertas.
     return exAbertasCache.ids.has(row.id) ? 'aberta' : 'concluida';
