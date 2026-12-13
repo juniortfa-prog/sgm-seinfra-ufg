@@ -2721,6 +2721,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     return Boolean(item.work_order_id && data && data < bancoInicioSemanaOperacional());
   };
   const bancoEmAtraso = item => Boolean(bancoDataProgramada(item) && bancoDataProgramada(item) < hoje());
+  const bancoDiasAtraso = item => {
+    const data=bancoDataProgramada(item);
+    if (!data || !/^\\d{4}-\\d{2}-\\d{2}$/.test(data)) return 0;
+    const vencimento=Date.parse(data+'T12:00:00Z');
+    const agora=Date.parse(hoje()+'T12:00:00Z');
+    return Number.isFinite(vencimento)&&Number.isFinite(agora)
+      ? Math.max(0,Math.round((agora-vencimento)/86400000)) : 0;
+  };
   const bancoFilaOperacional = item => !item.work_order_id || bancoEmAtraso(item);
   const bancoSituacao = item => bancoEmAtraso(item) ? 'atrasadas' :
     !item.work_order_id ? 'sem_ot' : bancoDataProgramada(item) ? 'programadas' : 'sem_data';
@@ -2805,7 +2813,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const local = row.building || row.unit || row.local || 'Local não identificado';
       const dataProgramada = bancoDataProgramada(item);
       const etiquetaPrazo = bancoEmAtraso(item)
-        ? `<span class="sgmb-selo atrasada">Atendimento vencido · ${h(dt(dataProgramada))}</span>`
+        ? `<span class="sgmb-selo atrasada">Não executada em ${h(dt(dataProgramada))} · ${bancoDiasAtraso(item)} dia(s) de atraso</span>`
         : dataProgramada ? `<small>Programada para ${h(dt(dataProgramada))}</small>`
         : '<small>Sem data de execução definida</small>';
       const status = linked
@@ -2862,12 +2870,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       @media(max-width:700px){#content .sgmb-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#content .sgmb-head h2{font-size:21px}}
     </style>
     <section class="sgmb-head"><div><span class="sectionlabel">GESTÃO OPERACIONAL</span><h2>Banco de OS</h2>
-      <p>Fila de trabalho: OS sem OT e atendimentos programados vencidos sem conclusão. Para consultar as demais OS ainda abertas, selecione Todas as situações. Gere OT ou adicione OS a uma OT compatível.</p></div></section>
+      <p>Fila de trabalho: OS sem OT e OS cuja data de execução passou sem conclusão. Para consultar as demais OS ainda abertas, selecione Todas as situações. Gere OT ou adicione OS a uma OT compatível.</p></div></section>
     <div class="sgmb-kpis">
       <div class="sgmb-kpi"><b>${bancoOS.length}</b><span>OS abertas no Banco</span></div>
       <div class="sgmb-kpi"><b>${registros.filter(x=>!x.item.work_order_id).length}</b><span>OS disponíveis para gerar OT</span></div>
       <div class="sgmb-kpi"><b>${registros.filter(x=>!!x.item.work_order_id).length}</b><span>OS já vinculadas a OT</span></div>
-      <button type="button" class="sgmb-kpi sgmb-atrasadas ${bancoFiltros.situacao==='atrasadas'?'ativo':''}" data-sgmb-only-overdue aria-pressed="${bancoFiltros.situacao==='atrasadas'?'true':'false'}" title="Filtrar OS abertas com atendimento programado antes de hoje"><b>${atrasadas.length}</b><span>OS com atendimento vencido · clique para filtrar</span></button>
+      <button type="button" class="sgmb-kpi sgmb-atrasadas ${bancoFiltros.situacao==='atrasadas'?'ativo':''}" data-sgmb-only-overdue aria-pressed="${bancoFiltros.situacao==='atrasadas'?'true':'false'}" title="Mostrar OS ainda abertas, cuja data programada de execução já passou"><b>${atrasadas.length}</b><span>OS não executadas na data · clique para filtrar</span></button>
       <button type="button" class="sgmb-kpi sgmb-anteriores ${bancoFiltros.situacao==='anteriores'?'ativo':''}" data-sgmb-only-older aria-pressed="${bancoFiltros.situacao==='anteriores'?'true':'false'}" title="OS não concluídas com programação em semana anterior"><b>${anteriores.length}</b><span>OS programadas em semanas anteriores e não concluídas · clique para filtrar</span></button>
       <div class="sgmb-kpi"><b>${bancoSelecao.size}</b><span>OS selecionadas</span></div>
       <button type="button" class="sgmb-kpi sgmb-novas ${bancoFiltros.novas?'ativo':''}" data-sgmb-only-new aria-pressed="${bancoFiltros.novas?'true':'false'}" ${!novasAguardando.length&&!bancoFiltros.novas?'disabled':''} title="Filtrar apenas OS novas aguardando sua primeira OT">
