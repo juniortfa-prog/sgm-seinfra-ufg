@@ -3225,7 +3225,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const st=estados.get(row.id)?.os_state;
     if (e?.tipo==='sem_execucao' || st==='cancelada') return 'cancelada';
     if (e?.tipo==='executada' || st==='concluida') return 'concluida';
-    return 'aberta';
+    // Banco de OS é a fonte oficial de demandas ainda abertas.
+    return bancoOS.some(item=>item.os_id===row.id) ? 'aberta' : 'concluida';
   };
   const exRows = () => D.rows || [];
   const exPaginacao = (items, p, size=80) => {
