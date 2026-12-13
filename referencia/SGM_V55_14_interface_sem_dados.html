@@ -4056,6 +4056,13 @@ render();
   letter-spacing:-.2px!important;margin:3px 0 0!important;
 }
 .executive-strip.sgm-vg-title .base-local-chip {flex-shrink:0}
+/* Subabas do Planejamento: restaura hierarquia do título sem interferir nos filtros ou KPIs operacionais. */
+.executive-strip.sgm-planning-title .executive-strip-heading {
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+}
+.executive-strip.sgm-planning-title .eyebrow-dark {display:block!important}
+.executive-strip.sgm-planning-title.v52-titleonly {padding-top:8px!important;padding-bottom:8px!important}
+
 @media(max-width:700px){
   .executive-strip.sgm-vg-title .executive-strip-heading {
     flex-direction:column!important;align-items:flex-start!important;gap:10px!important;
@@ -4614,12 +4621,23 @@ function v52Header(){
 
 /* ---------- faixa de indicadores e título padrão ---------- */
 const FULL=[8,1,11],COMPACT=[0,23,12,22,9,4,5,13,14];
+// Padronização do cabeçalho: o Resumo do Plano é a referência visual.
+const SGM_PLANNING_TABS=[0,24,22,12,32,9,14,6];
+const SGM_PLANNING_TITLES={
+  0:'Mobilização',24:'Banco de OS',22:'Kanban',
+  12:'Calendário',32:'Alterar data OS/OT',
+  9:'Semanal OT',14:'Viagens',6:'Sem localização'
+};
 function v52Strip(){
   const es=document.querySelector('.executive-strip');if(!es||es.classList.contains('hidden'))return;
+  const planejamento=SGM_PLANNING_TABS.includes(tab);
   es.classList.toggle('v52-titleonly',!FULL.includes(tab)&&!COMPACT.includes(tab));
-  es.classList.toggle('sgm-vg-title',FULL.includes(tab));
+  es.classList.toggle('sgm-vg-title',FULL.includes(tab)||planejamento);
+  es.classList.toggle('sgm-planning-title',planejamento);
+  const eyebrow=es.querySelector('.eyebrow-dark');
+  if(eyebrow)eyebrow.textContent=planejamento?'SEINFRA · PLANEJAMENTO DA MANUTENÇÃO':'SEINFRA · CONTROLE DE ATENDIMENTOS';
   const titles={8:'Resumo da manutenção',1:'Diagnóstico geral',11:'Resultados da manutenção'};
-  const h=es.querySelector('h2');if(h)h.textContent=titles[tab]??tabs[tab];
+  const h=es.querySelector('h2');if(h)h.textContent=SGM_PLANNING_TITLES[tab]??titles[tab]??tabs[tab];
 }
 
 let busy=false;
