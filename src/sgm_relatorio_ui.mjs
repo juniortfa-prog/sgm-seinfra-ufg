@@ -19,7 +19,13 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     }
     const s = getSessao();
     const kanban = s?.pacote?.programacao?.kanban ?? [];
-    const atual = segundaDaSemana(hoje());
+    // Aos sábados e domingos, abrir por padrão a próxima semana operacional.
+    const hojeLocal=hoje();
+    const atualSemana=segundaDaSemana(hojeLocal);
+    const diaSemana=new Date(hojeLocal+'T12:00:00Z').getUTCDay();
+    const atual=diaSemana===0||diaSemana===6
+      ? new Date(Date.parse(atualSemana+'T12:00:00Z')+7*86400000).toISOString().slice(0,10)
+      : atualSemana;
     // Exibir também as quatro semanas do horizonte móvel, mesmo sem OT gerada.
     // O relatório usa apenas OT efetivamente gravadas no PostgreSQL.
     const futuro = Array.from({ length: 4 }, (_, i) => {
