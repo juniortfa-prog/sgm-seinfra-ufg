@@ -356,7 +356,7 @@ window.addEventListener('message', ev => {
         throw Error('Datas ou identificadores inconsistentes na programação semanal.');
       // OTs com roteiro passado continuam elegíveis para reprogramação:
       // somente roteiro FUTURO ou revisão desatualizada impede inclusão.
-      const dataHoje=new Date().toLocaleDateString('en-CA', {timeZone:'America/Sao_Paulo'});
+      const dataHoje=hojeISO();
       const roteiros=(s.pacote.programacao?.kanban || []);
       const jaProgramadasFuturo=new Set(roteiros
         .filter(rota=>rota.dia>=dataHoje)
