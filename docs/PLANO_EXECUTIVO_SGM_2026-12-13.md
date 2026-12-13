@@ -74,3 +74,5 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [x] Corrigida navegação dos três módulos de Consultas para manter o grupo primário correto, sem expor a guia legada técnica.
 - [x] Teste de chamada da função SQL sem autenticação: acesso negado (42501). Consulta de privilégios: anon sem EXECUTE, authenticated autorizado, somente Gestor autenticado executa gravação.
 - [ ] Comportamento da interface e reabertura real ainda não homologados. Não promover à produção automaticamente.
+
+- [x] Botão Reabrir não é apresentado para OT cancelada sem qualquer OS vinculada. As 8 OT canceladas atualmente no banco não possuem OS; reabrir uma OT vazia sem demanda definida geraria uma ordem inválida. Este caso permanece pendente de fluxo específico de reassociação de OS.
