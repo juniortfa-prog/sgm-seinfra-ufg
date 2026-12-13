@@ -212,3 +212,10 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [x] Não foram alterados indicadores, filtros, conteúdo dos Resultados ou registros PostgreSQL. Layout responsivo mantido.
 - [ ] Conferir renderização real das três subabas na nova prévia antes de aprovar todo o menu.
 - [ ] Divergência de 110/128 OS concluídas permanece em apuração, não declarar resolvida.
+
+## Homologação — menu Planejamento: padronização visual de cabeçalhos (13/12/2026)
+- [x] Por orientação do Gestor, adotado em todas as oito páginas o padrão de título aprovado na Visão Geral (identificação institucional, título destacado, controles alinhados).
+- [x] Abrangência: Mobilização, Banco de OS, Kanban, Calendário, Alterar data OS/OT, Semanal OT, Viagens, Sem localização.
+- [x] Mudança somente de apresentação, preservando filtros, menus, dados, indicadores e funções operacionais.
+- [ ] Conferir as oito telas na nova prévia antes de aprovar o menu Planejamento.
+- [ ] Visão Geral: aparência aprovada pelo Gestor; divergência histórica 110/128 continua em investigação.
