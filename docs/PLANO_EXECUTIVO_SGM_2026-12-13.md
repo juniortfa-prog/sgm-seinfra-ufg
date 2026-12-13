@@ -114,3 +114,12 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [ ] Persistência do histórico original de atraso após remanejamento: pendência funcional, não considerar resolvida apenas com o campo `days_late` atual.
 - [ ] Publicação da branch em produção BLOQUEADA até homologação operacional; PR 59 permanece draft.
 - Nenhuma OS/OT foi alterada nesta entrega. Testes construídos em torno de RPC simuladas, sem comprovar comportamento real do banco.
+
+## Entrega 10 — Pipeline de regressão e barreira de publicação (13/12/2026)
+- [x] Criado `.github/workflows/sgm-regressao.yml` na branch de desenvolvimento. Em `push`, `pull_request` ou execução manual, o GitHub Actions deverá instalar dependências por `npm ci`, executar `npm test` e `npm run build`.
+- [x] Pipeline sem secrets de PostgreSQL, com `contents: read`, sem comandos de migração ou deploy. Protege dados institucionais.
+- [x] Adicionado resumo no GitHub Actions com aviso de que aprovação dos testes não comprova homologação de interface autenticada.
+- [ ] Execução real do workflow ainda **não verificada**: na consulta do commit inicial da configuração nenhum workflow run foi retornado. Não registrar como aprovado antes de obter conclusão `success`.
+- [ ] Homologar perfil Gestor, Supervisor, Encarregado e Colaborador em navegador, PDF semanal real e escrita/reversão controlada antes de liberar PR.
+- [ ] Preservação histórica das datas anteriores de OS/OT reprogramadas continua pendente; o campo atual de atraso não fornece por si só o histórico de reagendamentos.
+- [ ] PR 59 continua **draft**; NÃO promover branch à produção.
