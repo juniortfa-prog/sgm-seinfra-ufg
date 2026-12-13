@@ -1255,6 +1255,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   function decorarPrevisoesKanban() {
     if(tab!==22) return;
     const days=v545Dates(), previstas=previsoesCompartilhadas(days);
+    // A busca restringe os cartões, mas não é filtro de seleção para operações em lote.
+    // Bloquear o lote durante uma pesquisa evita programar OT ocultas do usuário.
+    const buscaAtiva=String(v545Search||'').trim().length>0;
     const pendentes = previstas.filter(p=>p.dia>=hoje() && (!v545Team||p.team===v545Team) && (!v545Office||p.office===v545Office));
     const novasSemana=pendentes.filter(p=>p.tipo==='nova').length;
     const existentesSemana=pendentes.filter(p=>p.tipo==='existente').length;
@@ -1286,13 +1289,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         '<b>'+propostasNovas.length+'</b> propostas de novas OT (criação somente pelo Banco de OS) · '+
         '<b>'+propostasExistentes.length+'</b> OT existentes elegíveis para programação nesta semana.</div>'+
         '<small>O botão abaixo programa apenas OT existentes, sem criar novas OT. Sugestões não são agendamentos confirmados; OT sem data continua em A programar e pode ser arrastada manualmente. '+
+        (buscaAtiva?'Pesquisa ativa: limpe a busca para habilitar a programação em lote. A faixa resume o escopo de equipe/oficina, não o resultado da pesquisa. ':'')+
         (novasSemOT?novasSemOT+' OS cadastradas recentemente ainda aguardam OT e também podem ser tratadas pelo Banco de OS. ':'')+
         'Não cria OT duplicada para uma OS já vinculada.</small>';
       if(ehGestor()) {
         const b=document.createElement('button');
         b.className='action';b.type='button';b.dataset.sgmGerarSemana='1';
         b.textContent='Programar '+quantidade+' OT existentes nesta semana';
-        b.disabled=Boolean(pendente||atrasado||quantidade===0||propostasExistentes.length>300);
+        b.disabled=Boolean(pendente||atrasado||buscaAtiva||quantidade===0||propostasExistentes.length>300);
         b.style.cssText='display:block;margin-top:10px';
         info.append(b);
         if(propostasExistentes.length>300) {
@@ -1301,6 +1305,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       }
       barra.append(info);
     }
+    if(buscaAtiva) return; // Não mostrar propostas alheias às OT buscadas.
     for (const dia of days) {
       if (dia < hoje()) continue;
       const col=document.querySelector('.v545-column[data-v545-drop="'+dia+'"] .v545-column-body');
@@ -1336,6 +1341,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if(!botao) return;
     ev.preventDefault();ev.stopImmediatePropagation();
     if(tab!==22 || pendente || !ehGestor())return;
+    if(String(v545Search||'').trim()) {
+      informar('Limpe a pesquisa antes de programar OT em lote. A busca não seleciona apenas as OT encontradas.',{erro:true});
+      return;
+    }
     const dias=v545Dates();
     const segunda=dias[0];
     if(dias[4]<hoje()) {informar('Não é permitido gerar programação de uma semana encerrada.',{erro:true});return;}
