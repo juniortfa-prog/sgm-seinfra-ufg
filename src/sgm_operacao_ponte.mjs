@@ -3219,7 +3219,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   // V55.79 — Execução: consulta objetiva das OS por situação.
   // Operações de encerramento continuam usando a ficha e as RPC já auditadas.
-  const exOs = { q:'', status:'aberta', office:'', team:'', page:0, finalPage:0, finalQ:'', finalTipo:'todos' };
+  const exOs = { q:'', status:'aberta', office:'', team:'', page:0, finalPage:0, finalQ:'', finalTipo:'todos', reabrir:null, motivo:'', ocupado:false, msg:'' };
   let exAbertasCache = { lista:null, ids:new Set() };
   const exEstadoOS = row => {
     if (exAbertasCache.lista !== bancoOS) exAbertasCache = {
@@ -3267,26 +3267,66 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   function exFinalizadasView() {
     const q=canonical(exOs.finalQ);
     const oss=exRows().filter(row=>exEstadoOS(row)!=='aberta').map(row=>({
-      tipo:'OS',id:row.id,num:row.req||row.id,local:row.building||row.local||'—',situacao:exEstadoOS(row)
+      tipo:'OS',id:row.id,num:row.req||row.id,local:row.building||row.local||'—',situacao:exEstadoOS(row),otId:Object.values(sdiRecords).find(o=>(o.rows||[]).includes(row.id))?.id||''
     }));
     const ots=Object.values(sdiRecords).filter(o=>['concluida','cancelada'].includes(itens.get(o.id)?.state)).map(o=>({
-      tipo:'OT',id:o.id,num:curto('OT',o.id),local:o.building||'—',situacao:itens.get(o.id)?.state||'—'
+      tipo:'OT',id:o.id,num:curto('OT',o.id),local:o.building||'—',situacao:itens.get(o.id)?.state||'—',otId:o.id
     }));
     const all=[...oss,...ots].filter(x=>(exOs.finalTipo==='todos'||exOs.finalTipo===x.tipo) &&
       (!q||canonical([x.num,x.local,x.situacao].join(' ')).includes(q)));
     const page=exPaginacao(all,exOs.finalPage);
     return `<section id="sgmFinalizadas" class="panel" style="padding:18px">
-      <h2>Finalizadas OS/OT</h2><p class="sub">Consulta de encerramentos. OS encerrada pela ficha pode ser reaberta pelo Gestor, com justificativa. A reabertura de OT concluída exige fluxo administrativo próprio e não é liberada nesta tela.</p>
+      <h2>Finalizadas OS/OT</h2><p class="sub">Consulta de encerramentos. OS encerrada pela ficha pode ser reaberta pelo Gestor, com justificativa. O Gestor pode reabrir OS ou OT com motivo registrado e confirmação. A gravação é auditada e mantém o histórico.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
         <label>Pesquisar <input type="search" data-sgex-final="q" value="${h(exOs.finalQ)}" placeholder="Número ou local"></label>
         <label>Tipo <select data-sgex-final="tipo"><option value="todos">OS e OT</option><option value="OS" ${exOs.finalTipo==='OS'?'selected':''}>OS</option><option value="OT" ${exOs.finalTipo==='OT'?'selected':''}>OT</option></select></label>
       </div><b>${all.length} registros</b>
+      <p class="sgma-msg" role="status">${h(exOs.msg)}</p>
+      ${exOs.reabrir ? `<div style="padding:12px;border:1px solid #c4d9e5;background:#f1f8fb;border-radius:8px;margin:8px 0">
+        <b>Reabrir ${h(exOs.reabrir.tipo)} ${h(exOs.reabrir.num)}</b>
+        <p style="font-size:12px">Justifique a reabertura. A OT e as OS vinculadas serão atualizadas conforme as regras do banco, sem apagar histórico.</p>
+        <label>Motivo obrigatório <input data-sgex-motivo type="text" maxlength="500" value="${h(exOs.motivo)}" placeholder="Informe a justificativa"></label>
+        <button type="button" class="action" data-sgex-confirmar ${exOs.ocupado?'disabled':''}>Confirmar reabertura</button>
+        <button type="button" class="secondary" data-sgex-cancelar>Cancelar</button>
+      </div>` : ''}
       <div style="overflow:auto;margin:12px 0"><table class="sgma-tabela" style="width:100%"><thead><tr><th>Tipo</th><th>Identificação</th><th>Local</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
         ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${h(x.num)}</td><td>${h(x.local)}</td><td>${h(x.situacao)}</td>
-          <td>${x.tipo==='OS'?'<button type="button" class="secondary" data-sgex-open="'+h(x.id)+'">Abrir ficha</button>':'<small>Consulta</small>'}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro encontrado.</td></tr>'}
+          <td>${x.tipo==='OS'?'<button type="button" class="secondary" data-sgex-open="'+h(x.id)+'">Abrir ficha</button>':''}
+          ${ehGestor() && (x.tipo==='OT'||x.otId)?'<button type="button" class="secondary" data-sgex-reabrir="'+h(x.tipo+'|'+x.id)+'">Reabrir</button>':x.tipo==='OT'?'<small>Consulta</small>':''}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro encontrado.</td></tr>'}
       </tbody></table></div>
       <div style="display:flex;gap:9px;align-items:center"><button class="secondary" data-sgex-final-page="-1" ${exOs.finalPage<=0?'disabled':''}>Anterior</button><span>Página ${Math.min(exOs.finalPage,page.paginas-1)+1} de ${page.paginas}</span><button class="secondary" data-sgex-final-page="1" ${exOs.finalPage>=page.paginas-1?'disabled':''}>Próxima</button></div></section>`;
   }
+  // Reabertura auditada: envio ao host, com confirmação, token único e revisão da OT.
+  document.addEventListener('input',ev=>{
+    const inp=ev.target.closest?.('[data-sgex-motivo]');
+    if(inp)exOs.motivo=inp.value;
+  },true);
+  document.addEventListener('click',ev=>{
+    const btn=ev.target.closest?.('[data-sgex-reabrir],[data-sgex-cancelar],[data-sgex-confirmar]');
+    if(!btn)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(!ehGestor())return;
+    if(btn.hasAttribute('data-sgex-cancelar')){exOs.reabrir=null;exOs.motivo='';exOs.msg='';render();return}
+    if(btn.hasAttribute('data-sgex-reabrir')){
+      const [tipo,id]=btn.dataset.sgexReabrir.split('|');
+      const otId=tipo==='OT'?id:Object.values(sdiRecords).find(x=>(x.rows||[]).includes(id))?.id;
+      const ot=itens.get(otId);
+      if(!ot||!Number.isSafeInteger(ot.revision)||ot.revision<1){
+        exOs.msg='OT vinculada ou revisão não disponível. Atualize a página.';render();return;
+      }
+      exOs.reabrir={tipo,id,num:tipo==='OT'?curto('OT',id):((D.rows||[]).find(x=>x.id===id)?.req||id),otId,revision:ot.revision};
+      exOs.motivo='';exOs.msg='';render();return;
+    }
+    if(btn.hasAttribute('data-sgex-confirmar')){
+      if(exOs.ocupado||!exOs.reabrir)return;
+      const motivo=exOs.motivo.trim();
+      if(motivo.length<5||motivo.length>500){exOs.msg='Informe um motivo entre 5 e 500 caracteres.';render();return;}
+      exOs.ocupado=true;exOs.msg='Registrando a reabertura no banco…';render();
+      enviar({type:'SGM_OP_REABRIR_FINALIZADA',entity:exOs.reabrir.tipo,
+        id:exOs.reabrir.id,motivo,revision:exOs.reabrir.revision,
+        requestId:crypto.randomUUID()});
+    }
+  },true);
   const canExecutionTab = v42CanTab;
   v42CanTab = n => n===25||n===26 ? ['Gestor','Supervisor','Encarregado','Secretaria de OS'].includes(papelRotulo) : canExecutionTab(n);
   const exRenderAnterior=render;
@@ -3649,6 +3689,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'concluir') { receberConcluir(m); return; }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'encerrar') { receberEncerrar(m); return; }
+    if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'reabrir-finalizada') {
+      exOs.ocupado=false;
+      exOs.msg=String(m.mensagem||'Operação processada.');
+      if(m.ok){exOs.reabrir=null;exOs.motivo='';}
+      if(tab===26)render();
+      if(typeof v53Toast==='function')v53Toast(exOs.msg,m.ok?{type:'success'}:{});
+      return;
+    }
     if (m.type === 'SGM_OP_LOCAL_RESULTADO') { receberLocal(m); return; }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'lote') {
       lotePendente = null;
