@@ -3215,6 +3215,129 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
   });
 
+
+  // V55.79 — Execução: consulta objetiva das OS por situação.
+  // Operações de encerramento continuam usando a ficha e as RPC já auditadas.
+  const exOs = { q:'', status:'aberta', office:'', team:'', page:0, finalPage:0, finalQ:'', finalTipo:'todos' };
+  const exEstadoOS = row => {
+    const e=encerradas.get(row.id);
+    const st=estados.get(row.id)?.os_state;
+    if (e?.tipo==='sem_execucao' || st==='cancelada') return 'cancelada';
+    if (e?.tipo==='executada' || st==='concluida') return 'concluida';
+    return 'aberta';
+  };
+  const exRows = () => D.rows || [];
+  const exPaginacao = (items, p, size=80) => {
+    const paginas=Math.max(1,Math.ceil(items.length/size));
+    return { items:items.slice(Math.min(p,paginas-1)*size,(Math.min(p,paginas-1)+1)*size), paginas };
+  };
+  function exFinalizarOSView() {
+    const rows=exRows(), q=canonical(exOs.q);
+    const all=rows.filter(row=>(!exOs.status||exEstadoOS(row)===exOs.status) &&
+      (!exOs.office||row.office===exOs.office) && (!exOs.team||row.team===exOs.team) &&
+      (!q||canonical([row.req,row.id,row.service,row.building,row.site,row.desc].join(' ')).includes(q)));
+    const page=exPaginacao(all,exOs.page);
+    const opts=(arr,v,label)=>'<option value="">'+label+'</option>'+
+      [...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(x=>'<option value="'+h(x)+'" '+(x===v?'selected':'')+'>'+h(x)+'</option>').join('');
+    return `<section id="sgmExecOs" class="panel" style="padding:18px"><h2>Finalizar OS</h2>
+      <p class="sub">Localize a OS, abra sua ficha e registre a execução ou o encerramento. OS vinculada a OT aberta deve ser concluída pelo fluxo da OT.</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
+        <label>Pesquisa <input data-sgex-filter="q" type="search" value="${h(exOs.q)}" placeholder="OS, serviço ou prédio"></label>
+        <label>Situação <select data-sgex-filter="status">
+          ${[['','Todas'],['aberta','Abertas'],['concluida','Concluídas'],['cancelada','Canceladas']].map(([v,t])=>`<option value="${v}" ${exOs.status===v?'selected':''}>${t}</option>`).join('')}
+        </select></label>
+        <label>Equipe <select data-sgex-filter="team">${opts(rows.map(x=>x.team),exOs.team,'Todas')}</select></label>
+        <label>Oficina <select data-sgex-filter="office">${opts(rows.map(x=>x.office),exOs.office,'Todas')}</select></label>
+      </div>
+      <b>${all.length} OS encontradas</b>
+      <div style="overflow:auto;margin:12px 0"><table class="sgma-tabela" style="width:100%"><thead><tr><th>OS</th><th>Edificação</th><th>Equipe / oficina</th><th>Situação</th><th>Ação</th></tr></thead>
+      <tbody>${page.items.map(row=>`<tr><td><b>${h(row.req||row.id)}</b></td><td>${h(row.building||row.local||row.unit||'Sem localização')}</td>
+        <td>${h(row.team||'—')} · ${h(row.office||'—')}</td><td>${h(exEstadoOS(row))}</td>
+        <td><button class="secondary" type="button" data-sgex-open="${h(row.id)}">Abrir ficha</button></td></tr>`).join('')||'<tr><td colspan="5">Nenhuma OS encontrada.</td></tr>'}</tbody></table></div>
+      <div style="display:flex;gap:9px;align-items:center"><button type="button" class="secondary" data-sgex-page="-1" ${exOs.page<=0?'disabled':''}>Anterior</button>
+      <span>Página ${Math.min(exOs.page,page.paginas-1)+1} de ${page.paginas}</span>
+      <button type="button" class="secondary" data-sgex-page="1" ${exOs.page>=page.paginas-1?'disabled':''}>Próxima</button></div></section>`;
+  }
+  function exFinalizadasView() {
+    const q=canonical(exOs.finalQ);
+    const oss=exRows().filter(row=>exEstadoOS(row)!=='aberta').map(row=>({
+      tipo:'OS',id:row.id,num:row.req||row.id,local:row.building||row.local||'—',situacao:exEstadoOS(row)
+    }));
+    const ots=Object.values(sdiRecords).filter(o=>['concluida','cancelada'].includes(itens.get(o.id)?.state)).map(o=>({
+      tipo:'OT',id:o.id,num:curto('OT',o.id),local:o.building||'—',situacao:itens.get(o.id)?.state||'—'
+    }));
+    const all=[...oss,...ots].filter(x=>(exOs.finalTipo==='todos'||exOs.finalTipo===x.tipo) &&
+      (!q||canonical([x.num,x.local,x.situacao].join(' ')).includes(q)));
+    const page=exPaginacao(all,exOs.finalPage);
+    return `<section id="sgmFinalizadas" class="panel" style="padding:18px">
+      <h2>Finalizadas OS/OT</h2><p class="sub">Consulta de encerramentos. OS encerrada pela ficha pode ser reaberta pelo Gestor, com justificativa. A reabertura de OT concluída exige fluxo administrativo próprio e não é liberada nesta tela.</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
+        <label>Pesquisar <input type="search" data-sgex-final="q" value="${h(exOs.finalQ)}" placeholder="Número ou local"></label>
+        <label>Tipo <select data-sgex-final="tipo"><option value="todos">OS e OT</option><option value="OS" ${exOs.finalTipo==='OS'?'selected':''}>OS</option><option value="OT" ${exOs.finalTipo==='OT'?'selected':''}>OT</option></select></label>
+      </div><b>${all.length} registros</b>
+      <div style="overflow:auto;margin:12px 0"><table class="sgma-tabela" style="width:100%"><thead><tr><th>Tipo</th><th>Identificação</th><th>Local</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
+        ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${h(x.num)}</td><td>${h(x.local)}</td><td>${h(x.situacao)}</td>
+          <td>${x.tipo==='OS'?'<button type="button" class="secondary" data-sgex-open="'+h(x.id)+'">Abrir ficha</button>':'<small>Consulta</small>'}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro encontrado.</td></tr>'}
+      </tbody></table></div>
+      <div style="display:flex;gap:9px;align-items:center"><button class="secondary" data-sgex-final-page="-1" ${exOs.finalPage<=0?'disabled':''}>Anterior</button><span>Página ${Math.min(exOs.finalPage,page.paginas-1)+1} de ${page.paginas}</span><button class="secondary" data-sgex-final-page="1" ${exOs.finalPage>=page.paginas-1?'disabled':''}>Próxima</button></div></section>`;
+  }
+  const canExecutionTab = v42CanTab;
+  v42CanTab = n => n===25||n===26 ? ['Gestor','Supervisor','Encarregado','Secretaria de OS'].includes(papelRotulo) : canExecutionTab(n);
+  const exRenderAnterior=render;
+  render=function(...args) {
+    if(tab!==25&&tab!==26) return exRenderAnterior.apply(this,args);
+    const selecionada=tab;
+    cot.pagina=false;
+    tab=15;
+    const resultado=exRenderAnterior.apply(this,args);
+    tab=selecionada;
+    const content=document.getElementById('content');
+    if(content) content.innerHTML=selecionada===25?exFinalizarOSView():exFinalizadasView();
+    const nav=document.querySelector('.nav-secondary');
+    if(nav) {
+      nav.querySelectorAll('.active').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current')});
+      const btn=nav.querySelector('[data-tab="'+selecionada+'"]');
+      if(btn){btn.classList.add('active');btn.setAttribute('aria-current','page')}
+    }
+    return resultado;
+  };
+  document.addEventListener('input',ev=>{
+    const t=ev.target;
+    if(t.matches?.('[data-sgex-filter="q"]')) {
+      const start=t.selectionStart,end=t.selectionEnd;
+      exOs.q=t.value;exOs.page=0;render();
+      const next=document.querySelector('[data-sgex-filter="q"]');next?.focus({preventScroll:true});
+      try{next?.setSelectionRange(start,end)}catch{}
+    }
+    if(t.matches?.('[data-sgex-final="q"]')) {
+      const start=t.selectionStart,end=t.selectionEnd;
+      exOs.finalQ=t.value;exOs.finalPage=0;render();
+      const next=document.querySelector('[data-sgex-final="q"]');next?.focus({preventScroll:true});
+      try{next?.setSelectionRange(start,end)}catch{}
+    }
+  },true);
+  document.addEventListener('change',ev=>{
+    const t=ev.target;
+    if(t.matches?.('[data-sgex-filter]')&&t.dataset.sgexFilter!=='q'){
+      ev.stopImmediatePropagation();exOs[t.dataset.sgexFilter]=t.value;exOs.page=0;render();return;
+    }
+    if(t.matches?.('[data-sgex-final="tipo"]')){
+      ev.stopImmediatePropagation();exOs.finalTipo=t.value;exOs.finalPage=0;render();
+    }
+  },true);
+  document.addEventListener('click',ev=>{
+    const t=ev.target.closest?.('[data-sgex-open],[data-sgex-page],[data-sgex-final-page]');
+    if(!t)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(t.dataset.sgexOpen) {
+      const row=exRows().find(x=>x.id===t.dataset.sgexOpen);
+      if(row) showDetail(row);
+      return;
+    }
+    if(t.dataset.sgexPage){exOs.page=Math.max(0,exOs.page+Number(t.dataset.sgexPage));render()}
+    if(t.dataset.sgexFinalPage){exOs.finalPage=Math.max(0,exOs.finalPage+Number(t.dataset.sgexFinalPage));render()}
+  },true);
+
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
