@@ -220,3 +220,20 @@ export function periodoOperacao(inicio, hoje) {
   d.setUTCDate(d.getUTCDate() + 90);
   return { from, to: d.toISOString().slice(0, 10) };
 }
+
+/** Vincula OS ainda não vinculadas a uma OT existente; RPC valida grupo, estado e revisão. */
+export async function vincularOsOtExistente(client, campaignId, { workOrderId, osIds, expectedRevision }) {
+  const ids = [...new Set(Array.isArray(osIds) ? osIds : [])];
+  if (!UUID.test(campaignId ?? '') || !UUID.test(workOrderId ?? '') ||
+      !Number.isSafeInteger(expectedRevision) || expectedRevision < 1 ||
+      ids.length < 1 || ids.length > 100 || ids.length !== (osIds || []).length ||
+      !ids.every(x => typeof x === 'string' && x.trim().length > 0 && x.length <= 80)) {
+    throw Error('Seleção de OS ou revisão da OT inválida.');
+  }
+  const { data, error } = await client.rpc('sgm_vincular_os_ot_existente', {
+    p_campaign_id: campaignId, p_work_order_id: workOrderId,
+    p_os_ids: ids, p_expected_revision: expectedRevision,
+  });
+  if (error) throw mensagemDoBanco(error, 'Não foi possível vincular as OS à OT existente.');
+  return data;
+}
