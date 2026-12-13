@@ -3344,6 +3344,191 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if(t.dataset.sgexFinalPage){exOs.finalPage=Math.max(0,exOs.finalPage+Number(t.dataset.sgexFinalPage));render()}
   },true);
 
+
+  // V55.80 — Consultas: indicadores globais, rankings rastreáveis e localidades.
+  // Não há comandos de gravação nesta seção; as estatísticas são do pacote oficial.
+  const cs={q:'',tipo:'OS',status:'todas',pagina:0,ranking:'equipe',localTipo:'OS',localQ:''};
+  const csEstadosOT = new Map([['rascunho','aberta'],['programada','aberta'],
+    ['em_execucao','aberta'],['concluida','concluida'],['cancelada','cancelada']]);
+  const csStatusOT = o => csEstadosOT.get(itens.get(o.id)?.state) || 'aberta';
+  const csTable = (heads,body,empty='Nenhum resultado encontrado.') =>
+    '<div style="overflow:auto;margin-top:12px"><table class="sgma-tabela" style="width:100%"><thead><tr>'+
+    heads.map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+
+    (body||'<tr><td colspan="'+heads.length+'">'+h(empty)+'</td></tr>')+'</tbody></table></div>';
+  const csPaginar = (rows,page,size=80) => {
+    const pages=Math.max(1,Math.ceil(rows.length/size));
+    const p=Math.min(Math.max(0,page),pages-1);
+    return {rows:rows.slice(p*size,(p+1)*size),pages,page:p};
+  };
+  function csStatusView() {
+    const filtro=canonical(cs.q);
+    const oss=(D.rows||[]).map(row=>({
+      tipo:'OS',id:row.id,identificacao:row.req||row.id,
+      local:row.building||row.unit||row.local||row.site||'Sem local',
+      oficina:row.office||'—', equipe:row.team||'—',
+      estado:exEstadoOS(row)
+    }));
+    const ots=Object.values(sdiRecords).map(o=>({
+      tipo:'OT',id:o.id,identificacao:curto('OT',o.id),
+      local:o.building||o.site||'Sem local',oficina:o.office||'—',
+      equipe:o.team||'—',estado:csStatusOT(o)
+    }));
+    const base=cs.tipo==='OT'?ots:oss;
+    const rows=base.filter(x=>(cs.status==='todas'||x.estado===cs.status)&&
+      (!filtro||canonical([x.identificacao,x.local,x.equipe,x.oficina,x.id].join(' ')).includes(filtro)));
+    const p=csPaginar(rows,cs.pagina);
+    const body=p.rows.map(x=>'<tr><td><b>'+h(x.identificacao)+'</b></td><td>'+h(x.local)+
+      '</td><td>'+h(x.equipe)+' · '+h(x.oficina)+'</td><td>'+h(x.estado)+'</td><td>'+
+      (x.tipo==='OS'?'<button type="button" class="secondary" data-sgcs-open="'+h(x.id)+'">Abrir ficha</button>':
+        '<button type="button" class="secondary" data-sgcs-ot>Consultar OT</button>')+'</td></tr>').join('');
+    const nA=base.filter(x=>x.estado==='aberta').length,nC=base.filter(x=>x.estado==='concluida').length,nX=base.filter(x=>x.estado==='cancelada').length;
+    return `<section id="sgmConsultas" class="panel" style="padding:18px">
+      <h2>Status de OS/OT</h2><p class="sub">Situação consolidada no pacote de operação do PostgreSQL. Consultas não alteram registros.</p>
+      <div class="sgma-kpis"><div class="sgma-kpi"><span>ABERTAS</span><b>${nA}</b></div>
+        <div class="sgma-kpi"><span>CONCLUÍDAS</span><b>${nC}</b></div><div class="sgma-kpi"><span>CANCELADAS</span><b>${nX}</b></div></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
+        <label>Tipo <select data-sgcs-filter="tipo"><option value="OS" ${cs.tipo==='OS'?'selected':''}>OS</option><option value="OT" ${cs.tipo==='OT'?'selected':''}>OT</option></select></label>
+        <label>Status <select data-sgcs-filter="status">${[['todas','Todos'],['aberta','Abertas'],['concluida','Concluídas'],['cancelada','Canceladas']].map(([v,t])=>'<option value="'+v+'" '+(v===cs.status?'selected':'')+'>'+t+'</option>').join('')}</select></label>
+        <label>Pesquisa <input type="search" data-sgcs-search value="${h(cs.q)}" placeholder="Número, equipe ou prédio"></label>
+      </div><b>${rows.length} registros</b>${csTable(['Identificação','Local','Equipe / oficina','Status','Ação'],body)}
+      <div style="display:flex;gap:9px;align-items:center;margin-top:12px">
+        <button type="button" class="secondary" data-sgcs-page="-1" ${p.page===0?'disabled':''}>Anterior</button>
+        Página ${p.page+1} de ${p.pages}
+        <button type="button" class="secondary" data-sgcs-page="1" ${p.page===p.pages-1?'disabled':''}>Próxima</button>
+      </div></section>`;
+  }
+  function csRankingDados() {
+    const rowsById = new Map((D.rows||[]).map(r=>[r.id,r]));
+    const eventos = new Map();
+    // Encerramentos pela ficha, com usuário e data da gravação.
+    for(const [id,e] of encerradas) {
+      const row=rowsById.get(id);
+      if(!row || !e || !['executada','sem_execucao'].includes(e.tipo)) continue;
+      eventos.set(id,{
+        id, team:row.team||'Sem equipe',office:row.office||'Sem oficina',
+        usuario:e.por||e.encerrado_por||'Não identificado',
+        tipo:e.tipo
+      });
+    }
+    // Conclusões oficiais da execução em OT. Não somar duas vezes a mesma OS.
+    for(const [id,e] of estados){
+      if(!e || e.os_state!=='concluida'||eventos.has(id))continue;
+      const row=rowsById.get(id);
+      if(!row)continue;
+      eventos.set(id,{
+        id,team:row.team||'Sem equipe',office:row.office||'Sem oficina',
+        usuario:e.closed_by_label||e.closed_by||'Não identificado',
+        tipo:'concluida'
+      });
+    }
+    return [...eventos.values()];
+  }
+  function csRankingView() {
+    const eventos=csRankingDados();
+    const coluna={equipe:'team',oficina:'office',usuario:'usuario'}[cs.ranking]||'team';
+    const grupos=new Map();
+    for(const e of eventos){
+      const k=String(e[coluna]||'Não identificado');
+      const a=grupos.get(k)||{chave:k,feitas:0,nao:0};
+      if(e.tipo==='sem_execucao')a.nao++;
+      else a.feitas++;
+      grupos.set(k,a);
+    }
+    const ordered=[...grupos.values()].sort((a,b)=>b.feitas-a.feitas||b.nao-a.nao||a.chave.localeCompare(b.chave,'pt-BR'));
+    const body=ordered.map((g,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+h(g.chave)+'</b></td><td>'+g.feitas+'</td><td>'+g.nao+'</td><td>'+(g.feitas+g.nao)+'</td></tr>').join('');
+    const total=eventos.filter(x=>x.tipo!=='sem_execucao').length;
+    return `<section id="sgmConsultas" class="panel" style="padding:18px">
+      <h2>Ranking de encerramento</h2>
+      <p class="sub">Contagem de OS com registro de conclusão ou encerramento no pacote operacional. Registros sem identificação do responsável são agrupados como Não identificado; não atribuímos encerramentos a usuários por inferência.</p>
+      <div class="sgma-kpis"><div class="sgma-kpi"><span>OS CONCLUÍDAS</span><b>${total}</b></div>
+        <div class="sgma-kpi"><span>SEM EXECUÇÃO</span><b>${eventos.length-total}</b></div>
+        <div class="sgma-kpi"><span>GRUPOS</span><b>${ordered.length}</b></div></div>
+      <label>Ranking por <select data-sgcs-rank>${[['equipe','Equipe'],['oficina','Oficina'],['usuario','Usuário responsável']].map(([v,t])=>`<option value="${v}" ${cs.ranking===v?'selected':''}>${t}</option>`).join('')}</select></label>
+      ${csTable(['Posição',cs.ranking==='usuario'?'Responsável':cs.ranking==='oficina'?'Oficina':'Equipe','Concluídas','Sem execução','Total'],body)}
+      <small>Fonte: registros de execução e encerramentos disponíveis no pacote. A auditoria completa de todos os eventos será integrada posteriormente.</small>
+      </section>`;
+  }
+  function csLocaisView() {
+    const mapa=new Map();
+    const nomeLocal=x=>String(x?.building||x?.unit||x?.local||x?.site||'Sem localização').trim();
+    const somar=(key,kind,state)=>{
+      const o=mapa.get(key)||{local:key,os:0,osAbertas:0,ot:0,otAbertas:0};
+      if(kind==='OS'){o.os++;if(state==='aberta')o.osAbertas++}
+      else{o.ot++;if(state==='aberta')o.otAbertas++}
+      mapa.set(key,o);
+    };
+    for(const row of D.rows||[])somar(nomeLocal(row),'OS',exEstadoOS(row));
+    for(const ot of Object.values(sdiRecords))somar(nomeLocal(ot),'OT',csStatusOT(ot));
+    const q=canonical(cs.localQ);
+    const ordered=[...mapa.values()].filter(x=>!q||canonical(x.local).includes(q)).sort((a,b)=>
+      cs.localTipo==='OT'?b.ot-a.ot||b.otAbertas-a.otAbertas||a.local.localeCompare(b.local,'pt-BR'):
+      b.os-a.os||b.osAbertas-a.osAbertas||a.local.localeCompare(b.local,'pt-BR'));
+    const body=ordered.map((x,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+h(x.local)+'</b></td><td>'+x.os+'</td><td>'+x.osAbertas+'</td><td>'+x.ot+'</td><td>'+x.otAbertas+'</td></tr>').join('');
+    return `<section id="sgmConsultas" class="panel" style="padding:18px"><h2>Localidades OS/OT</h2>
+      <p class="sub">Quantidade de registros por edificação no recorte oficial carregado; OS e OT são contadas separadamente.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0">
+        <label>Ordenar por <select data-sgcs-local-tipo><option value="OS" ${cs.localTipo==='OS'?'selected':''}>Quantidade de OS</option>
+        <option value="OT" ${cs.localTipo==='OT'?'selected':''}>Quantidade de OT</option></select></label>
+        <label>Edificação <input type="search" data-sgcs-local-search value="${h(cs.localQ)}" placeholder="Pesquisar local"></label></div>
+      <b>${ordered.length} localidades</b>
+      ${csTable(['Posição','Edificação','OS totais','OS abertas','OT totais','OT abertas'],body)}</section>`;
+  }
+  const csCanTab = v42CanTab;
+  v42CanTab = n => [27,28,29].includes(n) ? true : csCanTab(n);
+  const csRenderAnterior=render;
+  render=function(...args){
+    if(![27,28,29].includes(tab))return csRenderAnterior.apply(this,args);
+    const t=tab;tab=3;
+    const resultado=csRenderAnterior.apply(this,args);
+    tab=t;
+    const content=document.getElementById('content');
+    if(content)content.innerHTML=t===27?csStatusView():t===28?csRankingView():csLocaisView();
+    const menu=document.querySelector('.nav-secondary');
+    if(menu){
+      menu.querySelectorAll('.active').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current')});
+      const nav=menu.querySelector('[data-tab="'+t+'"]');
+      if(nav){nav.classList.add('active');nav.setAttribute('aria-current','page')}
+    }
+    return resultado;
+  };
+  document.addEventListener('change',ev=>{
+    const t=ev.target;
+    if(t.matches?.('[data-sgcs-filter]')){
+      ev.stopImmediatePropagation();
+      cs[t.dataset.sgcsFilter]=t.value;cs.pagina=0;render();return;
+    }
+    if(t.matches?.('[data-sgcs-rank]')){
+      ev.stopImmediatePropagation();cs.ranking=t.value;render();return;
+    }
+    if(t.matches?.('[data-sgcs-local-tipo]')){
+      ev.stopImmediatePropagation();cs.localTipo=t.value;render();
+    }
+  },true);
+  const csSearchChange=(t,field)=>{
+    const selection=t.selectionStart,end=t.selectionEnd;
+    cs[field]=t.value;if(field==='q')cs.pagina=0;
+    render();
+    const next=document.querySelector(field==='q'?'[data-sgcs-search]':'[data-sgcs-local-search]');
+    next?.focus({preventScroll:true});
+    try{next?.setSelectionRange(selection,end)}catch{}
+  };
+  document.addEventListener('input',ev=>{
+    const t=ev.target;
+    if(t.matches?.('[data-sgcs-search]'))csSearchChange(t,'q');
+    if(t.matches?.('[data-sgcs-local-search]'))csSearchChange(t,'localQ');
+  },true);
+  document.addEventListener('click',ev=>{
+    const t=ev.target.closest?.('[data-sgcs-open],[data-sgcs-ot],[data-sgcs-page]');
+    if(!t)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(t.hasAttribute('data-sgcs-open')){
+      const row=(D.rows||[]).find(x=>x.id===t.dataset.sgcsOpen);
+      if(row)showDetail(row);return;
+    }
+    if(t.hasAttribute('data-sgcs-ot')){tab=15;render();return}
+    if(t.hasAttribute('data-sgcs-page')){cs.pagina=Math.max(0,cs.pagina+Number(t.dataset.sgcsPage));render()}
+  },true);
+
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
