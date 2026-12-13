@@ -258,7 +258,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   function menuAdmin() {
     try {
       const menu = document.querySelector('.nav-secondary');
-      if (!menu || menu.querySelector('[data-sgma-secao]')) return;
+      if (!menu || /Cadastramento/.test(menu.getAttribute('aria-label') || '') || menu.querySelector('[data-sgma-secao]')) return;
       menu.querySelectorAll('[data-tab="19"]').forEach(b => b.remove());
       const botoes = [['acessos', 'Acessos'], ['areas', 'Áreas de manutenção']].map(([id, rotulo]) => {
         const b = document.createElement('button');
@@ -469,7 +469,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (d.sgmaSecao) {
       adm.secao = d.sgmaSecao; adm.msg = ''; adm.erro = false; adm.senha = null;
       if (!adm[adm.secao]) adm.pedido[adm.secao] = false;   // sem dados (ex.: falha anterior): tenta de novo
-      tab = 19; render(); window.scrollTo(0, 0); return;
+      tab = adm.secao === 'areas' ? 31 : 19; render(); window.scrollTo(0, 0); return;
     }
     if ('sgmaAjuda' in d) { adm.ajuda = !adm.ajuda; alvo.setAttribute('aria-expanded', String(adm.ajuda)); mostrar(document.querySelector('#sgmAdmin .sgma-ajuda-texto'), adm.ajuda); return; }
     if ('sgmaCat' in d) { adm.cat = adm.cat === d.sgmaCat ? '' : d.sgmaCat; aplicarFiltroAreas(); return; }
@@ -3579,7 +3579,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (m.type === 'SGM_OP_RONDA_DADOS') { receberRonda(m); return; }
     if (m.type === 'SGM_OP_IR_ADMIN' && ehGestor() && (m.secao === 'acessos' || m.secao === 'areas')) {
       adm.secao = m.secao; adm.msg = ''; adm.senha = null; if (!adm[m.secao]) adm.pedido[m.secao] = false;
-      tab = 19; render(); window.scrollTo(0, 0); return;
+      tab = m.secao === 'areas' ? 31 : 19; render(); window.scrollTo(0, 0); return;
     }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'concluir') { receberConcluir(m); return; }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'encerrar') { receberEncerrar(m); return; }
