@@ -104,3 +104,13 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [x] Conferência de integridade read-only: 3238 OS abertas e 408 vínculos OS/OT antes/depois da migração; nenhuma reabertura V55.82 efetuada; função de consulta não é executável por anon.
 - [ ] Homologar interface e fluxo de PDF com usuário autenticado; sem gravações operacionais durante esta entrega.
 - [ ] Evolução futura: detectar histórico de atendimento perdido após reprogramação por log de eventos e calcular descumprimento original, independentemente da nova data.
+
+## Entrega 9 — Regressão automatizada não destrutiva (13/12/2026)
+- [x] Adicionado `tests/sgm_entrega9_fluxo_integrado.mjs`, com 13 cenários de testes unitários e clientes RPC simulados, sem qualquer conexão com PostgreSQL.
+- [x] Coberturas: duplicidade de OS na criação e vinculação, dias não úteis, revisão da OT em movimentação, resposta da RPC, justificativa e ID de requisição na reabertura, conflito de revisão, consistência do Banco de OS, data e atraso persistidos, consultas sem escrita e indisponibilidade explícita do ranking.
+- [ ] Execução dos testes no runner Node/CI ainda não confirmada. Comando: `npm test` (ou `node --test tests/sgm_entrega9_fluxo_integrado.mjs`).
+- [ ] Homologação autenticada no navegador ainda pendente: fluxos OS→OT→Kanban→Calendário→alteração de data→Semanal OT/PDF→Execução→Consultas.
+- [ ] Permissões de Gestor, Supervisor, Encarregado e Colaborador; teste controlado de escrita/reabertura com protocolo e conferência de auditoria.
+- [ ] Persistência do histórico original de atraso após remanejamento: pendência funcional, não considerar resolvida apenas com o campo `days_late` atual.
+- [ ] Publicação da branch em produção BLOQUEADA até homologação operacional; PR 59 permanece draft.
+- Nenhuma OS/OT foi alterada nesta entrega. Testes construídos em torno de RPC simuladas, sem comprovar comportamento real do banco.
