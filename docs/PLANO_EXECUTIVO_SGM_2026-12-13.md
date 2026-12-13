@@ -219,3 +219,14 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [x] Mudança somente de apresentação, preservando filtros, menus, dados, indicadores e funções operacionais.
 - [ ] Conferir as oito telas na nova prévia antes de aprovar o menu Planejamento.
 - [ ] Visão Geral: aparência aprovada pelo Gestor; divergência histórica 110/128 continua em investigação.
+
+## Homologação Planejamento — Mobilização e Banco de OS (13/12/2026)
+- [x] Mobilização aprovada pelo Gestor em navegação/visual; posição dentro de Planejamento mantida provisoriamente até aprovação da sequência geral.
+- [x] Banco de OS: retirada da faixa de indicadores redundantes (abertas, disponíveis, vinculadas, semanas anteriores, novas e selecionadas). Mantido **somente** cartão de OS atrasadas, clicável para filtrar.
+- [x] Retirada a explicação extensa do cabeçalho e o rodapé “exibindo X de Y / disponíveis / vinculadas”, substituído por quantidade simples de OS pendentes neste filtro e paginação.
+- [x] Criado filtro por **Equipe** ao lado de Localidade, Edificação, Oficina e Situação.
+- [x] Tabela mais compacta: OS, local/equipe, serviço/oficina, prazo e OT, com histórico recolhível e identificação NOVA quando aplicável. OS vinculadas não podem ser vinculadas novamente.
+- [x] Botões para gerar OT e adicionar a OT existente preservados; dados do banco não foram modificados.
+- [ ] Inspecionar layout no navegador e validar números/reprogramação com o Gestor.
+- [ ] Verificar no ambiente de preview o resultado do pipeline npm test/build; não considerar apenas parse JS como homologação.
+- [ ] Após homologação do Banco OS, avaliar ordenação operacional (atrasadas antes das demais) e posição definitiva de Mobilização.
