@@ -85,3 +85,10 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [x] Validação read-only do PostgreSQL: 128 eventos de encerramento, 66 OS concluídas por execução e 62 encerramentos pela ficha, sem eventos V55.82 de reabertura.
 - [ ] Homologação funcional browser das páginas e ações, coerência semanal Kanban/Calendário/PDF, vínculo OS→OT e reabertura com usuário Gestor, sem gravações reais não autorizadas.
 - [ ] Conferir indicador de não execução após data programada, principalmente quando OS é deslocada para semana nova: reprogramação deve preservar histórico para aferir atraso original, caso o usuário queira métrica cumulativa.
+
+### Conferência integrada adicional — 13/12/2026
+- [x] Validação estrutural: as visões do Kanban, Agenda e Calendário derivam da mesma resposta `sgm_consultar_programacao` por `montarVisoesProgramacao`, sem contagem independente.
+- [x] Consulta read-only do planejamento 14–18/12/2026: **86 OT únicas** vinculadas a roteiros, distribuídas de segunda a sexta; nenhuma OT cancelada ou concluída no período. A igualdade entre OT vinculadas e OT distintas indica ausência de duplicidade de OT nos roteiros da semana.
+- [x] Auditoria de encerramentos: **128 OS distintas** com 128 eventos de encerramento; **66** com fechamento via execução e **62** encerradas pela ficha; não existem OS duplicadas no fechamento auditado atual.
+- [x] Nova RPC `sgm_ranking_encerramentos`: `anon` não executa; `authenticated` executa, com validação de usuário ativo na rotina interna.
+- [ ] Não foi executado teste ponta a ponta de interface autenticada ou geração real de PDF; build READY e conferência de SQL não substituem esses testes.
