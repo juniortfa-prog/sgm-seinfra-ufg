@@ -5,9 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   conferirPropostas, vincularOsOtExistente, moverOtParaDia,
-  reabrirFinalizada, consultarRankingAuditado, consultarBancoOS,
+  reabrirFinalizada, consultarRankingAuditado,
 } from '../src/sgm_operacao_ot.mjs';
-import { validarBancoOS } from '../src/sgm_programacao_adapter.mjs';
+import { validarBancoOS, consultarBancoOS } from '../src/sgm_programacao_adapter.mjs';
 
 const CAMP = '11111111-1111-4111-8111-111111111111';
 const OT = '22222222-2222-4222-8222-222222222222';
