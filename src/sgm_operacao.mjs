@@ -354,9 +354,20 @@ window.addEventListener('message', ev => {
             p.expectedRevision < 1 || typeof p.workOrderId !== 'string') ||
           new Set(existentes.map(x=>x.workOrderId)).size !== existentes.length)
         throw Error('Datas ou identificadores inconsistentes na programação semanal.');
-      if (existentes.some(p=>!s.pacote.semRoteiro.some(ot=>ot.work_order_id===p.workOrderId &&
-          ot.revision===p.expectedRevision))) {
-        throw Error('Uma OT já foi programada ou modificada. Atualize o Kanban antes de gerar a semana.');
+      // OTs com roteiro passado continuam elegíveis para reprogramação:
+      // somente roteiro FUTURO ou revisão desatualizada impede inclusão.
+      const dataHoje=new Date().toLocaleDateString('en-CA', {timeZone:'America/Sao_Paulo'});
+      const roteiros=(s.pacote.programacao?.kanban || []);
+      const jaProgramadasFuturo=new Set(roteiros
+        .filter(rota=>rota.dia>=dataHoje)
+        .flatMap(rota=>(rota.ot||[]).map(ot=>ot.work_order_id)));
+      const versoesExistentes=new Map([
+        ...s.pacote.semRoteiro.map(ot=>[ot.work_order_id,ot.revision]),
+        ...roteiros.flatMap(rota=>(rota.ot||[]).map(ot=>[ot.work_order_id,ot.revision]))
+      ]);
+      if (existentes.some(p=>jaProgramadasFuturo.has(p.workOrderId) ||
+          versoesExistentes.get(p.workOrderId)!==p.expectedRevision)) {
+        throw Error('OT com programação futura ou revisão desatualizada. Atualize o Kanban antes de gerar a semana.');
       }
       // A validação definitiva de permissões, estado das OS e concorrência ocorre nas RPC do PostgreSQL.
       // O lote de novas OT é atômico na RPC existente; movimentações de OT existentes são individuais.
@@ -376,7 +387,7 @@ window.addEventListener('message', ev => {
         throw error;
       }
       return 'Programação da semana registrada: '+criadas+' novas OT e '+movidas+
-        ' OT existentes. Confira no Kanban e aprove a semana no Calendário.';
+        ' OT existentes. Confira no Kanban e no Calendário; a impressão utiliza as datas oficiais.';
     }, 'programacao-semana');
   } else if (m.type === 'SGM_OP_GERAR_OT') {
     void executar('Gravando as OT no banco…', async () => {
