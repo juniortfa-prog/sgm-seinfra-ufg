@@ -207,7 +207,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   let rotasOficiais = [];
   const bancoSelecao = new Set();
   let bancoOTDestino = '';
-  const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0, novas: false, situacao: 'fila' };
+  const bancoFiltros = { site: '', building: '', team: '', office: '', q: '', page: 0, novas: false, situacao: 'fila' };
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
   let planoPorOS = new Map();       // V55.58: os_id -> dia programado
   let estados = new Map();          // os_id -> estado de execução vindo do banco
@@ -2748,6 +2748,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       .filter(({item,row}) =>
         (!bancoFiltros.site || row.site === bancoFiltros.site) &&
         (!bancoFiltros.building || (row.building || row.unit || row.local) === bancoFiltros.building) &&
+        (!bancoFiltros.team || row.team === bancoFiltros.team) &&
         (!bancoFiltros.office || row.office === bancoFiltros.office) &&
         (!bancoFiltros.novas || (row.sgmNova === true && !item.work_order_id)) &&
         (!bancoFiltros.situacao || (bancoFiltros.situacao==='fila' ? bancoFilaOperacional(item) : bancoFiltros.situacao==='anteriores' ? bancoPendenteAnterior({item,row}) : bancoSituacao(item) === bancoFiltros.situacao)) &&
@@ -2784,13 +2785,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const sites = registros.map(x => x.row.site);
     const buildings = registros.map(x => x.row.building || x.row.unit || x.row.local);
     const offices = registros.map(x => x.row.office);
+    const teams = registros.map(x => x.row.team);
     const filtrados = bancoFiltradas();
     const disponiveis = filtrados.filter(x => !x.item.work_order_id);
     const vinculadas = filtrados.filter(x => !!x.item.work_order_id);
     const novasAguardando = registros.filter(x => x.row.sgmNova === true && !x.item.work_order_id);
     const atrasadas = registros.filter(x => bancoEmAtraso(x.item));
     const anteriores = registros.filter(bancoPendenteAnterior);
-    const pageSize = 80, pages = Math.max(1,Math.ceil(filtrados.length/pageSize));
+    const pageSize = 40, pages = Math.max(1,Math.ceil(filtrados.length/pageSize));
     bancoFiltros.page = Math.min(bancoFiltros.page,pages-1);
     const pagina = filtrados.slice(bancoFiltros.page*pageSize,(bancoFiltros.page+1)*pageSize);
     const selecionadas = [...bancoSelecao].map(id=>indice.get(id)).filter(Boolean);
@@ -2836,11 +2838,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       return `<tr>
         <td><input type="checkbox" data-sgmb-select="${h(item.os_id)}" ${linked?'disabled':''} ${bancoSelecao.has(item.os_id)?'checked':''} aria-label="Selecionar OS ${h(row.req || item.os_id)}"></td>
         <td><b>${h(row.req || item.os_id)}</b>${row.sgmNova === true && !linked ? '<span class="sgmb-selo nova">NOVA</span>' : ''}<small>${h(item.os_id)}</small></td>
-        <td>${h(local)}<small>${h(row.site || '')}</small></td>
-        <td>${h(row.office || 'Oficina não identificada')}<small>${h(row.team || 'Equipe a definir')}</small></td>
-        <td>${h(row.service || 'Serviço não classificado')}<small>${h(row.desc || row.local || '')}</small></td>
-        <td>${row.gut == null?'—':h(row.gut)} <small>${h(row.hierarchy || row.priority || '')}</small></td>
-        <td>${status}${etiquetaPrazo}${agendaAnterior}</td>
+        <td>${h(local)}<small>${h(row.site || '')} · ${h(row.team || 'Equipe a definir')}</small></td>
+        <td><b>${h(row.service || 'Serviço não classificado')}</b><small>${h(row.office || 'Oficina não identificada')}</small></td>
+        <td>${bancoEmAtraso(item)?`<span class="sgmb-selo atrasada">${bancoDiasAtraso(item)} dias de atraso</span>`:(dataProgramada?`<span class="sgmb-selo livre">${h(dt(dataProgramada))}</span>`:'<small>Sem data</small>')}
+          ${dataProgramada?`<small>Programada: ${h(dt(dataProgramada))}</small>`:''}
+          ${agendaAnterior}
+        </td>
+        <td>${linked?`<span class="sgmb-selo vinculado">${h(curto('OT',item.work_order_id))}</span>`:'<small>Aguardando OT</small>'}</td>
       </tr>`;
     };
     return `<style>
@@ -2851,13 +2855,20 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #content .sgmb-kpi{background:#fff;border:1px solid #d9e5ee;border-radius:10px;padding:12px 14px}
       #content .sgmb-kpi b{display:block;font-size:25px;color:#075f95}
       #content .sgmb-kpi span{font-size:11px;color:#60788c}
+      #content .sgmb-summary{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:4px 0 14px}
+      #content .sgmb-overdue{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid #e9bda9;background:#fff6f1;color:#91401f;border-radius:12px;padding:11px 16px;cursor:pointer;min-width:290px}
+      #content .sgmb-overdue b{font-size:34px;line-height:1;font-weight:800}
+      #content .sgmb-overdue span{font-size:13px;letter-spacing:.035em;font-weight:800}
+      #content .sgmb-overdue small{font-size:11px;color:#96583e;margin-left:auto}
+      #content .sgmb-overdue.ativo{outline:2px solid #b54c23;outline-offset:-2px}
+      #content .sgmb-summary-caption{font-size:12px;color:#647a8a}
       #content .sgmb-filtros{display:flex;gap:9px;align-items:end;flex-wrap:wrap;background:#fff;border:1px solid #d9e5ee;border-radius:10px;padding:12px;margin:12px 0}
       #content .sgmb-filtros label{display:grid;gap:4px;font-size:11px;font-weight:700;color:#526c80;flex:1 1 180px}
       #content .sgmb-filtros input,#content .sgmb-filtros select{width:100%;min-width:0;height:36px}
       #content .sgmb-table-wrap{overflow:auto;max-height:62vh;background:#fff;border:1px solid #d9e5ee;border-radius:10px}
-      #content .sgmb-table{width:100%;border-collapse:collapse;min-width:1000px;font-size:12px}
+      #content .sgmb-table{width:100%;border-collapse:collapse;min-width:820px;font-size:12.5px}
       #content .sgmb-table th{position:sticky;top:0;background:#edf3f8;color:#26465d;text-align:left;padding:10px;z-index:1}
-      #content .sgmb-table td{padding:8px 10px;border-top:1px solid #e7edf2;vertical-align:middle}
+      #content .sgmb-table td{padding:10px 10px;border-top:1px solid #e7edf2;vertical-align:middle;line-height:1.4}#content .sgmb-table tr:hover td{background:#f7fbfe}
       #content .sgmb-table td small{display:block;color:#718596;margin-top:2px;max-width:280px;white-space:normal}
       #content .sgmb-table input{width:16px;height:16px;cursor:pointer}
       #content .sgmb-table input:disabled{cursor:not-allowed}
@@ -2883,23 +2894,17 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       @media(max-width:1150px){#content .sgmb-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
       @media(max-width:700px){#content .sgmb-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#content .sgmb-head h2{font-size:21px}}
     </style>
-    <section class="sgmb-head"><div><span class="sectionlabel">GESTÃO OPERACIONAL</span><h2>Banco de OS</h2>
-      <p>Fila de trabalho: OS sem OT e OS cuja data de execução passou sem conclusão. Para consultar as demais OS ainda abertas, selecione Todas as situações. Gere OT ou adicione OS a uma OT compatível.</p></div></section>
-    <div class="sgmb-kpis">
-      <div class="sgmb-kpi"><b>${bancoOS.length}</b><span>OS abertas no Banco</span></div>
-      <div class="sgmb-kpi"><b>${registros.filter(x=>!x.item.work_order_id).length}</b><span>OS disponíveis para gerar OT</span></div>
-      <div class="sgmb-kpi"><b>${registros.filter(x=>!!x.item.work_order_id).length}</b><span>OS já vinculadas a OT</span></div>
-      <button type="button" class="sgmb-kpi sgmb-atrasadas ${bancoFiltros.situacao==='atrasadas'?'ativo':''}" data-sgmb-only-overdue aria-pressed="${bancoFiltros.situacao==='atrasadas'?'true':'false'}" title="Mostrar OS ainda abertas, cuja data programada de execução já passou"><b>${atrasadas.length}</b><span>OS não executadas na data · clique para filtrar</span></button>
-      <button type="button" class="sgmb-kpi sgmb-anteriores ${bancoFiltros.situacao==='anteriores'?'ativo':''}" data-sgmb-only-older aria-pressed="${bancoFiltros.situacao==='anteriores'?'true':'false'}" title="OS não concluídas com programação em semana anterior"><b>${anteriores.length}</b><span>OS programadas em semanas anteriores e não concluídas · clique para filtrar</span></button>
-      <div class="sgmb-kpi"><b>${bancoSelecao.size}</b><span>OS selecionadas</span></div>
-      <button type="button" class="sgmb-kpi sgmb-novas ${bancoFiltros.novas?'ativo':''}" data-sgmb-only-new aria-pressed="${bancoFiltros.novas?'true':'false'}" ${!novasAguardando.length&&!bancoFiltros.novas?'disabled':''} title="Filtrar apenas OS novas aguardando sua primeira OT">
-        <b>${novasAguardando.length}</b><span>Novas OS aguardando OT · clique para filtrar</span>
+    <section class="sgmb-head"><div><span class="sectionlabel">PLANEJAMENTO</span><h2>OS pendentes</h2></div></section>
+    <div class="sgmb-summary">
+      <button type="button" class="sgmb-overdue ${bancoFiltros.situacao==='atrasadas'?'ativo':''}" data-sgmb-only-overdue aria-pressed="${bancoFiltros.situacao==='atrasadas'?'true':'false'}" title="Mostrar somente OS pendentes cuja data programada já venceu">
+        <b>${atrasadas.length}</b><span>OS ATRASADAS</span><small>${bancoFiltros.situacao==='atrasadas'?'Mostrando somente atrasadas · clique para voltar':'Clique para ver e reprogramar'}</small>
       </button>
+      <span class="sgmb-summary-caption">Somente ordens de serviço ainda não concluídas.</span>
     </div>
-    ${bancoFiltros.situacao==='fila'?'<div role="status" style="font-size:12px;color:#37617a;margin-top:8px">Fila operacional: OS sem OT e atendimentos vencidos. Para pesquisar o histórico completo, escolha Todas as situações.</div>':''}
     <div class="sgmb-filtros">
       <label>Localidade<select data-sgmb-filter="site">${bancoOptions(sites,bancoFiltros.site,'localidades')}</select></label>
       <label>Prédio / edificação<select data-sgmb-filter="building">${bancoOptions(buildings,bancoFiltros.building,'prédios')}</select></label>
+      <label>Equipe<select data-sgmb-filter="team">${bancoOptions(teams,bancoFiltros.team,'equipes')}</select></label>
       <label>Oficina<select data-sgmb-filter="office">${bancoOptions(offices,bancoFiltros.office,'oficinas')}</select></label>
       <label>Situação<select data-sgmb-filter="situacao"><option value="fila" ${bancoFiltros.situacao==='fila'?'selected':''}>Fila operacional (sem OT + atrasadas)</option><option value="" ${!bancoFiltros.situacao?'selected':''}>Todas as situações</option><option value="atrasadas" ${bancoFiltros.situacao==='atrasadas'?'selected':''}>Atendimento vencido</option><option value="anteriores" ${bancoFiltros.situacao==='anteriores'?'selected':''}>Programadas em semanas anteriores, não concluídas</option><option value="sem_ot" ${bancoFiltros.situacao==='sem_ot'?'selected':''}>Sem OT vinculada</option><option value="programadas" ${bancoFiltros.situacao==='programadas'?'selected':''}>Programadas, ainda abertas</option><option value="sem_data" ${bancoFiltros.situacao==='sem_data'?'selected':''}>OT sem data de execução</option></select></label>
       <label>Pesquisar OS / serviço<input type="search" data-sgmb-filter="q" value="${h(bancoFiltros.q)}" placeholder="Número da OS, serviço ou descrição"></label>
@@ -2908,24 +2913,23 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     ${bancoFiltros.novas ? '<div role="status" style="padding:10px 12px;border:1px solid #7ebd99;background:#eaf7ef;border-radius:7px;color:#175637;font-weight:700">Filtro NOVAS ativo: somente OS recém-cadastradas sem OT. Para ver as demais, clique em Limpar filtros.</div>' : ''}
     <div class="sgmb-gerar">
       <button class="action" type="button" data-sgmb-gerar ${podeGerar?'':'disabled'}>＋ Gerar nova OT (${bancoSelecao.size})</button>
-      <span class="sgmb-muted">${selecionadas.length ? (grupoCompativel ? `${selecionadas.length} OS selecionadas · ${h(grupo?.office)} · ${h(grupo?.building || grupo?.unit || grupo?.local)}` : 'Selecione OS de um mesmo prédio, oficina e equipe.') : 'Selecione uma ou mais OS disponíveis do mesmo prédio e oficina.'}</span>
-      <div class="sgmb-vinculo" style="width:100%;padding:12px;background:#fff;border:1px solid #cbdfea;border-radius:8px">
+      <span class="sgmb-muted">${selecionadas.length ? (grupoCompativel ? `${selecionadas.length} OS · ${h(grupo?.office)} · ${h(grupo?.building || grupo?.unit || grupo?.local)}` : 'Selecione OS do mesmo prédio, oficina e equipe.') : 'Selecione OS sem OT para gerar ou vincular.'}</span>
+      <div class="sgmb-vinculo" style="width:100%;padding:10px;background:#fff;border:1px solid #cbdfea;border-radius:8px">
         <b style="display:block;color:#17415b;margin-bottom:6px">Adicionar OS a uma OT já existente</b>
         ${!selecionadas.length?'<small>Marque uma ou mais OS disponíveis na tabela. Aparecerão apenas OT do mesmo prédio, equipe e oficina.</small>':
         !grupoCompativel?'<small>Selecione OS de um único prédio, equipe e oficina.</small>':
         !destinos.length?`<div style="background:#fff6e8;border:1px solid #eacb91;border-radius:6px;padding:9px;color:#81500d">Nenhuma OT aberta e compatível para ${h(grupo.building||grupo.unit||grupo.local)} · ${h(grupo.team)} · ${h(grupo.office)}. ${otMesmoGrupo.length?otMesmoGrupo.length+' OT deste grupo estão encerradas, canceladas ou em execução. ':''}Use <b>Gerar nova OT (${selecionadas.length})</b> acima, sem criar vínculo duplicado.</div>`:
         `<label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>OT de destino:</b><select data-sgmb-existing-ot style="flex:1;min-width:250px;max-width:530px;min-height:36px"><option value="">Escolha a OT a complementar</option>${destinos.map(ot=>`<option value="${h(ot.id)}" ${bancoOTDestino===ot.id?'selected':''}>${h(curto('OT',ot.id))} · ${h(ot.title||ot.building)} · ${ot.rows?.length||0} OS · ${h(itens.get(ot.id)?.state||'')}</option>`).join('')}</select><button class="action" type="button" data-sgmb-vincular ${podeGerar && bancoOTDestino?'':'disabled'}>Adicionar ${selecionadas.length} OS à OT</button></label>`}
       </div>
-      <span class="sgmb-muted" style="color:#9a5208;font-weight:700">Os comandos criam vínculos no PostgreSQL. Vincular a OT existente não cria outra OT. Exige mesmo prédio, equipe e oficina.</span>
+      <span class="sgmb-muted">Mesmo prédio, equipe e oficina. O banco impede vínculos duplicados.</span>
       ${!ehGestor()?'<span class="sgmb-muted">Somente o Gestor pode gerar novas OTs.</span>':''}
       ${selecionadas.length && !['Equipe 1','Equipe 2'].includes(grupo?.team)?'<span class="sgmb-muted">A equipe do prédio precisa estar definida antes de gerar a OT.</span>':''}
     </div>
-    <div class="sgmb-footer"><span class="sgmb-muted">Exibindo ${pagina.length} de ${filtrados.length} OS filtradas · ${disponiveis.length} disponíveis · ${vinculadas.length} vinculadas. A caixa do cabeçalho seleciona todas as OS disponíveis nos filtros, inclusive de outras páginas (máximo 100 por OT).</span>
-      <span class="sgmb-muted">Página ${bancoFiltros.page+1} de ${pages}</span></div>
-    <div class="sgmb-table-wrap"><table class="sgmb-table"><thead><tr><th><input type="checkbox" data-sgmb-select-filtered ${todasMarcadas?'checked':''} ${disponiveis.length?'':'disabled'} title="Selecionar ou desmarcar todas as OS disponíveis nos filtros" aria-label="Selecionar ou desmarcar todas as OS disponíveis nos filtros" data-indeterminate="${parcialmenteMarcadas?'true':'false'}"></th><th>OS</th><th>Prédio / localidade</th><th>Oficina / equipe</th><th>Serviço</th><th>GUT</th><th>Vínculo atual</th></tr></thead>
-      <tbody>${pagina.map(linha).join('') || '<tr><td colspan="7">Nenhuma OS encontrada com os filtros selecionados.</td></tr>'}</tbody></table></div>
+    <div class="sgmb-footer"><span class="sgmb-muted">${filtrados.length} OS pendentes neste filtro</span><span class="sgmb-muted">Página ${bancoFiltros.page+1} de ${pages}</span></div>
+    <div class="sgmb-table-wrap"><table class="sgmb-table"><thead><tr><th><input type="checkbox" data-sgmb-select-filtered ${todasMarcadas?'checked':''} ${disponiveis.length?'':'disabled'} title="Selecionar ou desmarcar todas as OS disponíveis nos filtros" aria-label="Selecionar ou desmarcar todas as OS disponíveis nos filtros" data-indeterminate="${parcialmenteMarcadas?'true':'false'}"></th><th>OS</th><th>Local / equipe</th><th>Serviço / oficina</th><th>Prazo</th><th>OT</th></tr></thead>
+      <tbody>${pagina.map(linha).join('') || '<tr><td colspan="6">Nenhuma OS pendente encontrada com os filtros selecionados.</td></tr>'}</tbody></table></div>
     <div class="sgmb-footer"><button class="secondary" type="button" data-sgmb-page="-1" ${bancoFiltros.page===0?'disabled':''}>← Anterior</button>
-      <span class="sgmb-muted">As OS vinculadas a OT permanecem visíveis, mas não podem ser selecionadas novamente.</span>
+      <span class="sgmb-muted">Apenas OS sem OT podem ser selecionadas.</span>
       <button class="secondary" type="button" data-sgmb-page="1" ${bancoFiltros.page>=pages-1?'disabled':''}>Próxima →</button></div>`;
   }
   function renderBancoOS() {
