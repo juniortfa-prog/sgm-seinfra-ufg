@@ -76,3 +76,12 @@ Status: **Em desenvolvimento; nenhuma modificação de dados de OS/OT por esta e
 - [ ] Comportamento da interface e reabertura real ainda não homologados. Não promover à produção automaticamente.
 
 - [x] Botão Reabrir não é apresentado para OT cancelada sem qualquer OS vinculada. As 8 OT canceladas atualmente no banco não possuem OS; reabrir uma OT vazia sem demanda definida geraria uma ordem inválida. Este caso permanece pendente de fluxo específico de reassociação de OS.
+
+## Entrega 7 — Conferência integrada e ranking oficial (13/12/2026)
+- [x] Identificada divergência do ranking original: dependia de pacote temporário de execução (janela de ±30 dias), não cobria histórico integral nem identificava seguramente o autor de cada encerramento.
+- [x] Aplicada migração V55.83: `sgm_ranking_encerramentos` consulta os eventos de auditoria persistidos, relaciona encerramento à OS efetivamente concluída e fornece equipe, oficina e nome do responsável registrado; nenhuma escrita em OS/OT.
+- [x] A RPC é somente leitura, autenticação obrigatória + perfil ativo, com acesso anônimo revogado; consulta global para todos os perfis autorizados.
+- [x] Frontend passou a consultar essa RPC ao atualizar a programação e a exibir erro explícito se o ranking não estiver disponível; não apresenta contagens incompletas como se fossem totais.
+- [x] Validação read-only do PostgreSQL: 128 eventos de encerramento, 66 OS concluídas por execução e 62 encerramentos pela ficha, sem eventos V55.82 de reabertura.
+- [ ] Homologação funcional browser das páginas e ações, coerência semanal Kanban/Calendário/PDF, vínculo OS→OT e reabertura com usuário Gestor, sem gravações reais não autorizadas.
+- [ ] Conferir indicador de não execução após data programada, principalmente quando OS é deslocada para semana nova: reprogramação deve preservar histórico para aferir atraso original, caso o usuário queira métrica cumulativa.
