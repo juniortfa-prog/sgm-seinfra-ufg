@@ -3292,7 +3292,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <div style="overflow:auto;margin:12px 0"><table class="sgma-tabela" style="width:100%"><thead><tr><th>Tipo</th><th>Identificação</th><th>Local</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
         ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${h(x.num)}</td><td>${h(x.local)}</td><td>${h(x.situacao)}</td>
           <td>${x.tipo==='OS'?'<button type="button" class="secondary" data-sgex-open="'+h(x.id)+'">Abrir ficha</button>':''}
-          ${ehGestor() && (x.tipo==='OT'||x.otId)?'<button type="button" class="secondary" data-sgex-reabrir="'+h(x.tipo+'|'+x.id)+'">Reabrir</button>':x.tipo==='OT'?'<small>Consulta</small>':''}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro encontrado.</td></tr>'}
+          ${ehGestor() && (x.tipo==='OT'||(x.otId&&x.situacao==='concluida'))?'<button type="button" class="secondary" data-sgex-reabrir="'+h(x.tipo+'|'+x.id)+'">Reabrir</button>':x.tipo==='OT'?'<small>Consulta</small>':''}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro encontrado.</td></tr>'}
       </tbody></table></div>
       <div style="display:flex;gap:9px;align-items:center"><button class="secondary" data-sgex-final-page="-1" ${exOs.finalPage<=0?'disabled':''}>Anterior</button><span>Página ${Math.min(exOs.finalPage,page.paginas-1)+1} de ${page.paginas}</span><button class="secondary" data-sgex-final-page="1" ${exOs.finalPage>=page.paginas-1?'disabled':''}>Próxima</button></div></section>`;
   }
@@ -3518,7 +3518,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const csRenderAnterior=render;
   render=function(...args){
     if(![27,28,29].includes(tab))return csRenderAnterior.apply(this,args);
-    const t=tab;tab=11;
+    const t=tab;tab=3;
     const resultado=csRenderAnterior.apply(this,args);
     tab=t;
     const content=document.getElementById('content');
