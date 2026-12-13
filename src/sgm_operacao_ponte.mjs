@@ -3622,6 +3622,106 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     tab=destino;cot.pagina=false;render();window.scrollTo(0,0);
   },true);
 
+
+  // V55.84 — submenu Calendário: alterar dia de atendimento de uma OT.
+  // Quando uma OS pertence à OT, sua data é a data coletiva da OT, evitando
+  // agendas conflitantes para OS dentro da mesma ordem de trabalho.
+  const reag={q:'',tipo:'todas',msg:''};
+  const reagCanTab=v42CanTab;
+  v42CanTab=n=>n===32?podeMover():reagCanTab(n);
+  function reagView(){
+    const q=canonical(reag.q);
+    const ots=Object.values(sdiRecords).filter(o=>{
+      const it=itens.get(o.id);
+      if(!it||['concluida','cancelada'].includes(it.state))return false;
+      if(reag.tipo==='sem_data'&&o.date)return false;
+      if(reag.tipo==='com_data'&&!o.date)return false;
+      return !q||canonical([curto('OT',o.id),o.id,o.title,o.building,o.team,o.office,
+        ...(o.rows||[]).map(id=>D.rows.find(x=>x.id===id)?.req||id)].join(' ')).includes(q);
+    }).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||
+      (a.building||'').localeCompare(b.building||'','pt-BR'));
+    return `<section id="sgmReagendar" class="panel" style="padding:18px">
+      <h2>Alterar data de atendimento</h2>
+      <p class="sub">A data da OS vinculada é a data da OT. Para uma OS sem OT, gere a OT no Banco de OS antes de programar.</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
+        <label>OS, OT ou prédio <input data-sgmrg-search type="search" value="${h(reag.q)}" placeholder="Pesquisar"></label>
+        <label>Programação <select data-sgmrg-tipo>
+          <option value="todas">Todas as OT abertas</option>
+          <option value="sem_data" ${reag.tipo==='sem_data'?'selected':''}>Sem data</option>
+          <option value="com_data" ${reag.tipo==='com_data'?'selected':''}>Com data</option>
+        </select></label>
+        <button type="button" class="secondary" data-sgmrg-ir="24">Banco de OS</button>
+        <button type="button" class="secondary" data-sgmrg-ir="22">Kanban</button>
+      </div>
+      <p role="status" class="sgma-msg">${h(reag.msg)}</p>
+      <b>${ots.length} OT encontradas</b>
+      <div style="overflow:auto;margin-top:10px"><table class="sgma-tabela" style="width:100%">
+        <thead><tr><th>OT / OS</th><th>Equipe e local</th><th>Data atual</th><th>Nova data</th><th>Ação</th></tr></thead><tbody>
+        ${ots.slice(0,100).map(o=>{
+          const it=itens.get(o.id);
+          const aprovado=!semAprov&&it.review==='aprovado';
+          const ids=(o.rows||[]).slice(0,8).map(id=>D.rows.find(x=>x.id===id)?.req||id).join(', ');
+          return `<tr><td><b>${h(curto('OT',o.id))}</b><small>${h(ids)}${(o.rows||[]).length>8?' e outras':''}</small></td>
+            <td>${h(o.team||'—')} · ${h(o.office||'—')}<small>${h(o.building||'—')}</small></td>
+            <td>${o.date?h(dt(o.date)):'A programar'}</td>
+            <td><input type="date" data-sgmrg-dia="${h(o.id)}" min="${h(hoje())}"
+              value="${h(o.date&&o.date>=hoje()?o.date:'')}" ${aprovado?'disabled':''}></td>
+            <td>${aprovado?'<small>Roteiro aprovado: reabra no Kanban</small>':
+             '<button type="button" class="action" data-sgmrg-salvar="'+h(o.id)+'" '+(pendente?'disabled':'')+'>Salvar data</button>'}</td>
+          </tr>`;
+        }).join('')||'<tr><td colspan="5">Nenhuma OT corresponde aos filtros.</td></tr>'}
+        </tbody></table></div>${ots.length>100?'<small>Exibindo as primeiras 100 OT. Refine a pesquisa.</small>':''}
+      </section>`;
+  }
+  const reagRenderAnterior=render;
+  render=function(...args){
+    if(tab!==32)return reagRenderAnterior.apply(this,args);
+    const selected=tab;tab=12;
+    const result=reagRenderAnterior.apply(this,args);
+    tab=selected;
+    const c=document.getElementById('content');
+    if(c)c.innerHTML=reagView();
+    const menu=document.querySelector('.nav-secondary');
+    if(menu){menu.querySelectorAll('.active').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current')});
+      const b=menu.querySelector('[data-tab="32"]');if(b){b.classList.add('active');b.setAttribute('aria-current','page')}}
+    return result;
+  };
+  document.addEventListener('change',ev=>{
+    if(ev.target.matches?.('[data-sgmrg-tipo]')){
+      ev.stopImmediatePropagation();reag.tipo=ev.target.value;render();
+    }
+  },true);
+  document.addEventListener('input',ev=>{
+    const t=ev.target;if(!t.matches?.('[data-sgmrg-search]'))return;
+    const start=t.selectionStart,end=t.selectionEnd;
+    reag.q=t.value;render();
+    const inp=document.querySelector('[data-sgmrg-search]');inp?.focus({preventScroll:true});
+    try{inp?.setSelectionRange(start,end)}catch{}
+  },true);
+  document.addEventListener('click',ev=>{
+    const b=ev.target.closest?.('[data-sgmrg-salvar],[data-sgmrg-ir]');
+    if(!b)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(b.hasAttribute('data-sgmrg-ir')){
+      const n=Number(b.dataset.sgmrgIr);if(v42CanTab(n)){tab=n;render();window.scrollTo(0,0)}
+      return;
+    }
+    if(!podeMover()||pendente)return;
+    const id=b.dataset.sgmrgSalvar,it=itens.get(id),o=sdiRecords[id];
+    const dia=document.querySelector('[data-sgmrg-dia="'+CSS.escape(id)+'"]')?.value||'';
+    if(!it||!o||['concluida','cancelada'].includes(it.state))return;
+    if(!dia||dia===o.date){reag.msg='Informe uma nova data diferente da atual.';render();return}
+    if(!diaUtil(dia)||dia<hoje()||(settings.start&&dia<settings.start)){
+      reag.msg='Escolha um dia útil atual ou futuro, respeitando o início do serviço.';render();return;
+    }
+    if(!semAprov&&it.review==='aprovado'){
+      reag.msg='Roteiro aprovado. Reabra para ajuste no Kanban antes de alterar.';render();return;
+    }
+    pendente=true;reag.msg='Gravando nova data no PostgreSQL…';render();
+    enviar({type:'SGM_OP_MOVER_DIA',movimento:{
+      workOrderId:id,date:dia,expectedRevision:it.revision,semRoteiro:!it.routeId
+    }});
+  },true);
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
