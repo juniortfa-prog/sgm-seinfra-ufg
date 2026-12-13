@@ -2785,6 +2785,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         canonical(ot.building || ot.site)===canonical(grupo.building || grupo.unit || grupo.local) &&
         (ot.rows||[]).length+selecionadas.length<=100;
     }) : [];
+    const otMesmoGrupo = grupoCompativel && grupo ? Object.values(sdiRecords).filter(ot =>
+      canonical(ot.team)===canonical(grupo.team) &&
+      canonical(ot.office)===canonical(grupo.office) &&
+      canonical(ot.building||ot.site)===canonical(grupo.building||grupo.unit||grupo.local)) : [];
     if (!destinos.some(x=>x.id===bancoOTDestino)) bancoOTDestino='';
     const todasMarcadas = disponiveis.length > 0 && disponiveis.every(({item}) => bancoSelecao.has(item.os_id));
     const parcialmenteMarcadas = !todasMarcadas && disponiveis.some(({item}) => bancoSelecao.has(item.os_id));
@@ -2873,14 +2877,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     <div class="sgmb-gerar">
       <button class="action" type="button" data-sgmb-gerar ${podeGerar?'':'disabled'}>＋ Gerar nova OT (${bancoSelecao.size})</button>
       <span class="sgmb-muted">${selecionadas.length ? (grupoCompativel ? `${selecionadas.length} OS selecionadas · ${h(grupo?.office)} · ${h(grupo?.building || grupo?.unit || grupo?.local)}` : 'Selecione OS de um mesmo prédio, oficina e equipe.') : 'Selecione uma ou mais OS disponíveis do mesmo prédio e oficina.'}</span>
-      <label class="sgmb-muted" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        Vincular à OT existente:
-        <select data-sgmb-existing-ot style="max-width:390px;min-height:36px">
-          <option value="">Selecione uma OT compatível</option>
-          ${destinos.map(ot=>`<option value="${h(ot.id)}" ${bancoOTDestino===ot.id?'selected':''}>${h(curto('OT',ot.id))} · ${h(ot.title||ot.building)} · ${ot.rows?.length||0} OS</option>`).join('')}
-        </select>
-      </label>
-      <button class="secondary" type="button" data-sgmb-vincular ${podeGerar && bancoOTDestino?'':'disabled'}>Vincular ${selecionadas.length} OS à OT selecionada</button>
+      <div class="sgmb-vinculo" style="width:100%;padding:12px;background:#fff;border:1px solid #cbdfea;border-radius:8px">
+        <b style="display:block;color:#17415b;margin-bottom:6px">Adicionar OS a uma OT já existente</b>
+        ${!selecionadas.length?'<small>Marque uma ou mais OS disponíveis na tabela. Aparecerão apenas OT do mesmo prédio, equipe e oficina.</small>':
+        !grupoCompativel?'<small>Selecione OS de um único prédio, equipe e oficina.</small>':
+        !destinos.length?`<div style="background:#fff6e8;border:1px solid #eacb91;border-radius:6px;padding:9px;color:#81500d">Nenhuma OT aberta e compatível para ${h(grupo.building||grupo.unit||grupo.local)} · ${h(grupo.team)} · ${h(grupo.office)}. ${otMesmoGrupo.length?otMesmoGrupo.length+' OT deste grupo estão encerradas, canceladas ou em execução. ':''}Use <b>Gerar nova OT (${selecionadas.length})</b> acima, sem criar vínculo duplicado.</div>`:
+        `<label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>OT de destino:</b><select data-sgmb-existing-ot style="flex:1;min-width:250px;max-width:530px;min-height:36px"><option value="">Escolha a OT a complementar</option>${destinos.map(ot=>`<option value="${h(ot.id)}" ${bancoOTDestino===ot.id?'selected':''}>${h(curto('OT',ot.id))} · ${h(ot.title||ot.building)} · ${ot.rows?.length||0} OS · ${h(itens.get(ot.id)?.state||'')}</option>`).join('')}</select><button class="action" type="button" data-sgmb-vincular ${podeGerar && bancoOTDestino?'':'disabled'}>Adicionar ${selecionadas.length} OS à OT</button></label>`}
+      </div>
       <span class="sgmb-muted" style="color:#9a5208;font-weight:700">Os comandos criam vínculos no PostgreSQL. Vincular a OT existente não cria outra OT. Exige mesmo prédio, equipe e oficina.</span>
       ${!ehGestor()?'<span class="sgmb-muted">Somente o Gestor pode gerar novas OTs.</span>':''}
       ${selecionadas.length && !['Equipe 1','Equipe 2'].includes(grupo?.team)?'<span class="sgmb-muted">A equipe do prédio precisa estar definida antes de gerar a OT.</span>':''}
