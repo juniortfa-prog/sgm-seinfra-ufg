@@ -3573,7 +3573,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;margin:14px 0">
         ${bloco('1. Aprovar usuários','O usuário solicita acesso. O Gestor aprova e define perfil e escopo.',[[19,'Acessos']])}
         ${bloco('2. Formar e programar OT','No Banco de OS, selecione as demandas; gere OT ou vincule a uma compatível. Programe no Kanban.',[[24,'Banco de OS'],[22,'Kanban']])}
-        ${bloco('3. Alterar data de atendimento','Use Mudar dia ou arraste a OT no Kanban. Consulte a programação no Calendário.',[[22,'Kanban'],[12,'Calendário']])}
+        ${bloco('3. Alterar data de atendimento','Pesquise OS ou OT, escolha dia útil e salve. Uma OS vinculada acompanha a data da sua OT.',[[32,'Alterar data'],[12,'Calendário'],[22,'Kanban']])}
         ${bloco('4. Finalizar OS','Pesquise a OS e abra a ficha. OS vinculada a OT aberta segue a finalização pela OT.',[[25,'Finalizar OS']])}
         ${bloco('5. Finalizar OT','Abra o submenu Finalizar OT, selecione as OT elegíveis e confirme a data de conclusão.',[['finalizarOT','Finalizar OT']])}
         ${bloco('6. Colaboradores','Utilize Minhas OT ou Agenda diária conforme seu perfil. É possível fixar o SGM na tela inicial do celular.',[[18,'Minhas OT'],[17,'Agenda diária']])}
