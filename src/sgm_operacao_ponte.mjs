@@ -782,10 +782,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const menu = document.querySelector('.nav-secondary');
     if (!menu || !/Execução/.test(menu.getAttribute('aria-label') || '') || menu.querySelector('[data-sgmc-pagina]')) return;
     const b = document.createElement('button');
-    b.type = 'button'; b.dataset.sgmcPagina = '1'; b.textContent = 'Concluir OT';
+    b.type = 'button'; b.dataset.sgmcPagina = '1'; b.textContent = 'Finalizar OT';
     if (cot.pagina) { b.className = 'active'; b.setAttribute('aria-current', 'page'); menu.querySelectorAll('[data-tab],[data-sgmr-pagina]').forEach(x => { x.classList.remove('active'); x.removeAttribute('aria-current'); }); }
-    const primeiro = menu.querySelector('[data-sgmr-pagina]');
-    if (primeiro) menu.insertBefore(b, primeiro); else menu.append(b);
+    const primeiraFinalizada = menu.querySelector('[data-tab="26"]');
+    if (primeiraFinalizada) menu.insertBefore(b, primeiraFinalizada);
+    else { const primeiro = menu.querySelector('[data-sgmr-pagina]'); if (primeiro) menu.insertBefore(b, primeiro); else menu.append(b); }
     const prim = document.querySelector('.nav-primary button.active small');
     if (prim && !prim.dataset.sgmc) { const n = parseInt(prim.textContent, 10); if (n) { prim.textContent = `${n + 1} páginas`; prim.dataset.sgmc = '1'; } }
   }
