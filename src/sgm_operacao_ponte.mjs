@@ -1170,88 +1170,87 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     return [...semanas].sort();
   };
   // Fonte compartilhada: roteiros reais + previsão do motor. Propostas não são OT gravadas.
+  // Previsão conservadora: distribui OTs abertas PRIMEIRO e propostas novas
+  // somente na capacidade residual de cada equipe/oficina em cada dia.
+  // A simulação não altera PostgreSQL: somente confirmação pode gravar.
   function previsoesCompartilhadas(dias) {
-    const datas = new Set(dias);
-    const osParaOT = new Map(), comRoteiro = new Set();
-    const agora = hoje();
-    // A programação sugerida nunca recria serviços encerrados ou concluídos no banco.
-    // OT de roteiro vencido permanece na fila nativa "A programar", não vira proposta nova.
-    const resolvida = id => encerradas.has(id) || estados.get(id)?.os_state === 'concluida';
-    for (const ot of Object.values(sdiRecords))
-      if (itens.get(ot.id)?.state !== 'cancelada')
-        for (const id of ot.rows || []) osParaOT.set(id, ot.id);
-    // Uma OT vinculada somente a roteiro PASSADO continua elegível
-    // para reprogramação. Apenas a programação futura bloqueia nova sugestão.
-    for (const rota of v42State.routes || [])
-      if (rota.date >= agora)
-        for (const item of rota.items || []) comRoteiro.add(item.otId);
-    const propostas = [], existentes = new Map(), vistos = new Set();
-    for (const job of planoOriginal().all || []) {
-      const dia = isoDay(calendarDate(job.start));
-      // Datas anteriores são histórico, nunca novos comandos de programação.
-      if (!datas.has(dia) || dia < agora || isClosedDay(dia)) continue;
-      const novos = [];
-      for (const os of job.r || []) {
-        if (isClosed(os) || resolvida(os.id) || v543DeferredRefrig(os) || vistos.has(os.id)) continue;
-        vistos.add(os.id);
-        const otId = osParaOT.get(os.id);
-        if (otId) {
-          const ot = sdiRecords[otId], info = itens.get(otId);
-          if (!ot || comRoteiro.has(otId) || !v53OTActiveCount(ot) || ['cancelada','concluida'].includes(info?.state)) continue;
-          if (!existentes.has(otId)) existentes.set(otId, { tipo:'existente', dia, otId, team:ot.team, office:ot.office, building:ot.building, osIds:ot.rows || [] });
-        } else novos.push(os.id);
+    const hojeISO=hoje(), elegiveis=dias.filter(d=>d>=hojeISO && !isClosedDay(d));
+    if(!elegiveis.length)return [];
+    const indexRows=new Map((D.rows||[]).map(row=>[row.id,row]));
+    const vinculadas=new Map(),comRoteiroFuturo=new Set();
+    const ocupacao=new Map();
+    const key=(dia,team,office)=>[dia,team,office].join('|');
+    const contar=(dia,team,office)=>{const k=key(dia,team,office);ocupacao.set(k,(ocupacao.get(k)||0)+1)};
+    const disponivel=(dia,team,office)=>{
+      const frentes=Math.max(0,Math.min(20,Number(cap(team,office)?.fronts)||0));
+      return frentes>0 && (ocupacao.get(key(dia,team,office))||0)<frentes;
+    };
+    for(const ot of Object.values(sdiRecords))
+      if(itens.get(ot.id)?.state!=='cancelada')
+        for(const id of ot.rows||[])vinculadas.set(id,ot.id);
+    for(const rota of v42State.routes||[]) {
+      for(const item of rota.items||[]) {
+        if(rota.date>=hojeISO)comRoteiroFuturo.add(item.otId);
+        if(elegiveis.includes(rota.date))contar(rota.date,rota.team,rota.office);
       }
-      for(let i=0;i<novos.length;i+=100) propostas.push({tipo:'nova',dia,team:job.team,office:job.office,building:job.building,osIds:novos.slice(i,i+100)});
     }
-    // Priorizar saldos de OT anteriores ao invés de criar somente OT novas.
-    // O limite diário é conservador: uma OT adicional por frente produtiva,
-    // sem sobrepor os roteiros oficiais nem as propostas do cálculo.
-    const diasElegiveis = dias.filter(dia => dia >= agora && !isClosedDay(dia));
-    const ocupacao = new Map();
-    const registrarVaga = (dia, team, office) => {
-      const key = dia + '|' + team + '|' + office;
-      ocupacao.set(key, (ocupacao.get(key) || 0) + 1);
+    const resolvida=id=>encerradas.has(id)||estados.get(id)?.os_state==='concluida';
+    const priorizar=osIds=>{
+      const linhas=osIds.map(id=>indexRows.get(id)).filter(Boolean);
+      const rank=linhas.length?Math.min(...linhas.map(r=>{
+        const p=String(r.priority||'').toLowerCase();
+        return /institucional|cr[ií]tica/.test(p)?0:/emerg[eê]ncia|alta/.test(p)?1:/m[eé]dia/.test(p)?2:3;
+      })):3;
+      const gut=Math.max(0,...linhas.map(r=>Number(r.gut)||0));
+      return {rank,gut};
     };
-    for (const rota of v42State.routes || [])
-      if (diasElegiveis.includes(rota.date))
-        for (const item of rota.items || [])
-          registrarVaga(rota.date, rota.team, rota.office);
-    for (const p of [...existentes.values(), ...propostas])
-      registrarVaga(p.dia, p.team, p.office);
-    const hierarquia = row => {
-      const pr = String(row.priority || '').toLowerCase();
-      if (/cr[ií]tica|institucional/.test(pr)) return 0;
-      if (/alta|emerg[eê]ncia/.test(pr)) return 1;
-      if (/m[eé]dia/.test(pr)) return 2;
-      return 3;
-    };
-    const fila = Object.values(sdiRecords).filter(ot => {
-      const info = itens.get(ot.id);
-      return info && !['cancelada','concluida'].includes(info.state) &&
-        !ot.validatedAt && v53OTActiveCount(ot) > 0 && !comRoteiro.has(ot.id) &&
-        !existentes.has(ot.id);
-    }).sort((a,b) => {
-      const osA = (a.rows||[]).map(id=>D.rows.find(r=>r.id===id)).filter(Boolean);
-      const osB = (b.rows||[]).map(id=>D.rows.find(r=>r.id===id)).filter(Boolean);
-      const rank = xs=>Math.min(3,...xs.map(hierarquia));
-      const gut = xs=>Math.max(0,...xs.map(row=>Number(row.gut)||0));
-      return rank(osA)-rank(osB) || gut(osB)-gut(osA) || (a.created||'').localeCompare(b.created||'');
+    const propostasNovas=[],otVistas=new Set(),osVistas=new Set();
+    const jobs=planoOriginal().all||[];
+    for(const job of jobs) {
+      const dia=isoDay(calendarDate(job.start));
+      if(!elegiveis.includes(dia))continue;
+      const novas=[];
+      for(const os of job.r||[]){
+        if(isClosed(os)||resolvida(os.id)||v543DeferredRefrig(os)||osVistas.has(os.id))continue;
+        osVistas.add(os.id);
+        if(vinculadas.has(os.id))continue;
+        novas.push(os.id);
+      }
+      for(let i=0;i<novas.length;i+=100)
+        propostasNovas.push({tipo:'nova',preferencia:dia,team:job.team,office:job.office,building:job.building,osIds:novas.slice(i,i+100)});
+    }
+    // Inclui também as OT que o cálculo legado não selecionou: é o saldo pendente.
+    const otPendentes=Object.values(sdiRecords).filter(ot=>{
+      const info=itens.get(ot.id);
+      if(!info||otVistas.has(ot.id)||comRoteiroFuturo.has(ot.id)||ot.validatedAt)return false;
+      if(['cancelada','concluida'].includes(info.state)||v53OTActiveCount(ot)<=0)return false;
+      otVistas.add(ot.id);
+      return true;
+    }).map(ot=>{
+      const info=itens.get(ot.id);
+      return {tipo:'existente',otId:ot.id,team:info.team,office:info.office,building:ot.building,osIds:ot.rows||[],preferencia:elegiveis[0]};
     });
-    for (const ot of fila) {
-      const info = itens.get(ot.id);
-      for(const dia of diasElegiveis) {
-        const key = dia + '|' + info.team + '|' + info.office;
-        const capacidade = cap(info.team,info.office);
-        const frentes = Math.max(0,Math.min(20,Number(capacidade?.fronts)||0));
-        if (!frentes || (ocupacao.get(key)||0)>=frentes) continue;
-        existentes.set(ot.id,{tipo:'existente',dia,otId:ot.id,
-          team:info.team,office:info.office,building:ot.building,osIds:ot.rows||[],
-          origem:'saldo de OT pendente'});
-        registrarVaga(dia,info.team,info.office);
-        break;
+    const comparar=(a,b)=>{
+      const pa=priorizar(a.osIds),pb=priorizar(b.osIds);
+      return pa.rank-pb.rank||pb.gut-pa.gut||String(a.preferencia).localeCompare(String(b.preferencia));
+    };
+    const resultado=[];
+    const inserir=p=>{
+      // Não converte previsões em compromissos sem capacidade confirmada.
+      // Cada OT consome, no mínimo, uma frente/dia; serviços maiores podem
+      // precisar de reprogramação manual após vistoria.
+      const datas=[...elegiveis.filter(d=>d>=p.preferencia),...elegiveis.filter(d=>d<p.preferencia)];
+      for(const dia of datas){
+        if(!disponivel(dia,p.team,p.office))continue;
+        contar(dia,p.team,p.office);
+        resultado.push({...p,dia});
+        return true;
       }
-    }
-    return [...existentes.values(),...propostas];
+      return false;
+    };
+    otPendentes.sort(comparar).forEach(inserir);
+    propostasNovas.sort(comparar).forEach(inserir);
+    return resultado;
   }
   function conteudoSemanal() {
     const semanas = semanasDisponiveis();
