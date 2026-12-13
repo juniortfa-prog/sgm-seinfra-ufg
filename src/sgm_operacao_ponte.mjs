@@ -1211,21 +1211,21 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
   function conteudoSemanal() {
     const semanas = semanasDisponiveis();
-    if (!semanas.includes(semanalInicio)) semanalInicio = inicioDaSemana(hoje());
+    if (!semanas.includes(semanalInicio)) semanalInicio = bancoInicioSemanaOperacional();
     const todas = (v42State.routes || []).filter(r=>r.date >= semanalInicio && r.date <= deslocarDia(semanalInicio,4));
     const oficinas = [...new Set([...(v42State.routes || []).map(r => r.office),...previsoesCompartilhadas(Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i))).map(p=>p.office)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
     const filtradas = todas.filter(r=>(!semanalEquipe || r.team===semanalEquipe) && (!semanalOficina || r.office===semanalOficina));
     const dias = Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i));
     const nomes = ['Segunda','Terça','Quarta','Quinta','Sexta'];
     const previstas = previsoesCompartilhadas(dias).filter(p=>(!semanalEquipe||p.team===semanalEquipe)&&(!semanalOficina||p.office===semanalOficina));
-    const imprimirLiberado = filtradas.some(r=>(r.items||[]).length>0) && (semAprov || filtradas.every(r=>r.review==='Aprovado'));
+    const imprimirLiberado = filtradas.some(r=>(r.items||[]).some(x => itens.get(x.otId)?.state !== 'cancelada')) && (semAprov || filtradas.filter(r=>(r.items||[]).some(x => itens.get(x.otId)?.state !== 'cancelada')).every(r=>r.review==='Aprovado'));
     const roteirosPendentes = filtradas.filter(r=>r.review!=='Aprovado').length;
     const opcoes = semanas.map(x=>'<option value="'+esc(x)+'" '+(x===semanalInicio?'selected':'')+'>'+esc(dt(x))+' a '+esc(dt(deslocarDia(x,4)))+'</option>').join('');
     const equipeOpts = ['', 'Equipe 1','Equipe 2'].map(x=>'<option value="'+esc(x)+'" '+(x===semanalEquipe?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
     const oficinaOpts = ['',...oficinas].map(x=>'<option value="'+esc(x)+'" '+(x===semanalOficina?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
     const diasHTML = dias.map((dia,i)=>{
       const rotas = filtradas.filter(r=>r.date===dia);
-      const cartoes = rotas.flatMap(r=>(r.items || []).map(it=>{
+      const cartoes = rotas.flatMap(r=>(r.items || []).filter(it=>itens.get(it.otId)?.state!=='cancelada').map(it=>{
         const ot = sdiRecords[it.otId]; if(!ot) return '';
         const os = (ot.rows || []).map(id=>D.rows.find(x=>x.id===id)).filter(Boolean);
         const osHtml = os.map(x=>'<li>OS '+esc(x.req || x.id)+' · '+esc(x.service || x.desc || 'Serviço')+'</li>').join('');
@@ -1246,14 +1246,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       return '<section class="sgm-semanal-dia"><header><b>'+nomes[i]+'</b><small>'+esc(dt(dia))+' · '+cartoes.filter(Boolean).length+' OT em roteiro · '+previstas.filter(p=>p.dia===dia).length+' propostas</small></header>'+
         (cartoes.filter(Boolean).join('')+sugestoes || '<p class="sub">Sem serviços previstos.</p>')+'</section>';
     }).join('');
-    const nOT = filtradas.reduce((n,r)=>n+(r.items?.length||0),0);
+    const nOT = filtradas.reduce((n,r)=>n+(r.items||[]).filter(x=>itens.get(x.otId)?.state!=='cancelada').length,0);
     const nAprovadas = filtradas.filter(r=>r.review==='Aprovado').length;
     return '<section id="sgm-semanal-ot" class="panel" aria-label="Semanal OT, consulta de programação">'+
       '<div class="row space"><div><h2>Semanal OT</h2><p class="sub">Programação e propostas do mesmo planejamento do Calendário. Alterações somente no Kanban.</p></div><button type="button" class="action" data-sgm-semanal-pdf '+(!imprimirLiberado?'disabled title="Conclua a programação no Kanban e aprove todos os roteiros da seleção no Calendário"':'')+'>Gerar PDF</button></div>'+
       '<div class="sgm-semanal-filtros"><label>Semana<select data-sgm-semanal-semana>'+opcoes+'</select></label><label>Equipe<select data-sgm-semanal-equipe>'+equipeOpts+'</select></label><label>Oficina<select data-sgm-semanal-oficina>'+oficinaOpts+'</select></label></div>'+
       '<p class="sub">'+nOT+' OT em roteiros · '+filtradas.length+' roteiros · '+(semAprov ? 'aprovação dispensada · ' : nAprovadas+' aprovados · '+roteirosPendentes+' aguardando aprovação · ')+previstas.length+' propostas sem roteiro. Impressão inclui apenas as OT efetivamente programadas, sem previsões. Sem edição nesta página.</p>'+
       '<div class="sgm-semanal-grade">'+diasHTML+'</div>'+
-      '<p class="sub">'+previstas.length+' proposta(s) ainda sem roteiro · '+(imprimirLiberado?'Relatório liberado com as OT oficialmente programadas. Propostas não gravadas não serão impressas.':'A impressão exige OT programadas e, quando aplicável, roteiros aprovados. Faça alterações no Kanban.')+'</p></section>';
+      '<p class="sub">'+previstas.length+' proposta(s) ainda sem roteiro · '+(imprimirLiberado?'Relatório liberado com as OT oficialmente programadas. Propostas não gravadas e OT canceladas não serão impressas.':'A impressão exige OT programadas e, quando aplicável, roteiros aprovados. Faça alterações no Kanban.')+'</p></section>';
   }
   function decorarPrevisoesKanban() {
     if(tab!==22) return;
@@ -1409,7 +1409,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     for(const cell of document.querySelectorAll('.monthCell[data-month-day]')) {
       if(cell.dataset.sgmFonte) continue;
       const date=cell.dataset.monthDay;
-      const reais=(v42State.routes||[]).filter(r=>r.date===date).reduce((n,r)=>n+(r.items?.length||0),0);
+      const reais=(v42State.routes||[]).filter(r=>r.date===date).reduce((n,r)=>n+(r.items||[]).filter(it=>itens.get(it.otId)?.state!=='cancelada').length,0);
       const espera=propostas.filter(p=>p.dia===date).length;
       if(!reais&&!espera) continue;
       const hint=document.createElement('small');hint.className='sgm-fonte-dia';
@@ -2727,7 +2727,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const bancoEmAtraso = item => Boolean(bancoDataProgramada(item) && bancoDataProgramada(item) < hoje());
   const bancoDiasAtraso = item => {
     const data=bancoDataProgramada(item);
-    if (!data || !/^\\d{4}-\\d{2}-\\d{2}$/.test(data)) return 0;
+    if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return 0;
     const vencimento=Date.parse(data+'T12:00:00Z');
     const agora=Date.parse(hoje()+'T12:00:00Z');
     return Number.isFinite(vencimento)&&Number.isFinite(agora)
