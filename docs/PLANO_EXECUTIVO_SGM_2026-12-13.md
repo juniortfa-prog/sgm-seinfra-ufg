@@ -196,3 +196,12 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
   da OT e não equivale à comprovação de SLA por OS.
 - A migration foi validada só no banco descartável e precisa de revisão
   e autorização antes de qualquer aplicação institucional.
+
+## Homologação tela a tela — Visão Geral / Diagnóstico (13/12/2026)
+- [x] Aprovados pelo gestor: Resumo do plano e tela Resultados; manter ambos sem alterações de layout.
+- [x] Simplificado Diagnóstico (subaba 1): ocultação da faixa superior de indicadores redundantes e retirada dos cinco cartões iniciais e dos três cartões finais da seção Atenção da gestão.
+- [x] Removido o quadro azul “Onde está o demonstrativo completo das OS?” e seu atalho, sem excluir os dados operacionais ou o menu Resultados.
+- [x] Análises detalhadas por oficina, prioridade, território, categoria e situação preservadas para não retirar ferramentas de consulta sem validação.
+- [ ] Validar visualmente Diagnóstico no preview gerado pelo novo commit, incluindo navegação Resumo do plano → Diagnóstico → Resultados.
+- [ ] Divergência de 110 encerradas no resumo estático versus 128 eventos auditados: **pendente de reconciliação da fonte**, sem manipulação artificial de números.
+- [ ] Confirmar testes automatizados e READY do novo deployment. PR #59 permanece draft, sem merge e sem publicação em produção.
