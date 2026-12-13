@@ -2860,9 +2860,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <div class="sgmb-kpi"><b>${registros.filter(x=>!x.item.work_order_id).length}</b><span>OS disponíveis para gerar OT</span></div>
       <div class="sgmb-kpi"><b>${registros.filter(x=>!!x.item.work_order_id).length}</b><span>OS já vinculadas a OT</span></div>
       <button type="button" class="sgmb-kpi sgmb-atrasadas ${bancoFiltros.situacao==='atrasadas'?'ativo':''}" data-sgmb-only-overdue aria-pressed="${bancoFiltros.situacao==='atrasadas'?'true':'false'}" title="Filtrar OS abertas com atendimento programado antes de hoje"><b>${atrasadas.length}</b><span>OS com atendimento vencido · clique para filtrar</span></button>
-      <button type="button" class="sgmb-kpi sgmb-anteriores ${bancoFiltros.situacao==='anteriores'?'ativo':''}" data-sgmb-only-older aria-pressed="${bancoFiltros.situacao==='anteriores'?'true':'false'}" title="OS abertas antes do início da semana operacional, inclusive programadas e sem OT"><b>${anteriores.length}</b><span>Pendentes de semanas anteriores · clique para filtrar</span></button>
+      <button type="button" class="sgmb-kpi sgmb-anteriores ${bancoFiltros.situacao==='anteriores'?'ativo':''}" data-sgmb-only-older aria-pressed="${bancoFiltros.situacao==='anteriores'?'true':'false'}" title="OS abertas antes do início da semana operacional, inclusive programadas e sem OT"><b>${anteriores.length}</b><span>OS abertas antes desta semana · clique para filtrar (não indica prazo vencido)</span></button>
       <div class="sgmb-kpi"><b>${bancoSelecao.size}</b><span>OS selecionadas</span></div>
-      <button type="button" class="sgmb-kpi sgmb-novas ${bancoFiltros.novas?'ativo':''}" data-sgmb-only-new aria-pressed="${bancoFiltros.novas?'true':'false'}" title="Filtrar apenas OS novas aguardando sua primeira OT">
+      <button type="button" class="sgmb-kpi sgmb-novas ${bancoFiltros.novas?'ativo':''}" data-sgmb-only-new aria-pressed="${bancoFiltros.novas?'true':'false'}" ${!novasAguardando.length&&!bancoFiltros.novas?'disabled':''} title="Filtrar apenas OS novas aguardando sua primeira OT">
         <b>${novasAguardando.length}</b><span>Novas OS aguardando OT · clique para filtrar</span>
       </button>
     </div>
@@ -2872,8 +2872,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <label>Oficina<select data-sgmb-filter="office">${bancoOptions(offices,bancoFiltros.office,'oficinas')}</select></label>
       <label>Situação<select data-sgmb-filter="situacao"><option value="" ${!bancoFiltros.situacao?'selected':''}>Todas as situações</option><option value="atrasadas" ${bancoFiltros.situacao==='atrasadas'?'selected':''}>Atendimento vencido</option><option value="anteriores" ${bancoFiltros.situacao==='anteriores'?'selected':''}>Pendentes de semanas anteriores</option><option value="sem_ot" ${bancoFiltros.situacao==='sem_ot'?'selected':''}>Sem OT vinculada</option><option value="programadas" ${bancoFiltros.situacao==='programadas'?'selected':''}>Programadas, ainda abertas</option><option value="sem_data" ${bancoFiltros.situacao==='sem_data'?'selected':''}>OT sem data de execução</option></select></label>
       <label>Pesquisar OS / serviço<input type="search" data-sgmb-filter="q" value="${h(bancoFiltros.q)}" placeholder="Número da OS, serviço ou descrição"></label>
-      <button class="secondary" type="button" data-sgmb-clear>Limpar filtros${bancoFiltros.novas?' (inclui NOVAS)':''}</button>
+      <button class="secondary" type="button" data-sgmb-clear>Limpar filtros${bancoFiltros.novas?' (NOVAS ativo)':''}</button>
     </div>
+    ${bancoFiltros.novas ? '<div role="status" style="padding:10px 12px;border:1px solid #7ebd99;background:#eaf7ef;border-radius:7px;color:#175637;font-weight:700">Filtro NOVAS ativo: somente OS recém-cadastradas sem OT. Para ver as demais, clique em Limpar filtros.</div>' : ''}
     <div class="sgmb-gerar">
       <button class="action" type="button" data-sgmb-gerar ${podeGerar?'':'disabled'}>＋ Gerar nova OT (${bancoSelecao.size})</button>
       <span class="sgmb-muted">${selecionadas.length ? (grupoCompativel ? `${selecionadas.length} OS selecionadas · ${h(grupo?.office)} · ${h(grupo?.building || grupo?.unit || grupo?.local)}` : 'Selecione OS de um mesmo prédio, oficina e equipe.') : 'Selecione uma ou mais OS disponíveis do mesmo prédio e oficina.'}</span>
@@ -3074,18 +3075,21 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (somenteAnteriores) {
       ev.preventDefault();ev.stopImmediatePropagation();
       bancoFiltros.situacao=bancoFiltros.situacao==='anteriores'?'':'anteriores';
+      bancoFiltros.novas=false;
       bancoFiltros.page=0;bancoSelecao.clear();renderBancoOS();return;
     }
     const somenteAtrasadas = ev.target.closest?.('[data-sgmb-only-overdue]');
     if (somenteAtrasadas) {
       ev.preventDefault();ev.stopImmediatePropagation();
       bancoFiltros.situacao=bancoFiltros.situacao==='atrasadas'?'':'atrasadas';
+      bancoFiltros.novas=false;
       bancoFiltros.page=0;bancoSelecao.clear();renderBancoOS();return;
     }
     const somenteNovas = ev.target.closest?.('[data-sgmb-only-new]');
     if (somenteNovas) {
       ev.preventDefault();ev.stopImmediatePropagation();
       bancoFiltros.novas=!bancoFiltros.novas;
+      if(bancoFiltros.novas) bancoFiltros.situacao='';
       bancoFiltros.page=0;
       bancoSelecao.clear();
       renderBancoOS();
