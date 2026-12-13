@@ -3270,7 +3270,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       tipo:'OS',id:row.id,num:row.req||row.id,local:row.building||row.local||'—',situacao:exEstadoOS(row),otId:Object.values(sdiRecords).find(o=>(o.rows||[]).includes(row.id))?.id||''
     }));
     const ots=Object.values(sdiRecords).filter(o=>['concluida','cancelada'].includes(itens.get(o.id)?.state)).map(o=>({
-      tipo:'OT',id:o.id,num:curto('OT',o.id),local:o.building||'—',situacao:itens.get(o.id)?.state||'—',otId:o.id
+      tipo:'OT',id:o.id,num:curto('OT',o.id),local:o.building||'—',situacao:itens.get(o.id)?.state||'—',otId:o.id,temOs:Boolean((o.rows||[]).length)
     }));
     const all=[...oss,...ots].filter(x=>(exOs.finalTipo==='todos'||exOs.finalTipo===x.tipo) &&
       (!q||canonical([x.num,x.local,x.situacao].join(' ')).includes(q)));
@@ -3292,7 +3292,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <div style="overflow:auto;margin:12px 0"><table class="sgma-tabela" style="width:100%"><thead><tr><th>Tipo</th><th>Identificação</th><th>Local</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
         ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${h(x.num)}</td><td>${h(x.local)}</td><td>${h(x.situacao)}</td>
           <td>${x.tipo==='OS'?'<button type="button" class="secondary" data-sgex-open="'+h(x.id)+'">Abrir ficha</button>':''}
-          ${ehGestor() && (x.tipo==='OT'||(x.otId&&x.situacao==='concluida'))?'<button type="button" class="secondary" data-sgex-reabrir="'+h(x.tipo+'|'+x.id)+'">Reabrir</button>':x.tipo==='OT'?'<small>Consulta</small>':''}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro encontrado.</td></tr>'}
+          ${ehGestor() && (x.tipo==='OT'?x.temOs:(x.otId&&x.situacao==='concluida'))?'<button type="button" class="secondary" data-sgex-reabrir="'+h(x.tipo+'|'+x.id)+'">Reabrir</button>':x.tipo==='OT'?'<small>'+(x.temOs?'Consulta':'OT sem OS vinculada')+'</small>':''}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro encontrado.</td></tr>'}
       </tbody></table></div>
       <div style="display:flex;gap:9px;align-items:center"><button class="secondary" data-sgex-final-page="-1" ${exOs.finalPage<=0?'disabled':''}>Anterior</button><span>Página ${Math.min(exOs.finalPage,page.paginas-1)+1} de ${page.paginas}</span><button class="secondary" data-sgex-final-page="1" ${exOs.finalPage>=page.paginas-1?'disabled':''}>Próxima</button></div></section>`;
   }
