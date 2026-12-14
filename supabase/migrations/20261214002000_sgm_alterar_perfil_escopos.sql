@@ -1,5 +1,5 @@
 -- SGM · atualização de perfil e escopos de usuário existente (homologação).
--- NÃO executar diretamente em produção antes de aprovar o PR e os testes.
+-- Instalar apenas no fluxo de liberação com CI aprovada e verificação de privilégios.
 -- Somente gestor autenticado altera usuários que não são gestores.
 -- Perfis disponíveis: supervisor, encarregado, colaborador, secretaria_os, tecnico.
 -- Preserva trilha de auditoria no sgm_access_events.
@@ -135,3 +135,5 @@ REVOKE ALL ON FUNCTION public.sgm_alterar_perfil_escopos(uuid,uuid,text,jsonb) F
 REVOKE ALL ON FUNCTION public.sgm_alterar_perfil_escopos(uuid,uuid,text,jsonb) FROM anon;
 GRANT EXECUTE ON FUNCTION public.sgm_alterar_perfil_escopos(uuid,uuid,text,jsonb) TO authenticated;
 REVOKE ALL ON FUNCTION sgm_internal.alterar_perfil_escopos(uuid,uuid,text,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sgm_internal.alterar_perfil_escopos(uuid,uuid,text,jsonb) TO authenticated;
+-- Autorização efetiva ocorre no primeiro comando da função interna: gestor_or_fail().
