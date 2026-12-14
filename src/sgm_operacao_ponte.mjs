@@ -3655,52 +3655,115 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // V55.84 — submenu Calendário: alterar dia de atendimento de uma OT.
   // Quando uma OS pertence à OT, sua data é a data coletiva da OT, evitando
   // agendas conflitantes para OS dentro da mesma ordem de trabalho.
-  const reag={q:'',tipo:'todas',msg:''};
+  const reag={q:'',tipo:'todas',equipe:'',localidade:'',oficina:'',page:0,msg:''};
+  const REAG_POR_PAGINA=40;
   const reagCanTab=v42CanTab;
   v42CanTab=n=>n===32?podeMover():reagCanTab(n);
+  const reagRows=new Map((D.rows||[]).map(r=>[r.id,r]));
+  const reagOptions=(valores,atual,titulo)=>{
+    const itens=[...new Set(valores.filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR'));
+    return '<option value="">'+h(titulo)+'</option>'+itens.map(x=>'<option value="'+h(x)+'" '+(x===atual?'selected':'')+'>'+h(x)+'</option>').join('');
+  };
   function reagView(){
     const q=canonical(reag.q);
-    const ots=Object.values(sdiRecords).filter(o=>{
+    // Exibir também OT concluídas/canceladas para consulta, nunca para editar.
+    // A fonte é exclusivamente a coleção de OT retornada pelo PostgreSQL.
+    const all=Object.values(sdiRecords);
+    const situacao=o=>itens.get(o.id)?.state||'indefinida';
+    const localidade=o=>o.site||reagRows.get((o.rows||[])[0])?.site||'';
+    const ots=all.filter(o=>{
       const it=itens.get(o.id);
-      if(!it||['concluida','cancelada'].includes(it.state))return false;
+      if(!it)return false;
+      if(reag.equipe && o.team!==reag.equipe)return false;
+      if(reag.localidade && localidade(o)!==reag.localidade)return false;
+      if(reag.oficina && o.office!==reag.oficina)return false;
       if(reag.tipo==='sem_data'&&o.date)return false;
       if(reag.tipo==='com_data'&&!o.date)return false;
-      return !q||canonical([curto('OT',o.id),o.id,o.title,o.building,o.team,o.office,
-        ...(o.rows||[]).map(id=>D.rows.find(x=>x.id===id)?.req||id)].join(' ')).includes(q);
+      if(reag.tipo==='abertas'&&['concluida','cancelada'].includes(it.state))return false;
+      if(reag.tipo==='concluidas'&&it.state!=='concluida')return false;
+      if(reag.tipo==='canceladas'&&it.state!=='cancelada')return false;
+      return !q||canonical([curto('OT',o.id),o.id,o.title,o.building,localidade(o),o.team,o.office,
+        ...(o.rows||[]).flatMap(id=>{const r=reagRows.get(id);return [r?.req||id,r?.service,r?.desc]})].join(' ')).includes(q);
     }).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||
       (a.building||'').localeCompare(b.building||'','pt-BR'));
-    return `<section id="sgmReagendar" class="panel" style="padding:18px">
-      <h2>Alterar data de atendimento</h2>
-      <p class="sub">A data da OS vinculada é a data da OT. Para uma OS sem OT, gere a OT no Banco de OS antes de programar.</p>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
-        <label>OS, OT ou prédio <input data-sgmrg-search type="search" value="${h(reag.q)}" placeholder="Pesquisar"></label>
-        <label>Programação <select data-sgmrg-tipo>
-          <option value="todas">Todas as OT abertas</option>
-          <option value="sem_data" ${reag.tipo==='sem_data'?'selected':''}>Sem data</option>
-          <option value="com_data" ${reag.tipo==='com_data'?'selected':''}>Com data</option>
+    const paginas=Math.max(1,Math.ceil(ots.length/REAG_POR_PAGINA));
+    reag.page=Math.max(0,Math.min(reag.page,paginas-1));
+    const fatia=ots.slice(reag.page*REAG_POR_PAGINA,(reag.page+1)*REAG_POR_PAGINA);
+    return `<style id="sgmrg-css">
+      #sgmReagendar{border:0;box-shadow:none;background:transparent;padding:0!important}
+      #sgmReagendar .sgmrg-intro{font-size:13px;color:#5c7183;margin:0 0 14px}
+      #sgmReagendar .sgmrg-filters{display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:12px;padding:14px;border:1px solid #dbe6ee;border-radius:12px;background:#fff;margin-bottom:12px}
+      #sgmReagendar .sgmrg-filters label{display:grid;gap:5px;font-size:12px;font-weight:750;color:#38576b}
+      #sgmReagendar .sgmrg-filters input,#sgmReagendar .sgmrg-filters select{width:100%;min-width:0;min-height:38px;border-radius:7px}
+      #sgmReagendar .sgmrg-toolbar{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:10px 0}
+      #sgmReagendar .sgmrg-count{font-size:14px;font-weight:800;color:#163d59}
+      #sgmReagendar .sgmrg-table-wrap{overflow:auto;background:white;border:1px solid #dbe6ee;border-radius:11px;max-height:70vh}
+      #sgmReagendar .sgma-tabela{border-collapse:collapse;min-width:900px}
+      #sgmReagendar .sgma-tabela th{position:sticky;top:0;background:#edf4f8;z-index:1;color:#26475d;padding:12px;text-align:left}
+      #sgmReagendar .sgma-tabela td{padding:11px 12px;border-top:1px solid #e9eff3;vertical-align:middle}
+      #sgmReagendar .sgma-tabela tbody tr:hover td{background:#f7fbfe}
+      #sgmReagendar .sgmrg-ot{background:none;border:0;padding:0;color:#0a5d94;text-decoration:underline;cursor:pointer;font-weight:800;font-size:13px}
+      #sgmReagendar .sgmrg-details{margin-top:7px;max-width:420px}
+      #sgmReagendar .sgmrg-details summary{cursor:pointer;font-size:12px;color:#42697f}
+      #sgmReagendar .sgmrg-details ul{margin:7px 0 0;padding-left:20px;max-height:170px;overflow:auto;font-size:12px}
+      #sgmReagendar .sgmrg-details li{padding:3px 0}
+      #sgmReagendar .sgmrg-date{min-width:150px}
+      #sgmReagendar .sgmrg-pagination{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+      @media(max-width:950px){#sgmReagendar .sgmrg-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:560px){#sgmReagendar .sgmrg-filters{grid-template-columns:1fr}}
+    </style>
+    <section id="sgmReagendar" class="panel">
+      <p class="sgmrg-intro">Consulte as OS vinculadas a cada OT antes de alterar a programação. A alteração da OT atualiza a programação das OS vinculadas.</p>
+      <div class="sgmrg-filters">
+        <label>Pesquisar OS, OT ou prédio<input data-sgmrg-search type="search" value="${h(reag.q)}" placeholder="Número, prédio ou serviço"></label>
+        <label>Equipe<select data-sgmrg-filter="equipe">${reagOptions(all.map(o=>o.team),reag.equipe,'Todas as equipes')}</select></label>
+        <label>Localidade<select data-sgmrg-filter="localidade">${reagOptions(all.map(localidade),reag.localidade,'Todas as localidades')}</select></label>
+        <label>Oficina<select data-sgmrg-filter="oficina">${reagOptions(all.map(o=>o.office),reag.oficina,'Todas as oficinas')}</select></label>
+        <label>Situação<select data-sgmrg-tipo>
+          <option value="todas" ${reag.tipo==='todas'?'selected':''}>Todas as OT cadastradas</option>
+          <option value="abertas" ${reag.tipo==='abertas'?'selected':''}>Abertas</option>
+          <option value="com_data" ${reag.tipo==='com_data'?'selected':''}>Programadas com data</option>
+          <option value="sem_data" ${reag.tipo==='sem_data'?'selected':''}>A programar (sem data)</option>
+          <option value="concluidas" ${reag.tipo==='concluidas'?'selected':''}>Concluídas (consulta)</option>
+          <option value="canceladas" ${reag.tipo==='canceladas'?'selected':''}>Canceladas (consulta)</option>
         </select></label>
-        <button type="button" class="secondary" data-sgmrg-ir="24">Banco de OS</button>
-        <button type="button" class="secondary" data-sgmrg-ir="22">Kanban</button>
+        <div style="display:flex;align-items:end;gap:8px;flex-wrap:wrap">
+          <button type="button" class="secondary" data-sgmrg-clear>Limpar</button>
+          <button type="button" class="secondary" data-sgmrg-ir="24">Banco de OS</button>
+          <button type="button" class="secondary" data-sgmrg-ir="22">Kanban</button>
+        </div>
       </div>
       <p role="status" class="sgma-msg">${h(reag.msg)}</p>
-      <b>${ots.length} OT encontradas</b>
-      <div style="overflow:auto;margin-top:10px"><table class="sgma-tabela" style="width:100%">
-        <thead><tr><th>OT / OS</th><th>Equipe e local</th><th>Data atual</th><th>Nova data</th><th>Ação</th></tr></thead><tbody>
-        ${ots.slice(0,100).map(o=>{
+      <div class="sgmrg-toolbar"><b class="sgmrg-count">${ots.length} OT encontradas</b><small>Consulta completa dos registros carregados do PostgreSQL · ${all.length} OT no total</small></div>
+      <div class="sgmrg-table-wrap"><table class="sgma-tabela" style="width:100%">
+        <thead><tr><th>OT e OS vinculadas</th><th>Equipe / oficina / local</th><th>Data atual</th><th>Nova data</th><th>Ação</th></tr></thead><tbody>
+        ${fatia.map(o=>{
           const it=itens.get(o.id);
-          const aprovado=!semAprov&&it.review==='aprovado';
-          const ids=(o.rows||[]).slice(0,8).map(id=>D.rows.find(x=>x.id===id)?.req||id).join(', ');
-          return `<tr><td><b>${h(curto('OT',o.id))}</b><small>${h(ids)}${(o.rows||[]).length>8?' e outras':''}</small></td>
-            <td>${h(o.team||'—')} · ${h(o.office||'—')}<small>${h(o.building||'—')}</small></td>
-            <td>${o.date?h(dt(o.date)):'A programar'}</td>
-            <td><input type="date" data-sgmrg-dia="${h(o.id)}" min="${h(hoje())}"
-              value="${h(o.date&&o.date>=hoje()?o.date:'')}" ${aprovado?'disabled':''}></td>
-            <td>${aprovado?'<small>Roteiro aprovado: reabra no Kanban</small>':
-             '<button type="button" class="action" data-sgmrg-salvar="'+h(o.id)+'" '+(pendente?'disabled':'')+'>Salvar data</button>'}</td>
+          const encerrada=['concluida','cancelada'].includes(it?.state);
+          const aprovado=!semAprov&&it?.review==='aprovado';
+          const bloqueada=encerrada||aprovado;
+          const os=(o.rows||[]).map(id=>({id,row:reagRows.get(id)}));
+          const listagem=os.map(x=>'<li><b>OS '+h(x.row?.req||x.id)+'</b> · '+h(x.row?.service||x.row?.desc||'Serviço não informado')+'</li>').join('');
+          return `<tr><td>
+            <button type="button" class="sgmrg-ot" data-sgmrg-details="${h(o.id)}" aria-label="Exibir OS vinculadas à ${h(curto('OT',o.id))}">${h(curto('OT',o.id))}</button>
+            <details class="sgmrg-details" data-sgmrg-detail="${h(o.id)}"><summary>${os.length} OS vinculada(s) · ver relação</summary><ul>${listagem||'<li>Nenhuma OS informada.</li>'}</ul></details>
+            </td>
+            <td><b>${h(o.team||'—')}</b> · ${h(o.office||'—')}<small>${h(o.building||'—')} · ${h(localidade(o))}</small></td>
+            <td>${o.date?h(dt(o.date)):'A programar'}${encerrada?'<small> · '+h(situacao(o))+'</small>':''}</td>
+            <td>${bloqueada?'—':`<input class="sgmrg-date" type="date" data-sgmrg-dia="${h(o.id)}" min="${h(hoje())}"
+              value="${h(o.date&&o.date>=hoje()?o.date:'')}">`}</td>
+            <td>${encerrada?'<small>Somente consulta</small>':
+              aprovado?'<small>Roteiro aprovado: reabra no Kanban</small>':
+              '<button type="button" class="action" data-sgmrg-salvar="'+h(o.id)+'" '+(pendente?'disabled':'')+'>Salvar data</button>'}</td>
           </tr>`;
         }).join('')||'<tr><td colspan="5">Nenhuma OT corresponde aos filtros.</td></tr>'}
-        </tbody></table></div>${ots.length>100?'<small>Exibindo as primeiras 100 OT. Refine a pesquisa.</small>':''}
-      </section>`;
+        </tbody></table></div>
+      <div class="sgmrg-pagination">
+        <button type="button" class="secondary" data-sgmrg-page="-1" ${reag.page===0?'disabled':''}>← Anterior</button>
+        <small>Página ${reag.page+1} de ${paginas}</small>
+        <button type="button" class="secondary" data-sgmrg-page="1" ${reag.page>=paginas-1?'disabled':''}>Próxima →</button>
+      </div>
+    </section>`;
   }
   const reagRenderAnterior=render;
   render=function(...args){
@@ -3717,20 +3780,34 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   };
   document.addEventListener('change',ev=>{
     if(ev.target.matches?.('[data-sgmrg-tipo]')){
-      ev.stopImmediatePropagation();reag.tipo=ev.target.value;render();
+      ev.stopImmediatePropagation();reag.tipo=ev.target.value;reag.page=0;render();return;
     }
+    const filtro=ev.target.closest?.('[data-sgmrg-filter]');
+    if(filtro){ev.stopImmediatePropagation();reag[filtro.dataset.sgmrgFilter]=filtro.value;reag.page=0;render();}
+
   },true);
   document.addEventListener('input',ev=>{
     const t=ev.target;if(!t.matches?.('[data-sgmrg-search]'))return;
     const start=t.selectionStart,end=t.selectionEnd;
-    reag.q=t.value;render();
+    reag.q=t.value;reag.page=0;render();
     const inp=document.querySelector('[data-sgmrg-search]');inp?.focus({preventScroll:true});
     try{inp?.setSelectionRange(start,end)}catch{}
   },true);
   document.addEventListener('click',ev=>{
-    const b=ev.target.closest?.('[data-sgmrg-salvar],[data-sgmrg-ir]');
+    const b=ev.target.closest?.('[data-sgmrg-salvar],[data-sgmrg-ir],[data-sgmrg-details],[data-sgmrg-page],[data-sgmrg-clear]');
     if(!b)return;
     ev.preventDefault();ev.stopImmediatePropagation();
+    if(b.hasAttribute('data-sgmrg-details')){
+      const detalhe=document.querySelector('[data-sgmrg-detail="'+CSS.escape(b.dataset.sgmrgDetails)+'"]');
+      if(detalhe)detalhe.open=!detalhe.open;
+      return;
+    }
+    if(b.hasAttribute('data-sgmrg-page')){
+      reag.page=Math.max(0,reag.page+Number(b.dataset.sgmrgPage));render();return;
+    }
+    if(b.hasAttribute('data-sgmrg-clear')){
+      Object.assign(reag,{q:'',tipo:'todas',equipe:'',localidade:'',oficina:'',page:0,msg:''});render();return;
+    }
     if(b.hasAttribute('data-sgmrg-ir')){
       const n=Number(b.dataset.sgmrgIr);if(v42CanTab(n)){tab=n;render();window.scrollTo(0,0)}
       return;
