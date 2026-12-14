@@ -1070,7 +1070,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const tabela = document.createElement('table');
     tabela.className = 'sgm-horizonte-tabela';
     const cabecalho = document.createElement('thead');
-    cabecalho.innerHTML = '<tr><th>Semana</th><th>OT em roteiros</th><th>OT existentes a programar</th><th>Novas OT propostas</th><th>Ação</th></tr>';
+    cabecalho.innerHTML = '<tr><th>Semana</th><th>OT em roteiros</th><th>OT existentes a programar</th><th>Novas OT propostas</th></tr>';
     tabela.append(cabecalho);
     const corpo = document.createElement('tbody');
     for (const semana of dados.semanas) {
@@ -1080,12 +1080,6 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       td(semana.agendadas.size + ' OT em roteiro(s)');
       td(semana.sugeridas.length + ' aguardando data/roteiro');
       td(semana.novas.length + ' proposta(s) sem OT');
-      const acao = document.createElement('td');
-      const abrir = document.createElement('button');
-      abrir.type = 'button'; abrir.className = 'secondary';
-      abrir.dataset.sgmHorizonteSemana = semana.inicio;
-      abrir.textContent = 'Ver no Kanban';
-      acao.append(abrir); linha.append(acao);
       corpo.append(linha);
     }
     tabela.append(corpo); quadro.append(tabela);
@@ -1606,17 +1600,6 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (quantidade) sgmPlanoSemanas = Math.min(4, Math.max(1, Number(quantidade.value) || 2));
     document.querySelector('#content .sgm-op-gerar')?.remove();
     decorarPreprogramacao();
-  }, true);
-
-  document.addEventListener('click', ev => {
-    const botao = ev.target.closest?.('[data-sgm-horizonte-semana]');
-    if (!botao) return;
-    ev.preventDefault(); ev.stopImmediatePropagation();
-    const semana = botao.dataset.sgmHorizonteSemana;
-    const base = v545Base();
-    const indice = Math.round((Date.parse(semana + 'T12:00:00Z') - Date.parse(base + 'T12:00:00Z')) / 604800000);
-    if (!Number.isFinite(indice)) return;
-    v545Week = indice; tab = 22; render();
   }, true);
 
   document.addEventListener('click', ev => {
