@@ -1429,84 +1429,6 @@ let sheets=group(rows,x=>x.office).map(([office,items])=>`<article class="weekly
 return panel('Programação semanal | emissão para encarregados',`<div class="row space"><button class="secondary" id="printPrev" ${printWeek===0?'disabled':''}>← Semana anterior</button><strong>Semana ${printWeek+1} de ${weeks} · ${dt(iso(begin))} a ${dt(iso(finish))}</strong><button class="secondary" id="printNext" ${printWeek===weeks-1?'disabled':''}>Próxima semana →</button></div><div class="settings"><div class="field"><label>Equipe</label><select id="printTeam">${['Equipe 1','Equipe 2'].map(t=>`<option ${t===printTeam?'selected':''}>${t}</option>`).join('')}</select></div><div class="field"><label>Oficina</label><select id="printOffice"><option value="">Todas as oficinas</option>${offices.map(o=>`<option ${o===printOffice?'selected':''}>${esc(o)}</option>`).join('')}</select></div></div><button id="printWeekly" ${!rows.length?'disabled':''}>Imprimir / salvar em PDF</button><p class="sub">Imprima para entrega em campo ou abra a Ordem de Trabalho para registrar cada OS digitalmente. As marcações em papel não atualizam o sistema.</p>`)+weeklyActions(rows)+`<div id="weeklyOutput">${sheets||note('Nenhuma intervenção programada nesta semana para a seleção.')}</div>`;
 }
 function doWeeklyPrint(){let w=window.open('','_blank');if(!w){uiAlert('Permita a abertura de pop-ups para imprimir.');return}w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>SEINFRA – Programação semanal</title><style>@page{size:A4 landscape;margin:12mm}body{font:11px Arial;color:#123653;margin:0}h2{font-size:20px;margin:10px 0}h3{font-size:14px}h4{font-size:12px;margin:12px 0 5px}.weeklyBrand{display:flex;gap:18px;align-items:center}.weeklyBrand img{max-width:100px;max-height:48px;object-fit:contain}.weeklyBrand small{display:block}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #b9c8d4;padding:6px;vertical-align:top;overflow-wrap:anywhere}th{background:#e5eff7;color:#123653}thead{display:table-header-group}tr{break-inside:avoid}.weeklySheet{break-after:page}.weeklySheet:last-child{break-after:auto}.weeklyBlock h4{break-after:avoid}p{margin:7px 0}.sub{color:#536675}hr{border:0;border-top:1px solid #ddd}</style></head><body>'+document.getElementById('weeklyOutput').innerHTML+'
-<!-- SGM DIAGNOSTICO HEADER V55.78 -->
-<style id="sgm-diagnostico-header-v5578">
-body.sgm-diag-view .executive-strip{background:linear-gradient(105deg,#f4f9fc,#eaf3f8);border:1px solid #d9e7ef;border-radius:16px;padding:20px 22px 16px;box-shadow:0 5px 22px rgba(22,62,92,.06);margin-bottom:20px}
-body.sgm-diag-view .executive-strip-heading{display:flex!important;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
-body.sgm-diag-view .executive-strip-heading>div:first-child{min-width:200px;flex:1}
-body.sgm-diag-view .executive-strip-heading .eyebrow-dark{display:block!important;letter-spacing:1.2px;font-size:10px;font-weight:800;color:#337fa9}
-body.sgm-diag-view .executive-strip-heading h2{font-size:clamp(23px,2.3vw,30px)!important;letter-spacing:-.65px;margin:4px 0 3px;font-weight:800;color:#142b42}
-body.sgm-diag-view .sgm-diag-subtitle{font-size:12px;color:#577184;margin:0;line-height:1.5}
-body.sgm-diag-view .v33-strip-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
-body.sgm-diag-view .sgm-diag-help{display:inline-flex;align-items:center;gap:7px;border:1px solid #c9d8e4;background:#fff;color:#15577e;border-radius:999px;padding:8px 13px;font:700 12px inherit;cursor:pointer;min-height:34px}
-body.sgm-diag-view .sgm-diag-help:hover,body.sgm-diag-view .sgm-diag-help:focus-visible{background:#e6f3fc;outline-color:#237fb2}
-body.sgm-diag-view .sgm-diag-help svg{width:17px;height:17px}
-body.sgm-diag-view .base-local-chip{white-space:normal}
-body.sgm-diag-view .headerMetrics{grid-column:1/-1}
-body.sgm-diag-view #v52Help{display:none!important}
-#sgmDiagHelpDialog{border:0;border-radius:17px;padding:0;width:min(680px,calc(100vw - 26px));max-height:min(85vh,760px);box-shadow:0 25px 80px #0b253f66;color:#193449;font:14px/1.55 system-ui,Arial,sans-serif}
-#sgmDiagHelpDialog::backdrop{background:rgba(9,28,47,.65)}
-#sgmDiagHelpDialog .sgm-dh-head{background:linear-gradient(115deg,#0d395e,#125e8e);color:#fff;padding:22px 25px;display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
-#sgmDiagHelpDialog .sgm-dh-head h2{font-size:22px;margin:2px 0 4px;color:#fff}
-#sgmDiagHelpDialog .sgm-dh-head p{margin:0;color:#c9e5f5;font-size:12px}
-#sgmDiagHelpDialog .sgm-dh-close{background:#ffffff20;border:1px solid #ffffff55;border-radius:9px;color:#fff;cursor:pointer;font-size:19px;width:35px;height:35px}
-#sgmDiagHelpDialog .sgm-dh-body{padding:18px 25px 25px;overflow:auto;max-height:calc(85vh - 110px)}
-#sgmDiagHelpDialog .sgm-dh-body h3{font-size:14px;color:#105781;margin:14px 0 4px}
-#sgmDiagHelpDialog .sgm-dh-body p{margin:0 0 9px}
-#sgmDiagHelpDialog .sgm-dh-body ul{padding-left:20px;margin:6px 0 12px}
-#sgmDiagHelpDialog .sgm-dh-body li{margin-bottom:5px}
-@media(max-width:700px){body.sgm-diag-view .executive-strip{padding:15px 13px}body.sgm-diag-view .v33-strip-actions{justify-content:flex-start}#sgmDiagHelpDialog .sgm-dh-head,#sgmDiagHelpDialog .sgm-dh-body{padding:17px}}
-@media print{body.sgm-diag-view .sgm-diag-help,#sgmDiagHelpDialog{display:none!important}}
-</style>
-<dialog id="sgmDiagHelpDialog" aria-labelledby="sgmDiagHelpTitle">
- <div class="sgm-dh-head"><div><small>SGM · SEINFRA/UFG</small><h2 id="sgmDiagHelpTitle">Ajuda — Diagnóstico geral</h2><p>Como interpretar e utilizar esta página</p></div><button class="sgm-dh-close" type="button" aria-label="Fechar ajuda" data-sgm-diag-close>×</button></div>
- <div class="sgm-dh-body">
- <h3>Visão geral</h3><p>O diagnóstico reúne informações das ordens de serviço para apoiar o planejamento, o acompanhamento de pendências e a identificação de prioridades.</p>
- <h3>Indicadores</h3><p>Os cartões apresentam quantidades e situações de OS conforme as definições exibidas no próprio sistema. Utilize a descrição de cada indicador para conferir seu escopo.</p>
- <h3>Critérios de cálculo</h3><p>Os resultados dependem das OS disponíveis, do período de referência e das regras de situação operacional (por exemplo, pendente ou concluída). O diagnóstico não altera a classificação ou o estado de uma OS.</p>
- <h3>Filtros e visualização</h3><p>Os filtros permitem detalhar a consulta quando disponíveis. Observe a seleção de período e os filtros ativos antes de comparar números. Os indicadores gerais da faixa superior seguem suas regras próprias de consolidação.</p>
- <h3>Origem e atualização</h3><p>O selo de fonte informa a origem e a referência dos dados apresentados. Consulte a data indicada no cabeçalho para interpretar o recorte temporal; ela não representa necessariamente o horário do último acesso.</p>
- <h3>Resumo executivo (PDF)</h3><p>Use <strong>Resumo executivo (PDF)</strong> para abrir o relatório em uma nova janela e imprimir ou salvar em PDF pelo navegador. Se não abrir, autorize pop-ups para o endereço do SGM.</p>
- <h3>Mais orientações</h3><p>O Manual do Sistema contém orientações detalhadas sobre as funcionalidades e os fluxos operacionais.</p>
- </div>
-</dialog>
-<script id="sgm-diagnostico-header-script-v5578">
-(function(){
- 'use strict';
- const dialog=document.getElementById('sgmDiagHelpDialog');
- function isDiag(){
-   const active=document.querySelector('.nav-secondary button.active[data-tab],.nav button.active[data-tab]');
-   return active?String(active.dataset.tab)==='1':/^Diagnóstico geral$/i.test(document.querySelector('.executive-strip-heading h2')?.textContent.trim()||'');
- }
- function sync(){
-   const on=isDiag();
-   if(document.body.classList.contains('sgm-diag-view')!==on)document.body.classList.toggle('sgm-diag-view',on);
-   if(!on)return;
-   const heading=document.querySelector('.executive-strip-heading');
-   if(!heading)return;
-   const box=heading.firstElementChild;
-   const title=box?.querySelector('h2');
-   if(title&&title.textContent!=='Diagnóstico geral')title.textContent='Diagnóstico geral';
-   let sub=box?.querySelector('.sgm-diag-subtitle');
-   if(box&&!sub){sub=document.createElement('p');sub.className='sgm-diag-subtitle';sub.textContent='Indicadores, desempenho operacional e acompanhamento dos atendimentos de manutenção.';box.appendChild(sub)}
-   let actions=heading.querySelector('.v33-strip-actions');
-   if(!actions){actions=document.createElement('div');actions.className='v33-strip-actions';const chip=heading.querySelector('.base-local-chip');if(chip)actions.append(chip);heading.append(actions)}
-   if(!actions.querySelector('.sgm-diag-help')){
-      const b=document.createElement('button');b.type='button';b.className='sgm-diag-help';b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-controls','sgmDiagHelpDialog');
-      b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.4M12 17h.01"/></svg> Ajuda';
-      actions.append(b);
-   }
- }
- document.addEventListener('click',function(e){
-   if(e.target.closest('.sgm-diag-help')){e.preventDefault();if(!dialog.open)dialog.showModal();return}
-   if(e.target.closest('[data-sgm-diag-close]')){dialog.close();return}
- });
- dialog.addEventListener('click',function(e){if(e.target===dialog)dialog.close()});
- let frame=0;const observer=new MutationObserver(()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;sync()})});
- observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
- sync();
-})();
-</script>
 </body></html>');w.document.close();w.focus();w.onload=()=>w.print();if(w.document.readyState==='complete')w.print();}
 
 
@@ -5429,6 +5351,84 @@ body[data-v52="full"] #headerMetrics .headerMetric:nth-child(3) strong{color:#ff
  if(modoBanco()){for(const sp of document.querySelectorAll('footer span')){if(/salvos neste navegador/.test(sp.textContent))sp.textContent='Versão 55.14 · versão com banco: dados do PostgreSQL, com acesso por perfil'}}
  let q=0;new MutationObserver(()=>{cancelAnimationFrame(q);q=requestAnimationFrame(()=>{selo();faixa()})}).observe(document.body,{childList:true,subtree:true});
  selo();faixa();
+})();
+</script>
+<!-- SGM DIAGNOSTICO HEADER V55.78 -->
+<style id="sgm-diagnostico-header-v5578">
+body.sgm-diag-view .executive-strip{background:linear-gradient(105deg,#f4f9fc,#eaf3f8);border:1px solid #d9e7ef;border-radius:16px;padding:20px 22px 16px;box-shadow:0 5px 22px rgba(22,62,92,.06);margin-bottom:20px}
+body.sgm-diag-view .executive-strip-heading{display:flex!important;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+body.sgm-diag-view .executive-strip-heading>div:first-child{min-width:200px;flex:1}
+body.sgm-diag-view .executive-strip-heading .eyebrow-dark{display:block!important;letter-spacing:1.2px;font-size:10px;font-weight:800;color:#337fa9}
+body.sgm-diag-view .executive-strip-heading h2{font-size:clamp(23px,2.3vw,30px)!important;letter-spacing:-.65px;margin:4px 0 3px;font-weight:800;color:#142b42}
+body.sgm-diag-view .sgm-diag-subtitle{font-size:12px;color:#577184;margin:0;line-height:1.5}
+body.sgm-diag-view .v33-strip-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+body.sgm-diag-view .sgm-diag-help{display:inline-flex;align-items:center;gap:7px;border:1px solid #c9d8e4;background:#fff;color:#15577e;border-radius:999px;padding:8px 13px;font:700 12px inherit;cursor:pointer;min-height:34px}
+body.sgm-diag-view .sgm-diag-help:hover,body.sgm-diag-view .sgm-diag-help:focus-visible{background:#e6f3fc;outline-color:#237fb2}
+body.sgm-diag-view .sgm-diag-help svg{width:17px;height:17px}
+body.sgm-diag-view .base-local-chip{white-space:normal}
+body.sgm-diag-view .headerMetrics{grid-column:1/-1}
+body.sgm-diag-view #v52Help{display:none!important}
+#sgmDiagHelpDialog{border:0;border-radius:17px;padding:0;width:min(680px,calc(100vw - 26px));max-height:min(85vh,760px);box-shadow:0 25px 80px #0b253f66;color:#193449;font:14px/1.55 system-ui,Arial,sans-serif}
+#sgmDiagHelpDialog::backdrop{background:rgba(9,28,47,.65)}
+#sgmDiagHelpDialog .sgm-dh-head{background:linear-gradient(115deg,#0d395e,#125e8e);color:#fff;padding:22px 25px;display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+#sgmDiagHelpDialog .sgm-dh-head h2{font-size:22px;margin:2px 0 4px;color:#fff}
+#sgmDiagHelpDialog .sgm-dh-head p{margin:0;color:#c9e5f5;font-size:12px}
+#sgmDiagHelpDialog .sgm-dh-close{background:#ffffff20;border:1px solid #ffffff55;border-radius:9px;color:#fff;cursor:pointer;font-size:19px;width:35px;height:35px}
+#sgmDiagHelpDialog .sgm-dh-body{padding:18px 25px 25px;overflow:auto;max-height:calc(85vh - 110px)}
+#sgmDiagHelpDialog .sgm-dh-body h3{font-size:14px;color:#105781;margin:14px 0 4px}
+#sgmDiagHelpDialog .sgm-dh-body p{margin:0 0 9px}
+#sgmDiagHelpDialog .sgm-dh-body ul{padding-left:20px;margin:6px 0 12px}
+#sgmDiagHelpDialog .sgm-dh-body li{margin-bottom:5px}
+@media(max-width:700px){body.sgm-diag-view .executive-strip{padding:15px 13px}body.sgm-diag-view .v33-strip-actions{justify-content:flex-start}#sgmDiagHelpDialog .sgm-dh-head,#sgmDiagHelpDialog .sgm-dh-body{padding:17px}}
+@media print{body.sgm-diag-view .sgm-diag-help,#sgmDiagHelpDialog{display:none!important}}
+</style>
+<dialog id="sgmDiagHelpDialog" aria-labelledby="sgmDiagHelpTitle">
+ <div class="sgm-dh-head"><div><small>SGM · SEINFRA/UFG</small><h2 id="sgmDiagHelpTitle">Ajuda — Diagnóstico geral</h2><p>Como interpretar e utilizar esta página</p></div><button class="sgm-dh-close" type="button" aria-label="Fechar ajuda" data-sgm-diag-close>×</button></div>
+ <div class="sgm-dh-body">
+ <h3>Visão geral</h3><p>O diagnóstico reúne informações das ordens de serviço para apoiar o planejamento, o acompanhamento de pendências e a identificação de prioridades.</p>
+ <h3>Indicadores</h3><p>Os cartões apresentam quantidades e situações de OS conforme as definições exibidas no próprio sistema. Utilize a descrição de cada indicador para conferir seu escopo.</p>
+ <h3>Critérios de cálculo</h3><p>Os resultados dependem das OS disponíveis, do período de referência e das regras de situação operacional (por exemplo, pendente ou concluída). O diagnóstico não altera a classificação ou o estado de uma OS.</p>
+ <h3>Filtros e visualização</h3><p>Os filtros permitem detalhar a consulta quando disponíveis. Observe a seleção de período e os filtros ativos antes de comparar números. Os indicadores gerais da faixa superior seguem suas regras próprias de consolidação.</p>
+ <h3>Origem e atualização</h3><p>O selo de fonte informa a origem e a referência dos dados apresentados. Consulte a data indicada no cabeçalho para interpretar o recorte temporal; ela não representa necessariamente o horário do último acesso.</p>
+ <h3>Resumo executivo (PDF)</h3><p>Use <strong>Resumo executivo (PDF)</strong> para abrir o relatório em uma nova janela e imprimir ou salvar em PDF pelo navegador. Se não abrir, autorize pop-ups para o endereço do SGM.</p>
+ <h3>Mais orientações</h3><p>O Manual do Sistema contém orientações detalhadas sobre as funcionalidades e os fluxos operacionais.</p>
+ </div>
+</dialog>
+<script id="sgm-diagnostico-header-script-v5578">
+(function(){
+ 'use strict';
+ const dialog=document.getElementById('sgmDiagHelpDialog');
+ function isDiag(){
+   const active=document.querySelector('.nav-secondary button.active[data-tab],.nav button.active[data-tab]');
+   return active?String(active.dataset.tab)==='1':/^Diagnóstico geral$/i.test(document.querySelector('.executive-strip-heading h2')?.textContent.trim()||'');
+ }
+ function sync(){
+   const on=isDiag();
+   if(document.body.classList.contains('sgm-diag-view')!==on)document.body.classList.toggle('sgm-diag-view',on);
+   if(!on)return;
+   const heading=document.querySelector('.executive-strip-heading');
+   if(!heading)return;
+   const box=heading.firstElementChild;
+   const title=box?.querySelector('h2');
+   if(title&&title.textContent!=='Diagnóstico geral')title.textContent='Diagnóstico geral';
+   let sub=box?.querySelector('.sgm-diag-subtitle');
+   if(box&&!sub){sub=document.createElement('p');sub.className='sgm-diag-subtitle';sub.textContent='Indicadores, desempenho operacional e acompanhamento dos atendimentos de manutenção.';box.appendChild(sub)}
+   let actions=heading.querySelector('.v33-strip-actions');
+   if(!actions){actions=document.createElement('div');actions.className='v33-strip-actions';const chip=heading.querySelector('.base-local-chip');if(chip)actions.append(chip);heading.append(actions)}
+   if(!actions.querySelector('.sgm-diag-help')){
+      const b=document.createElement('button');b.type='button';b.className='sgm-diag-help';b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-controls','sgmDiagHelpDialog');
+      b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.4M12 17h.01"/></svg> Ajuda';
+      actions.append(b);
+   }
+ }
+ document.addEventListener('click',function(e){
+   if(e.target.closest('.sgm-diag-help')){e.preventDefault();if(!dialog.open)dialog.showModal();return}
+   if(e.target.closest('[data-sgm-diag-close]')){dialog.close();return}
+ });
+ dialog.addEventListener('click',function(e){if(e.target===dialog)dialog.close()});
+ let frame=0;const observer=new MutationObserver(()=>{if(frame)return;frame=requestAnimationFrame(()=>{frame=0;sync()})});
+ observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ sync();
 })();
 </script>
 </body></html>
