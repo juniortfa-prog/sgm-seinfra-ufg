@@ -57,10 +57,33 @@ export async function consultarRankingAuditado(client,campaignId){
   return {registros:Array.isArray(data)?data:[],erro:''};
 }
 
+// Indicadores globais: leitura única não filtrada por equipe, oficina ou perfil.
+// Diferentemente de programação/execução, NÃO concede acesso para alterar OS/OT.
+export async function consultarResultadosGlobais(client,campaignId,from,to) {
+  const {data,error}=await client.rpc('sgm_resultados_globais',{
+    p_campaign_id:campaignId,p_from:from,p_to:to
+  });
+  if(error) throw mensagemDoBanco(error,'Não foi possível consultar os resultados globais.');
+  if(!data || data.campaign_id!==campaignId || !Array.isArray(data.items) ||
+     ![data.route_total,data.ot_total,data.sem_roteiro_total].every(n=>Number.isSafeInteger(n)&&n>=0)) {
+    throw Error('SGM: resultados globais inconsistentes.');
+  }
+  const ids=new Set();
+  for(const item of data.items) {
+    if(!item || typeof item.os_id!=='string' || !item.os_id.trim() || ids.has(item.os_id) ||
+      !['concluida','nao_executada'].includes(item.status) ||
+      (item.dia!=null && !DIA.test(item.dia))) {
+      throw Error('SGM: situação global de OS inválida.');
+    }
+    ids.add(item.os_id);
+  }
+  return data;
+}
+
 // escopo (opcional, V55.48): escopos da pessoa vista no "Ver como"; sem ele, tudo o que o banco devolveu.
 export async function carregarOperacao(client, campaignId, from, to, hoje, escopo = null) {
   const janela = janelaExecucao(hoje), futura = janelaAntecipada(hoje);
-  const [programacao, semRoteiro, passado, adiante, encerradas, bancoOS, ranking] = await Promise.all([
+  const [programacao, semRoteiro, passado, adiante, encerradas, bancoOS, ranking, resultadosGlobais] = await Promise.all([
     consultarProgramacao(client, campaignId, from, to),
     consultarOtSemRoteiro(client, campaignId),
     consultarAlvosExecucaoLocal(client, campaignId, janela.from, janela.to),
@@ -68,13 +91,14 @@ export async function carregarOperacao(client, campaignId, from, to, hoje, escop
     listarOsEncerradas(client, campaignId),
     consultarBancoOS(client, campaignId),
     consultarRankingAuditado(client, campaignId),
+    consultarResultadosGlobais(client, campaignId, from, to),
   ]);
   const vistos = new Set(passado.map(e => `${e.work_order_id}|${e.os_id}`));
   const execucao = [...passado, ...adiante.filter(e => !vistos.has(`${e.work_order_id}|${e.os_id}`))];
-  if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje, encerradas, bancoOS, ranking };
+  if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje, encerradas, bancoOS, ranking, resultadosGlobais };
   const ok = dentroDoEscopo(escopo);
   return { programacao: montarVisoesProgramacao(filtrarProgramacao(programacao, ok)), semRoteiro: semRoteiro.filter(i => ok(i.team, i.office)),
-    execucao: execucao.filter(e => ok(e.team, e.office)), hoje, encerradas, bancoOS, ranking };
+    execucao: execucao.filter(e => ok(e.team, e.office)), hoje, encerradas, bancoOS, ranking, resultadosGlobais };
 }
 
 // Lote de OS de uma OT (Concluída, Impedida, Não localizada, Cancelamento
