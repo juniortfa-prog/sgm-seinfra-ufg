@@ -230,3 +230,12 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [ ] Inspecionar layout no navegador e validar números/reprogramação com o Gestor.
 - [ ] Verificar no ambiente de preview o resultado do pipeline npm test/build; não considerar apenas parse JS como homologação.
 - [ ] Após homologação do Banco OS, avaliar ordenação operacional (atrasadas antes das demais) e posição definitiva de Mobilização.
+
+## Homologação Planejamento → Kanban — 13/12/2026
+- [x] Título do Kanban já incluído na padronização geral do Planejamento.
+- [x] Restaurado botão “Gerar programação da semana”: o cálculo contempla propostas de **novas OT provenientes de OS sem vínculo** e **OT existentes**, com contagens reunidas no botão e confirmação explícita antes de qualquer gravação. O host já implementava `SGM_OP_GERAR_SEMANA` para ambos os tipos; a ponte enviava apenas `novas: []` e impedia a criação em lote.
+- [x] A criação de novas OT usa somente OS oficiais ainda abertas e sem vínculo na visão Banco de OS; deduplicação da seleção, revisão de OT existente, limitação de 300 por tipo e validação definitiva pelas RPC do PostgreSQL.
+- [x] Dragstart autorizado no Kanban interrompe o handler legado, evitando atualização local que não seria persistida. Mensagens de tooltip informam falta de permissão ou necessidade de reabertura do roteiro aprovado.
+- [ ] Validar comportamento real do arraste em navegador autenticado; **não** afirmar resolvido sem homologação de arrastar, soltar, recarregar e conferir data no Calendário.
+- [ ] Gerar programação semanal fictícia no banco **isolado**, verificando idempotência, falha parcial, filtros, ausência de duplicidade, segunda a sexta e aprovação do roteiro.
+- [ ] Preview Vercel ainda não atualizado devido ao limite diário de deploy; alterações apenas no GitHub, PR #59 draft. Produção não alterada.
