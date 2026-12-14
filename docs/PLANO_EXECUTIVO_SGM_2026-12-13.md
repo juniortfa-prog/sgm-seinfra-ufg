@@ -249,3 +249,13 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [ ] Conferir se a consulta inicial carrega todo o acervo pretendido: a página não pode exibir OT que o endpoint de origem não retornou; 87 é possível total de OT atualmente carregadas, não prova cobertura histórica integral.
 - [ ] Validação funcional autenticada (filtros, detalhamento e alteração em ambiente isolado), CI e preview atualizados ainda pendentes. Limite diário Vercel impediu novo preview.
 - [ ] Alterações apenas em PR #59 draft, sem publicação em produção.
+
+## Homologação Planejamento → Semanal OT (14/12/2026)
+- [x] Gestor aprovou a apresentação, os indicadores e o PDF semanal; nenhuma mudança intencional no design/estrutura do relatório imprimível.
+- [x] Inserido filtro **Campus / localidade**, mantendo filtros Semana/Equipe/Oficina, com valores derivados das OS oficiais (campo `site`) e não do nome da equipe.
+- [x] Filtro de localidade aplicado à consulta por dia, às propostas, totais de OT e habilitação de impressão (somente roteiros pertinentes).
+- [x] No modal PDF, campo Localidade criado dinamicamente e opção selecionada transportada do Semanal OT; na construção do PDF, OT são selecionadas pelo campus das OS vinculadas.
+- [x] CSS responsivo para quatro filtros. Título já estava abrangido pela padronização do Planejamento.
+- [x] Acrescentados dois testes de regressão: duas OT da mesma equipe e de campi distintos e comportamento padrão sem filtro.
+- [ ] Executar `npm test`, `npm run build` e homologar visualmente filtro e PDF autenticados em preview atualizado.
+- [ ] Sem novo deploy enquanto perdurar o bloqueio diário Vercel; código apenas no PR #59 draft, sem merge nem alteração dos registros operacionais.
