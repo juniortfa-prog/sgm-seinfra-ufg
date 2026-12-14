@@ -279,3 +279,12 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [x] Sintaxe JS parseada sem erro; nenhuma gravação executada no PostgreSQL e nenhuma alteração na produção.
 - [ ] Homologação visual e funcional com preview atualizado, especialmente cabeçalho, campo Campus e abertura da ficha.
 - [ ] Funcionalidades de baixa/encerramento permanecem pendentes de testes em base isolada.
+
+## Homologação Execução → Finalizar OT (13/12/2026)
+- [x] Gestor exigiu que a tela mostre **todas as OT**, não apenas aquelas com roteiros liberados e vencidos.
+- [x] Removido o filtro restritivo da listagem: agora consulta todas as OT do pacote oficial carregado em `sdiRecords`, incluindo criadas sem programação, planejadas, programadas, encerradas e canceladas.
+- [x] Adicionados pesquisa por OT/prédio/serviço, filtro de situação, campus, dia, equipe e oficina e paginação de 40.
+- [x] Mantida conclusão de OT apenas para registros elegíveis: roteiro válido, não concluída/cancelada, liberação e data até hoje; caixas de seleção desabilitadas no restante.
+- [x] Contagens de todas as OT e aptas à conclusão separadas; título institucional padronizado para Finalizar OT.
+- [ ] **Cobertura integral:** conferir se as OT históricas encerradas fora do intervalo consultado por `sgm_consultar_programacao` aparecem; o pacote atual carrega roteiros dentro de janela e OT sem roteiro. Se não, criar consulta institucional read-only de todas as OT, sem usar leitura que contorne RLS. Não alegar "todas as OT do PostgreSQL" antes dessa checagem.
+- [ ] Homologar com usuário real somente para leitura; conclusão/reabertura exclusivamente em banco isolado e com auditoria. Testes de integração e novo deployment pendentes.
