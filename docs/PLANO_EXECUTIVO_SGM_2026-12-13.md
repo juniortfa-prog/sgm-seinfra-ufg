@@ -294,3 +294,10 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [x] Mantidos filtros, paginação, consulta, ficha e reabertura auditada; removido título interno duplicado e preservado cabeçalho institucional que já é injetado pela ponte da Execução.
 - [x] Reorganizados filtros, espaçamento, tabela e ações para melhor leitura em desktop e telas pequenas, sem mudança de regras de negócio ou dados.
 - [ ] Conferir visualmente em preview atualizado antes de dar homologação técnica como concluída.
+
+## Homologação Consultas → três subabas (13/12/2026)
+- [x] Gestor optou por **não revisar regras de negócio, filtros nem indicadores** do menu Consultas neste ciclo; somente títulos/diagramação.
+- [x] Aplicada identidade visual do Resumo do Plano nas subabas Status de OS/OT, Ranking de encerramento, Localidades OS/OT; identificação institucional SEINFRA · CONSULTAS DA MANUTENÇÃO.
+- [x] Títulos internos duplicados removidos da apresentação, espaçamento/tabelas harmonizados e melhor resposta mobile. Sem alterações no PostgreSQL ou regras operacionais.
+- [ ] Conferir visualmente em preview atualizado (deploy indisponível no momento); produção segue inalterada.
+- [ ] Avançar ao menu Cadastramento: Profissionais, Localidades/Edifícios e Acessos.
