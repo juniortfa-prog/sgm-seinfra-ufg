@@ -155,7 +155,9 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgm-op-status[data-processando="true"]{background:#fff5d9}
     #content .sgm-op-gerar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0;padding:10px 12px;border:1px solid #c9d8e4;border-radius:8px;background:#f6fafc;font-size:12.5px;color:#203c52}
     #content .sgm-op-gerar b{color:#0b4f7a}
-    #content .sgm-semanal-filtros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+    #content .sgm-semanal-filtros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+    @media(max-width:1050px){#content .sgm-semanal-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:550px){#content .sgm-semanal-filtros{grid-template-columns:1fr}}
     #content .sgm-semanal-filtros label{display:grid;gap:4px;font-size:12px;font-weight:650}
     #content .sgm-semanal-filtros select{width:100%}
     #content .sgm-semanal-grade{display:grid;grid-template-columns:repeat(5,minmax(170px,1fr));gap:8px;overflow-x:auto;margin:12px 0}
