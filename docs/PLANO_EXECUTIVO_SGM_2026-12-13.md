@@ -288,3 +288,9 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [x] Contagens de todas as OT e aptas à conclusão separadas; título institucional padronizado para Finalizar OT.
 - [ ] **Cobertura integral:** conferir se as OT históricas encerradas fora do intervalo consultado por `sgm_consultar_programacao` aparecem; o pacote atual carrega roteiros dentro de janela e OT sem roteiro. Se não, criar consulta institucional read-only de todas as OT, sem usar leitura que contorne RLS. Não alegar "todas as OT do PostgreSQL" antes dessa checagem.
 - [ ] Homologar com usuário real somente para leitura; conclusão/reabertura exclusivamente em banco isolado e com auditoria. Testes de integração e novo deployment pendentes.
+
+## Homologação Execução → Finalizadas OS/OT (13/12/2026)
+- [x] Gestor aprovou funcionalidades existentes; pediu somente diagramação e padronização do título.
+- [x] Mantidos filtros, paginação, consulta, ficha e reabertura auditada; removido título interno duplicado e preservado cabeçalho institucional que já é injetado pela ponte da Execução.
+- [x] Reorganizados filtros, espaçamento, tabela e ações para melhor leitura em desktop e telas pequenas, sem mudança de regras de negócio ou dados.
+- [ ] Conferir visualmente em preview atualizado antes de dar homologação técnica como concluída.
