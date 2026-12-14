@@ -220,7 +220,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const bancoFiltros = { site: '', building: '', team: '', office: '', q: '', page: 0, novas: false, situacao: 'fila' };
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
   let planoPorOS = new Map();       // V55.58: os_id -> dia programado
-  let estados = new Map();          // os_id -> estado de execução vindo do banco
+  let estados = new Map();          // os_id -> estado de execução do escopo operacional
+  let resultadosGlobais = new Map(); // os_id -> estado global (somente leitura, todos os perfis)
+  let resultadosGlobaisAnteriores = new Set();
   let rankingOficial = { registros:[], erro:'Ranking ainda não carregado.' };
   let lotePendente = null, ultimoLote = null, transicaoPendente = null, ultimaTransicao = null;
   let aviso = 'Arraste a OT para um dia útil a partir do início. Sem roteiro no dia, ele é criado (gestor ou supervisor). Roteiro aprovado: use “Reabrir para ajuste”. Tudo é gravado no banco.';
@@ -1704,6 +1706,19 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // Situação de cada OS conforme o banco (roteiros aprovados na janela de execução).
   function aplicarExecucao() {
     if (typeof execution !== 'object') return;
+    // Resultados institucionais iguais para Gestor/Supervisor/Encarregado/Secretaria:
+    // A consulta operacional pode continuar restrita à oficina para ações, mas
+    // nunca pode ocultar conclusões do painel Resumo/Resultados.
+    for (const id of resultadosGlobaisAnteriores) {
+      if (!resultadosGlobais.has(id) && !encerradas.has(id) && !estados.has(id)) delete execution[id];
+    }
+    resultadosGlobaisAnteriores = new Set(resultadosGlobais.keys());
+    for (const row of resultadosGlobais.values()) {
+      const anterior = execution[row.os_id] || {};
+      execution[row.os_id] = { ...anterior,
+        status: row.status==='concluida'?'Concluída':'Impedida',
+        date: row.dia || anterior.date || '' };
+    }
     for (const e of encerradas.values()) {
       execution[e.os_id] = { ...execution[e.os_id], status: 'Concluída', date: e.dia || '', hours: 0, responsible: e.por || '',
         notes: (e.tipo === 'executada' ? 'Encerrada pela ficha (feita fora da programação): ' : 'Encerrada pela ficha, sem execução: ') + (e.motivo || '') };
@@ -1749,6 +1764,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const x = dados(pacote);
     sdiRecords = x.records;
     estados = x.exec;
+    resultadosGlobais = new Map((pacote.resultadosGlobais?.items || []).map(item => [item.os_id,item]));
     rankingOficial = pacote.ranking && typeof pacote.ranking==='object'
       ? pacote.ranking : {registros:[],erro:'Ranking auditado não disponível neste pacote.'};
     // V55.53: OS encerradas pela ficha (lista do banco).
