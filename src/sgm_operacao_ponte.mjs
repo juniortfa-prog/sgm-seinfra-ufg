@@ -3274,7 +3274,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   // V55.79 — Execução: consulta objetiva das OS por situação.
   // Operações de encerramento continuam usando a ficha e as RPC já auditadas.
-  const exOs = { q:'', status:'aberta', office:'', team:'', page:0, finalPage:0, finalQ:'', finalTipo:'todos', reabrir:null, motivo:'', ocupado:false, msg:'' };
+  const exOs = { q:'', status:'aberta', office:'', team:'', site:'', page:0, finalPage:0, finalQ:'', finalTipo:'todos', reabrir:null, motivo:'', ocupado:false, msg:'' };
   let exAbertasCache = { lista:null, ids:new Set() };
   const exEstadoOS = row => {
     if (exAbertasCache.lista !== bancoOS) exAbertasCache = {
@@ -3296,28 +3296,49 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const rows=exRows(), q=canonical(exOs.q);
     const all=rows.filter(row=>(!exOs.status||exEstadoOS(row)===exOs.status) &&
       (!exOs.office||row.office===exOs.office) && (!exOs.team||row.team===exOs.team) &&
+      (!exOs.site||row.site===exOs.site) &&
       (!q||canonical([row.req,row.id,row.service,row.building,row.site,row.desc].join(' ')).includes(q)));
     const page=exPaginacao(all,exOs.page);
     const opts=(arr,v,label)=>'<option value="">'+label+'</option>'+
       [...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(x=>'<option value="'+h(x)+'" '+(x===v?'selected':'')+'>'+h(x)+'</option>').join('');
-    return `<section id="sgmExecOs" class="panel" style="padding:18px"><h2>Finalizar OS</h2>
-      <p class="sub">Localize a OS, abra sua ficha e registre a execução ou o encerramento. OS vinculada a OT aberta deve ser concluída pelo fluxo da OT.</p>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
-        <label>Pesquisa <input data-sgex-filter="q" type="search" value="${h(exOs.q)}" placeholder="OS, serviço ou prédio"></label>
+    return `<style id="sgm-ex-os-style">
+      #sgmExecOs{padding:0!important;border:none!important;box-shadow:none!important;background:transparent!important}
+      #sgmExecOs .sgmex-filters{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:10px;background:#fff;border:1px solid #dae6ef;border-radius:12px;padding:14px;margin:12px 0}
+      #sgmExecOs .sgmex-filters label{display:grid;gap:5px;font-size:12px;font-weight:700;color:#35566e}
+      #sgmExecOs .sgmex-filters select,#sgmExecOs .sgmex-filters input{width:100%;min-width:0;min-height:39px}
+      #sgmExecOs .sgmex-table-wrap{overflow-x:auto;background:#fff;border:1px solid #dce6ed;border-radius:10px;margin:10px 0}
+      #sgmExecOs .sgma-tabela{border-collapse:collapse;min-width:800px}
+      #sgmExecOs .sgma-tabela th{background:#eaf2f7;position:sticky;top:0;text-align:left;padding:11px;color:#294961}
+      #sgmExecOs .sgma-tabela td{vertical-align:middle;padding:11px;border-top:1px solid #e7edf2}
+      #sgmExecOs .sgma-tabela th:last-child,#sgmExecOs .sgma-tabela td:last-child{width:120px;text-align:center}
+      #sgmExecOs .sgmex-open{font-size:12px;white-space:nowrap;padding:8px 12px}
+      #sgmExecOs .sgmex-pager{display:flex;gap:9px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
+      #sgmExecOs .sgmex-pager-buttons{display:flex;align-items:center;gap:10px}
+      @media(max-width:1100px){#sgmExecOs .sgmex-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+      @media(max-width:720px){#sgmExecOs .sgmex-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:480px){#sgmExecOs .sgmex-filters{grid-template-columns:1fr}}
+    </style><section id="sgmExecOs" class="panel">
+      <p class="sub">Localize a OS, abra a ficha e registre a execução ou o encerramento. OS vinculada a OT aberta deve ser concluída pelo fluxo da OT.</p>
+      <div class="sgmex-filters">
+        <label>Pesquisa <input data-sgex-filter="q" type="search" value="${h(exOs.q)}" placeholder="Nº da OS, serviço ou prédio"></label>
         <label>Situação <select data-sgex-filter="status">
           ${[['','Todas'],['aberta','Abertas'],['concluida','Concluídas'],['cancelada','Canceladas']].map(([v,t])=>`<option value="${v}" ${exOs.status===v?'selected':''}>${t}</option>`).join('')}
         </select></label>
+        <label>Campus / localidade <select data-sgex-filter="site">${opts(rows.map(x=>x.site),exOs.site,'Todos os campi')}</select></label>
         <label>Equipe <select data-sgex-filter="team">${opts(rows.map(x=>x.team),exOs.team,'Todas')}</select></label>
         <label>Oficina <select data-sgex-filter="office">${opts(rows.map(x=>x.office),exOs.office,'Todas')}</select></label>
       </div>
-      <b>${all.length} OS encontradas</b>
-      <div style="overflow:auto;margin:12px 0"><table class="sgma-tabela" style="width:100%"><thead><tr><th>OS</th><th>Edificação</th><th>Equipe / oficina</th><th>Situação</th><th>Ação</th></tr></thead>
-      <tbody>${page.items.map(row=>`<tr><td><b>${h(row.req||row.id)}</b></td><td>${h(row.building||row.local||row.unit||'Sem localização')}</td>
+      <div class="sgmex-pager"><b>${all.length} OS encontradas</b>
+      <small>Página ${Math.min(exOs.page,page.paginas-1)+1} de ${page.paginas}</small></div>
+      <div class="sgmex-table-wrap"><table class="sgma-tabela" style="width:100%"><thead><tr><th>OS</th><th>Edificação / campus</th><th>Equipe / oficina</th><th>Situação</th><th>Ação</th></tr></thead>
+      <tbody>${page.items.map(row=>`<tr><td><b>${h(row.req||row.id)}</b></td>
+        <td>${h(row.building||row.local||row.unit||'Sem localização')}<small>${h(row.site||'Campus a confirmar')}</small></td>
         <td>${h(row.team||'—')} · ${h(row.office||'—')}</td><td>${h(exEstadoOS(row))}</td>
-        <td><button class="secondary" type="button" data-sgex-open="${h(row.id)}">Abrir ficha</button></td></tr>`).join('')||'<tr><td colspan="5">Nenhuma OS encontrada.</td></tr>'}</tbody></table></div>
-      <div style="display:flex;gap:9px;align-items:center"><button type="button" class="secondary" data-sgex-page="-1" ${exOs.page<=0?'disabled':''}>Anterior</button>
-      <span>Página ${Math.min(exOs.page,page.paginas-1)+1} de ${page.paginas}</span>
-      <button type="button" class="secondary" data-sgex-page="1" ${exOs.page>=page.paginas-1?'disabled':''}>Próxima</button></div></section>`;
+        <td><button class="secondary sgmex-open" type="button" data-sgex-open="${h(row.id)}">Abrir ficha →</button></td></tr>`).join('')||'<tr><td colspan="5">Nenhuma OS encontrada.</td></tr>'}</tbody></table></div>
+      <div class="sgmex-pager"><span>Página ${Math.min(exOs.page,page.paginas-1)+1} de ${page.paginas}</span><div class="sgmex-pager-buttons">
+      <button type="button" class="secondary" data-sgex-page="-1" ${exOs.page<=0?'disabled':''}>← Anterior</button>
+      <button type="button" class="secondary" data-sgex-page="1" ${exOs.page>=page.paginas-1?'disabled':''}>Próxima →</button></div></div>
+      </section>`;
   }
   function exFinalizadasView() {
     const q=canonical(exOs.finalQ);
@@ -3392,6 +3413,16 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     tab=15;
     const resultado=exRenderAnterior.apply(this,args);
     tab=selecionada;
+    // Subabas de Execução usam a renderização interna da OT, mas precisam
+    // do cabeçalho da aba real em vez do título herdado da OT.
+    const faixa=document.querySelector('.executive-strip');
+    if(faixa){
+      faixa.classList.add('sgm-vg-title');
+      const topo=faixa.querySelector('.executive-strip-heading h2');
+      if(topo)topo.textContent=selecionada===25?'Finalizar OS':'Finalizadas OS/OT';
+      const eyebrow=faixa.querySelector('.eyebrow-dark');
+      if(eyebrow)eyebrow.textContent='SEINFRA · EXECUÇÃO DA MANUTENÇÃO';
+    }
     const content=document.getElementById('content');
     if(content) content.innerHTML=selecionada===25?exFinalizarOSView():exFinalizadasView();
     const nav=document.querySelector('.nav-secondary');
