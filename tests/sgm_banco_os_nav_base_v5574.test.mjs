@@ -11,9 +11,9 @@ test('V55.75: Banco de OS só está na navegação Planejamento da base V55.74',
   assert.match(nav, /label:'Visão geral'.*?Resumo do plano.*?Diagnóstico.*?Resultados/);
   assert.doesNotMatch(nav.match(/label:'Visão geral'[\s\S]*?(?=label:'Planejamento')/)?.[0] ?? '', /Banco de OS/);
   const planning = nav.match(/label:'Planejamento'[\s\S]*?(?=label:'Cadastramento')/)?.[0] ?? '';
-  assert.match(planning, /\[22,'Kanban'\],\[24,'Banco de OS'\],\[12,'Calendário'\]/);
+  assert.match(planning, /\[24,'Banco de OS'\],\[22,'Kanban'\],\[12,'Calendário'\]/);
   assert.doesNotMatch(planning, /Áreas e zeladoria/);
-  assert.match(nav, /label:'Cadastramento'.*?Profissionais.*?Por edifício/);
+  assert.match(nav, /label:'Cadastramento'.*?Profissionais.*?Localidades · edifícios/);
 });
 
 test('V55.75: Banco é seleção e criação, enquanto Kanban conserva o horizonte V55.74', () => {
@@ -24,7 +24,7 @@ test('V55.75: Banco é seleção e criação, enquanto Kanban conserva o horizon
   assert.match(bridge, /if \(!ok \|\| pendente \|\| tab !== 24\) return/);
   assert.match(bridge, /function decorarCalendarioIntegrado\(\)/);
   assert.match(bridge, /function decorarCalendarioOficial\(\)/);
-  assert.match(bridge, /for \(let i = 1; i <= 4; i\+\+\)/);
+  assert.match(bridge, /for \(let n = 0; n < 4; n\+\+\)/);
 });
 
 test('V55.75: não insere Banco dinamicamente em aba Visão geral', () => {

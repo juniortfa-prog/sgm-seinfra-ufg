@@ -50,23 +50,55 @@ export function filtrarProgramacao(payload, ok) {
   return { ...payload, routes, route_count: routes.length, item_count: routes.reduce((n, r) => n + r.items.length, 0) };
 }
 
+// V55.83: consulta de ranking oficial à auditoria persistida, sem gravação.
+export async function consultarRankingAuditado(client,campaignId){
+  const {data,error}=await client.rpc('sgm_ranking_encerramentos',{p_campaign_id:campaignId});
+  if(error) return {registros:[],erro:'Ranking auditado temporariamente indisponível.'};
+  return {registros:Array.isArray(data)?data:[],erro:''};
+}
+
+// Indicadores globais: leitura única não filtrada por equipe, oficina ou perfil.
+// Diferentemente de programação/execução, NÃO concede acesso para alterar OS/OT.
+export async function consultarResultadosGlobais(client,campaignId,from,to) {
+  const {data,error}=await client.rpc('sgm_resultados_globais',{
+    p_campaign_id:campaignId,p_from:from,p_to:to
+  });
+  if(error) throw mensagemDoBanco(error,'Não foi possível consultar os resultados globais.');
+  if(!data || data.campaign_id!==campaignId || !Array.isArray(data.items) ||
+     ![data.route_total,data.ot_total,data.sem_roteiro_total].every(n=>Number.isSafeInteger(n)&&n>=0)) {
+    throw Error('SGM: resultados globais inconsistentes.');
+  }
+  const ids=new Set();
+  for(const item of data.items) {
+    if(!item || typeof item.os_id!=='string' || !item.os_id.trim() || ids.has(item.os_id) ||
+      !['concluida','nao_executada'].includes(item.status) ||
+      (item.dia!=null && !DIA.test(item.dia))) {
+      throw Error('SGM: situação global de OS inválida.');
+    }
+    ids.add(item.os_id);
+  }
+  return data;
+}
+
 // escopo (opcional, V55.48): escopos da pessoa vista no "Ver como"; sem ele, tudo o que o banco devolveu.
 export async function carregarOperacao(client, campaignId, from, to, hoje, escopo = null) {
   const janela = janelaExecucao(hoje), futura = janelaAntecipada(hoje);
-  const [programacao, semRoteiro, passado, adiante, encerradas, bancoOS] = await Promise.all([
+  const [programacao, semRoteiro, passado, adiante, encerradas, bancoOS, ranking, resultadosGlobais] = await Promise.all([
     consultarProgramacao(client, campaignId, from, to),
     consultarOtSemRoteiro(client, campaignId),
     consultarAlvosExecucaoLocal(client, campaignId, janela.from, janela.to),
     consultarAlvosExecucaoLocal(client, campaignId, futura.from, futura.to),
     listarOsEncerradas(client, campaignId),
     consultarBancoOS(client, campaignId),
+    consultarRankingAuditado(client, campaignId),
+    consultarResultadosGlobais(client, campaignId, from, to),
   ]);
   const vistos = new Set(passado.map(e => `${e.work_order_id}|${e.os_id}`));
   const execucao = [...passado, ...adiante.filter(e => !vistos.has(`${e.work_order_id}|${e.os_id}`))];
-  if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje, encerradas, bancoOS };
+  if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje, encerradas, bancoOS, ranking, resultadosGlobais };
   const ok = dentroDoEscopo(escopo);
   return { programacao: montarVisoesProgramacao(filtrarProgramacao(programacao, ok)), semRoteiro: semRoteiro.filter(i => ok(i.team, i.office)),
-    execucao: execucao.filter(e => ok(e.team, e.office)), hoje, encerradas, bancoOS };
+    execucao: execucao.filter(e => ok(e.team, e.office)), hoje, encerradas, bancoOS, ranking, resultadosGlobais };
 }
 
 // Lote de OS de uma OT (Concluída, Impedida, Não localizada, Cancelamento
@@ -112,6 +144,21 @@ export async function reabrirOsFicha(client, campaignId, { osId, motivo }) {
   if (m.length < 5 || m.length > 500) throw Error('Escreva o motivo (de 5 a 500 caracteres).');
   const { data, error } = await client.rpc('sgm_reabrir_os_ficha', { p_campaign_id: campaignId, p_os_id: osId, p_motivo: m });
   if (error) throw mensagemDoBanco(error, 'Não foi possível reabrir a OS.');
+  return data;
+}
+
+// V55.82 — reversão administrativa autenticada (gestor, revisão e auditoria no PostgreSQL).
+export async function reabrirFinalizada(client, campaignId, { entity, id, motivo, revision, requestId }) {
+  const m=String(motivo??'').trim();
+  if(!UUID.test(campaignId??'') || !['OS','OT'].includes(entity) || typeof id!=='string' ||
+     id.length<1 || id.length>120 || (entity==='OT'&&!UUID.test(id)) ||
+     m.length<5 || m.length>500 || !Number.isSafeInteger(revision) || revision<1 ||
+     !UUID.test(requestId??'')) throw Error('Dados da reabertura inválidos.');
+  const {data,error}=await client.rpc('sgm_reabrir_finalizada',{
+    p_campaign_id:campaignId,p_entity:entity,p_entity_id:id,p_motivo:m,
+    p_expected_revision:revision,p_request_id:requestId
+  });
+  if(error)throw mensagemDoBanco(error,'Não foi possível reabrir o registro.');
   return data;
 }
 
@@ -219,4 +266,21 @@ export function periodoOperacao(inicio, hoje) {
   const from = d.toISOString().slice(0, 10);
   d.setUTCDate(d.getUTCDate() + 90);
   return { from, to: d.toISOString().slice(0, 10) };
+}
+
+/** Vincula OS ainda não vinculadas a uma OT existente; RPC valida grupo, estado e revisão. */
+export async function vincularOsOtExistente(client, campaignId, { workOrderId, osIds, expectedRevision }) {
+  const ids = [...new Set(Array.isArray(osIds) ? osIds : [])];
+  if (!UUID.test(campaignId ?? '') || !UUID.test(workOrderId ?? '') ||
+      !Number.isSafeInteger(expectedRevision) || expectedRevision < 1 ||
+      ids.length < 1 || ids.length > 100 || ids.length !== (osIds || []).length ||
+      !ids.every(x => typeof x === 'string' && x.trim().length > 0 && x.length <= 80)) {
+    throw Error('Seleção de OS ou revisão da OT inválida.');
+  }
+  const { data, error } = await client.rpc('sgm_vincular_os_ot_existente', {
+    p_campaign_id: campaignId, p_work_order_id: workOrderId,
+    p_os_ids: ids, p_expected_revision: expectedRevision,
+  });
+  if (error) throw mensagemDoBanco(error, 'Não foi possível vincular as OS à OT existente.');
+  return data;
 }

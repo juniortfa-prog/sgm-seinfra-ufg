@@ -17,15 +17,17 @@ export function rotuloCurto(prefixo, id) {
 // Função pura (testável): recebe os "jobs" já com o dia calculado.
 export function montarPropostasOT(jobs, { dias, inicio, hoje, usadas, maxOS = 100 }) {
   const propostas = [];
-  const tomadas = new Set(usadas);
-  for (const job of jobs) {
+  const tomadas = new Set(usadas ?? []);
+  const limite = Number.isSafeInteger(maxOS) && maxOS >= 1 && maxOS <= 100 ? maxOS : 100;
+  for (const job of jobs ?? []) {
     if (!dias.includes(job.dia) || job.dia < inicio || job.dia < hoje) continue;
     if (!['Equipe 1', 'Equipe 2'].includes(job.team) || !job.office) continue;
-    const ids = job.osIds.filter(id => !tomadas.has(id));
+    // Remover duplicidade inclusive dentro da mesma pré-programação.
+    const ids = [...new Set(job.osIds ?? [])].filter(id => !tomadas.has(id));
     if (!ids.length) continue;
     const local = String(job.building || 'Local sem especificação').trim().slice(0, 240);
-    for (let i = 0; i < ids.length; i += maxOS) {
-      const parte = ids.slice(i, i + maxOS);
+    for (let i = 0; i < ids.length; i += limite) {
+      const parte = ids.slice(i, i + limite);
       propostas.push({
         team: job.team, office: job.office, location_label: local,
         title: `${job.office} · ${local}`.slice(0, 240),
@@ -94,10 +96,18 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content #sgmAdmin input[type=checkbox]{width:auto;margin:0}
     #content .sgma-grade{width:auto}
     #content .sgma-grade td{min-width:90px}
-    #content .sgma-acoes{white-space:nowrap;text-align:right;width:1%}
-    #content .sgma-link{background:none;border:0;padding:4px 6px;color:#0067ac;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
-    #content .sgma-link:hover{text-decoration:underline}
+    #content .sgma-acoes{white-space:normal;text-align:right;width:320px;min-width:265px}
+    #content .sgma-acoes-grupo{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
+    #content .sgma-acoes .sgma-link{display:inline-flex;justify-content:center;align-items:center;gap:5px;min-height:31px;padding:5px 10px;border:1px solid #cad9e4;border-radius:7px;background:#fff;color:#34556d;font:inherit;font-size:12px;font-weight:650;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,box-shadow .15s}
+    #content .sgma-acoes .sgma-link:hover{background:#edf5fa;border-color:#91b5cb;text-decoration:none}
+    #content .sgma-acoes .sgma-link:focus-visible{outline:2px solid #0a6599;outline-offset:2px}
+    #content .sgma-acoes .sgma-editar-acesso{background:#0c6495;border-color:#0c6495;color:#fff;font-weight:750}
+    #content .sgma-acoes .sgma-editar-acesso:hover{background:#084e78;border-color:#084e78;color:#fff}
+    #content .sgma-acoes .sgma-perigo{background:#fff;border-color:#e9c6c0;color:#a0342b!important}
+    #content .sgma-acoes .sgma-perigo:hover{background:#fff1ee;border-color:#d59a90}
     #content .sgma-acoes .action{padding:5px 12px;font-size:12.5px}
+    @media(max-width:1100px){#content .sgma-acoes{min-width:190px;width:250px}#content .sgma-acoes-grupo{justify-content:flex-start}}
+
     #content .sgma-bloco{margin:0 0 12px}
     #content .sgma-bloco h3{font-size:15px;margin:0 0 8px}
     #content .sgma-kpi--perigo b{color:#b3261e}
@@ -153,7 +163,9 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgm-op-status[data-processando="true"]{background:#fff5d9}
     #content .sgm-op-gerar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0;padding:10px 12px;border:1px solid #c9d8e4;border-radius:8px;background:#f6fafc;font-size:12.5px;color:#203c52}
     #content .sgm-op-gerar b{color:#0b4f7a}
-    #content .sgm-semanal-filtros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+    #content .sgm-semanal-filtros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+    @media(max-width:1050px){#content .sgm-semanal-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:550px){#content .sgm-semanal-filtros{grid-template-columns:1fr}}
     #content .sgm-semanal-filtros label{display:grid;gap:4px;font-size:12px;font-weight:650}
     #content .sgm-semanal-filtros select{width:100%}
     #content .sgm-semanal-grade{display:grid;grid-template-columns:repeat(5,minmax(170px,1fr));gap:8px;overflow-x:auto;margin:12px 0}
@@ -204,10 +216,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   let bancoOS = [];
   let rotasOficiais = [];
   const bancoSelecao = new Set();
-  const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0, novas: false };
+  let bancoOTDestino = '';
+  const bancoFiltros = { site: '', building: '', team: '', office: '', q: '', page: 0, novas: false, situacao: 'fila' };
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
   let planoPorOS = new Map();       // V55.58: os_id -> dia programado
-  let estados = new Map();          // os_id -> estado de execução vindo do banco
+  let estados = new Map();          // os_id -> estado de execução do escopo operacional
+  let resultadosGlobais = new Map(); // os_id -> estado global (somente leitura, todos os perfis)
+  let resultadosGlobaisAnteriores = new Set();
+  let rankingOficial = { registros:[], erro:'Ranking ainda não carregado.' };
   let lotePendente = null, ultimoLote = null, transicaoPendente = null, ultimaTransicao = null;
   let aviso = 'Arraste a OT para um dia útil a partir do início. Sem roteiro no dia, ele é criado (gestor ou supervisor). Roteiro aprovado: use “Reabrir para ajuste”. Tudo é gravado no banco.';
   const canonical = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -246,7 +262,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // gravavam no navegador). A interface só mostra e PEDE; quem lê e grava no banco é a página
   // principal, que confere o perfil gestor. Todo texto vindo do banco é escapado aqui.
   const adm = { secao: 'acessos', acessos: null, areas: null, msg: '', erro: false, senha: null,
-    area: '', cat: '', busca: '', ajuda: false, novoAberto: false, ocupado: false, pedido: { acessos: false, areas: false } };
+    area: '', cat: '', busca: '', ajuda: false, novoAberto: false, editarUsuario: null, ocupado: false, pedido: { acessos: false, areas: false } };
   const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dataBr = iso => { const t = String(iso ?? '').slice(0, 10).split('-'); return t.length === 3 ? `${t[2]}/${t[1]}/${t[0]}` : ''; };
   const normA = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -257,7 +273,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   function menuAdmin() {
     try {
       const menu = document.querySelector('.nav-secondary');
-      if (!menu || menu.querySelector('[data-sgma-secao]')) return;
+      if (!menu || /Cadastramento/.test(menu.getAttribute('aria-label') || '') || menu.querySelector('[data-sgma-secao]')) return;
       menu.querySelectorAll('[data-tab="19"]').forEach(b => b.remove());
       const botoes = [['acessos', 'Acessos'], ['areas', 'Áreas de manutenção']].map(([id, rotulo]) => {
         const b = document.createElement('button');
@@ -315,12 +331,41 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const linhas = usuarios.map(u => {
       const esc = (u.scopes || []).filter(x => x.active).map(x => `${x.team} · ${x.office}`);
       const acoes = u.is_self ? '<small>Sua conta</small>'
-        : `<button type="button" class="sgma-link ${u.active ? 'sgma-perigo' : ''}" data-sgma-ativo="${h(u.user_id)}" data-ativar="${u.active ? '0' : '1'}">${u.active ? 'Desativar' : 'Reativar'}</button>` +
-          `<button type="button" class="sgma-link" data-sgma-senha="${h(u.user_id)}">Redefinir senha</button>`;
+        : `<div class="sgma-acoes-grupo">` +
+          (u.role==='gestor'?'':`<button type="button" class="sgma-link sgma-editar-acesso" data-sgma-editar-usuario="${h(u.user_id)}" title="Alterar perfil, equipe e oficina de ${h(u.full_name)}" aria-label="Editar acesso de ${h(u.full_name)}">Editar acesso</button>`) +
+          `<button type="button" class="sgma-link" data-sgma-senha="${h(u.user_id)}" title="Redefinir a senha de ${h(u.full_name)}" aria-label="Redefinir senha de ${h(u.full_name)}">Senha</button>` +
+          `<button type="button" class="sgma-link ${u.active ? 'sgma-perigo' : ''}" data-sgma-ativo="${h(u.user_id)}" data-ativar="${u.active ? '0' : '1'}" title="${u.active?'Desativar':'Reativar'} acesso de ${h(u.full_name)}" aria-label="${u.active?'Desativar':'Reativar'} acesso de ${h(u.full_name)}">${u.active ? 'Desativar' : 'Reativar'}</button></div>`;
       return `<tr class="${u.active ? '' : 'sgma-inativo'}"><td><b>${h(u.full_name)}</b><small>${h(u.email)}</small></td><td>${h(perfis[u.role] || u.role)}${u.active ? '' : '<small>Desativado</small>'}</td>` +
         `<td>${u.role === 'gestor' ? 'Todas as equipes e oficinas' : u.role === 'tecnico' ? 'Serviços gerais · área em Áreas de manutenção' : h(esc.join(' | ') || 'Sem equipe/oficina nesta campanha')}</td><td class="sgma-acoes">${acoes}</td></tr>`;
     }).join('');
-    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th>Usuário</th><th>Perfil</th><th>Equipe / oficina</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+    const pessoa = usuarios.find(u=>u.user_id===adm.editarUsuario);
+    if (pessoa && pessoa.role !== 'gestor' && !pessoa.is_self) {
+      const escolhas = Object.entries(perfis).filter(([id])=>id!=='gestor'&&
+        (/[^@]+@ufg[.]br$/i.test(pessoa.email)||['colaborador','tecnico','supervisor'].includes(id)));
+      const atuais = new Set((pessoa.scopes||[]).filter(x=>x.active).map(s=>s.team+'|'+s.office));
+      html += `<section class="sgma-cartao" id="sgmaEditarUsuario" data-sgma-usuario="${h(pessoa.user_id)}"
+        style="border:1px solid #a9c8da;background:#f3f9fc;border-radius:12px;padding:17px;margin:15px 0">
+        <div class="sgma-head"><div><span class="sectionlabel">GESTÃO DE ACESSOS</span>
+          <h3 style="margin:5px 0">Alterar acesso de ${h(pessoa.full_name)}</h3>
+          <small>${h(pessoa.email)}</small></div></div>
+        <p class="sub">Escolha o perfil e marque as combinações de equipes e oficinas autorizadas.
+          Alterações só terão efeito depois de salvar e serão registradas na auditoria.</p>
+        <label class="sgma-campo">Perfil<select data-sgma-edit-perfil>
+          ${escolhas.map(([v,nome])=>'<option value="'+h(v)+'" '+(v===pessoa.role?'selected':'')+'>'+h(nome)+'</option>').join('')}
+        </select></label>
+        <div data-sgma-edit-grade ${pessoa.role==='tecnico'?'hidden style="display:none"':''}>
+          <p class="sub" style="margin:12px 0 8px">Equipes e oficinas permitidas (é possível marcar mais de uma combinação):</p>
+          ${grade('editar-'+pessoa.user_id,atuais)}
+        </div>
+        <p class="sub" data-sgma-edit-tec ${pessoa.role==='tecnico'?'':'hidden style="display:none"'}>
+          Técnico de manutenção utiliza vínculo de área, sem equipe/oficina neste cadastro.</p>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
+          <button type="button" class="action" data-sgma-salvar-usuario>Salvar alterações</button>
+          <button type="button" class="secondary" data-sgma-cancelar-usuario>Cancelar</button>
+        </div>
+      </section>`;
+    }
+    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th>Usuário</th><th>Perfil</th><th>Equipe / oficina</th><th>Ações</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
     return `<div id="sgmAdmin">${html}</div>`;
   }
 
@@ -438,7 +483,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const busca = document.querySelector('#sgmAdmin [data-sgma-busca]'); if (busca && busca.value !== adm.busca) busca.value = adm.busca;
   }
   const marcarMsg = (t, erro = false) => { adm.msg = t; adm.erro = erro; const p = document.getElementById('sgmaMsg'); if (p) { p.textContent = t; p.dataset.erro = String(erro); } };
-  const naAdmin = () => typeof tab !== 'undefined' && tab === 19 && ehGestor();
+  const naAdmin = () => typeof tab !== 'undefined' && (tab === 19 || tab === 31) && ehGestor();
 
   try {
     const adminOriginal = v42AdminView;
@@ -468,7 +513,36 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (d.sgmaSecao) {
       adm.secao = d.sgmaSecao; adm.msg = ''; adm.erro = false; adm.senha = null;
       if (!adm[adm.secao]) adm.pedido[adm.secao] = false;   // sem dados (ex.: falha anterior): tenta de novo
-      tab = 19; render(); window.scrollTo(0, 0); return;
+      tab = adm.secao === 'areas' ? 31 : 19; render(); window.scrollTo(0, 0); return;
+    }
+    if ('sgmaEditarUsuario' in d){
+      const pessoa=adm.acessos?.usuarios?.find(u=>u.user_id===d.sgmaEditarUsuario);
+      if(!pessoa||pessoa.is_self||pessoa.role==='gestor'){
+        marcarMsg('Perfil Gestor não pode ser alterado nesta tela.',true);return;
+      }
+      adm.editarUsuario=pessoa.user_id;adm.msg='';render();
+      document.getElementById('sgmaEditarUsuario')?.scrollIntoView({block:'nearest'});return;
+    }
+    if ('sgmaCancelarUsuario' in d){adm.editarUsuario=null;adm.msg='';render();return;}
+    if ('sgmaSalvarUsuario' in d){
+      const painel=document.getElementById('sgmaEditarUsuario');
+      const perfil=painel?.querySelector('[data-sgma-edit-perfil]')?.value||'';
+      const pessoa=adm.acessos?.usuarios?.find(u=>u.user_id===adm.editarUsuario);
+      if(!pessoa||pessoa.is_self||pessoa.role==='gestor'||perfil==='gestor'){
+        marcarMsg('Perfil Gestor não pode ser alterado aqui.',true);return;
+      }
+      const escopos=perfil==='tecnico'?[]:
+        [...(painel?.querySelectorAll('[data-sgma-escopo]:checked')||[])].map(x=>({
+          team:x.dataset.team,office:x.dataset.office,
+        }));
+      if(perfil!=='tecnico'&&!escopos.length){
+        marcarMsg('Selecione pelo menos uma equipe e uma oficina.',true);return;
+      }
+      armar(alvo,'Confirmar alterações',()=>{
+        marcarMsg('Atualizando perfil e equipes/oficinas no PostgreSQL…');
+        pedirAdmin('editar_perfil',{user_id:pessoa.user_id,perfil,escopos});
+      });
+      return;
     }
     if ('sgmaAjuda' in d) { adm.ajuda = !adm.ajuda; alvo.setAttribute('aria-expanded', String(adm.ajuda)); mostrar(document.querySelector('#sgmAdmin .sgma-ajuda-texto'), adm.ajuda); return; }
     if ('sgmaCat' in d) { adm.cat = adm.cat === d.sgmaCat ? '' : d.sgmaCat; aplicarFiltroAreas(); return; }
@@ -538,6 +612,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   document.addEventListener('change', ev => {
     if (!ev.target.closest?.('#sgmAdmin')) return;
     if (ev.target.matches('[data-sgma-filtrosel]')) { adm.area = ev.target.value; aplicarFiltroAreas(); return; }
+    if(ev.target.matches('[data-sgma-edit-perfil]')){
+      const painel=ev.target.closest('#sgmaEditarUsuario'),tec=ev.target.value==='tecnico';
+      const grade=painel?.querySelector('[data-sgma-edit-grade]'),nota=painel?.querySelector('[data-sgma-edit-tec]');
+      if(grade){grade.hidden=tec;grade.style.display=tec?'none':'';}
+      if(nota){nota.hidden=!tec;nota.style.display=tec?'':'none';}
+      return;
+    }
     if (ev.target.matches('[data-sgma-perfil]')) {
       const c = ev.target.closest('[data-sgma-pedido]'), tec = ev.target.value === 'tecnico';
       const esc = c?.querySelector('[data-sgma-escopos]'), nota = c?.querySelector('[data-sgma-nota-tec]');
@@ -559,6 +640,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (m.dados) adm[m.secao] = m.dados;
     if (m.erro) { adm.pedido[m.secao] = m.dados ? true : adm.pedido[m.secao]; marcarMsg(String(m.erro), true); }
     else if (m.mensagem) marcarMsg(String(m.mensagem));
+    if(!m.erro && m.secao==='acessos' && /Perfil e escopos de/.test(m.mensagem||'')) adm.editarUsuario=null;
     if (m.senha && m.secao === 'acessos') adm.senha = m.senha;
     if (m.novo) adm.novoAberto = false;
     if (!naAdmin() || adm.secao !== m.secao) return;
@@ -734,42 +816,56 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   // V55.50 — Execução → "Concluir OT": várias OT de uma vez (secretaria, encarregado, supervisor, gestor).
   // Lista as OT abertas de roteiros liberados até hoje; a gravação passa pela página principal e o banco confere o escopo.
-  const cot = { pagina: false, sel: new Set(), dia: '', equipe: '', oficina: '', data: '', resp: '', confirmar: false, ocupado: false, msg: '', erro: false, ajuda: false };
+  const cot = { pagina: false, sel: new Set(), dia: '', equipe: '', oficina: '', site:'', situacao:'todas', q:'', page:0, data: '', resp: '', confirmar: false, ocupado: false, msg: '', erro: false, ajuda: false };
   const podeConcluirOT = () => ['Gestor', 'Supervisor', 'Encarregado', 'Secretaria de OS'].includes(papelRotulo);
   const dataBrCurta = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '—';
   function otsParaConcluir() {
     const lista = [];
     for (const [id, it] of itens) {
-      const o = sdiRecords[id];
-      if (!o || !it.routeId || ['concluida', 'cancelada'].includes(it.state)) continue;
-      if (!semAprov && it.review !== 'aprovado') continue;
-      if (!o.date || o.date > hoje()) continue;
-      const abertas = (o.rows || []).filter(os => estados.get(os)?.os_state !== 'concluida').length;
-      lista.push({ id, dia: o.date, equipe: it.team, oficina: it.office, local: o.building || '', titulo: o.title || '', total: (o.rows || []).length, abertas });
+      const o = sdiRecords[id]; if(!o)continue;
+      const concluida=it.state==='concluida',cancelada=it.state==='cancelada';
+      const apta=!concluida&&!cancelada&&!!it.routeId&&(semAprov||it.review==='aprovado')&&!!o.date&&o.date<=hoje();
+      const abertas=(o.rows||[]).filter(os=>estados.get(os)?.os_state!=='concluida').length;
+      const situacao=concluida?'encerrada':cancelada?'cancelada':!it.routeId||!o.date?'criada':o.date>hoje()?'planejada':apta?'programada':'planejada';
+      lista.push({id,dia:o.date||'',equipe:it.team||'',oficina:it.office||'',
+        site:o.site||'',local:o.building||'',titulo:o.title||'',numero:curto('OT',id),
+        total:(o.rows||[]).length,abertas,apta,situacao});
     }
-    return lista.sort((a, b) => a.dia.localeCompare(b.dia) || a.equipe.localeCompare(b.equipe) || a.oficina.localeCompare(b.oficina) || a.local.localeCompare(b.local));
+    return lista.sort((a,b)=>(a.dia||'9999').localeCompare(b.dia||'9999')||
+      a.equipe.localeCompare(b.equipe)||a.oficina.localeCompare(b.oficina)||a.local.localeCompare(b.local));
   }
   function viewConcluirOT() {
     const todas = otsParaConcluir();
-    for (const id of [...cot.sel]) if (!todas.some(x => x.id === id)) cot.sel.delete(id);
-    const vis = todas.filter(x => (!cot.dia || x.dia === cot.dia) && (!cot.equipe || x.equipe === cot.equipe) && (!cot.oficina || x.oficina === cot.oficina));
+    for (const id of [...cot.sel]) if (!todas.some(x => x.id === id && x.apta)) cot.sel.delete(id);
+    const vis = todas.filter(x=>(!cot.dia||x.dia===cot.dia)&&(!cot.equipe||x.equipe===cot.equipe)&&(!cot.oficina||x.oficina===cot.oficina)&&(!cot.site||x.site===cot.site)&&(cot.situacao==='todas'||x.situacao===cot.situacao||cot.situacao==='aptas'&&x.apta)&&(!cot.q||canonical([x.id,x.numero,x.titulo,x.local,x.site,x.oficina,x.equipe].join(' ')).includes(canonical(cot.q))));
+    const pages=Math.max(1,Math.ceil(vis.length/40));cot.page=Math.min(cot.page,pages-1);const pagina=vis.slice(cot.page*40,(cot.page+1)*40);
     const opc = (lista, atual, rot) => `<option value="">${rot}</option>` + [...new Set(lista)].sort().map(v => `<option value="${h(v)}" ${v === atual ? 'selected' : ''}>${h(v.length === 10 && v[4] === '-' ? dataBrCurta(v) : v)}</option>`).join('');
     const nSel = cot.sel.size, nOs = todas.filter(x => cot.sel.has(x.id)).reduce((n, x) => n + x.abertas, 0);
     const data = cot.data || hoje();
-    let html = `<div id="sgmConcluir"><div class="sgma-head"><div><span class="sectionlabel">EXECUÇÃO</span><h2>Concluir OT <button type="button" class="sgma-ajuda" data-sgmc-ajuda aria-expanded="${cot.ajuda}" aria-label="O que é esta página">?</button></h2></div></div>` +
-      `<p class="sgma-ajuda-texto" ${cot.ajuda ? '' : 'hidden style="display:none"'}>Marque as OT cujo serviço já foi feito e clique em Concluir. Todas as OS ainda abertas dessas OT ficam concluídas (baixa) na data escolhida, no seu nome. A OT concluída sai do Kanban. Aparecem só as OT de roteiros liberados, até hoje, das equipes e oficinas do seu acesso.</p>` +
+    let html = `<div id="sgmConcluir"><div class="sgma-head"><div><span class="sectionlabel">EXECUÇÃO</span><h2>Finalizar OT <button type="button" class="sgma-ajuda" data-sgmc-ajuda aria-expanded="${cot.ajuda}" aria-label="O que é esta página">?</button></h2></div></div>` +
+      `<p class="sgma-ajuda-texto" ${cot.ajuda ? '' : 'hidden style="display:none"'}>Marque as OT cujo serviço já foi feito e clique em Concluir. Todas as OS ainda abertas dessas OT ficam concluídas (baixa) na data escolhida, no seu nome. A OT concluída sai do Kanban. Todas as OT carregadas estão disponíveis para consulta. Apenas as OT liberadas e com data até hoje podem ser selecionadas para conclusão.</p>` +
       `<p id="sgmcMsg" class="sgma-msg" role="status" data-erro="${cot.erro}">${h(cot.msg)}</p>` +
-      `<div class="sgma-kpis"><button type="button" class="sgma-kpi" disabled><span>OT ABERTAS</span><b>${todas.length}</b></button>` +
-      `<button type="button" class="sgma-kpi" disabled><span>OS ABERTAS</span><b>${todas.reduce((n, x) => n + x.abertas, 0)}</b></button>` +
+      `<div class="sgma-kpis"><button type="button" class="sgma-kpi" disabled><span>TODAS AS OT</span><b>${todas.length}</b></button>` +
+      `<button type="button" class="sgma-kpi" disabled><span>APTAS À CONCLUSÃO</span><b>${todas.filter(x=>x.apta).length}</b></button>` +
       `<button type="button" class="sgma-kpi ${nSel ? 'sgma-kpi--alerta' : ''}" disabled><span>SELECIONADAS</span><b>${nSel}</b></button></div>` +
-      `<div class="sgma-filtros"><label class="sgma-campo">Dia <select data-sgmc-f="dia">${opc(todas.map(x => x.dia), cot.dia, 'Todos os dias')}</select></label>` +
+      `<div class="sgma-filtros">
+      <label class="sgma-campo">Situação <select data-sgmc-f="situacao">
+        ${[['todas','Todas as OT'],['criada','Criadas'],['planejada','Planejadas'],
+        ['programada','Programadas'],['aptas','Aptas à conclusão'],
+        ['encerrada','Encerradas'],['cancelada','Canceladas']].map(([v,l])=>
+          '<option value="'+v+'" '+(cot.situacao===v?'selected':'')+'>'+l+'</option>').join('')}
+      </select></label>
+      <label class="sgma-campo">Pesquisar OT <input data-sgmc-search type="search" value="${h(cot.q)}" placeholder="OT, prédio ou serviço"></label>
+      <label class="sgma-campo">Campus <select data-sgmc-f="site">${opc(todas.map(x=>x.site),cot.site,'Todos os campi')}</select></label>
+      <label class="sgma-campo">Dia <select data-sgmc-f="dia">${opc(todas.map(x => x.dia), cot.dia, 'Todos os dias')}</select></label>` +
       `<label class="sgma-campo">Equipe <select data-sgmc-f="equipe">${opc(todas.map(x => x.equipe), cot.equipe, 'Todas')}</select></label>` +
       `<label class="sgma-campo">Oficina <select data-sgmc-f="oficina">${opc(todas.map(x => x.oficina), cot.oficina, 'Todas')}</select></label>` +
-      `<button type="button" class="secondary" data-sgmc-todas>${vis.length && vis.every(x => cot.sel.has(x.id)) ? 'Desmarcar as visíveis' : 'Marcar as visíveis'} (${vis.length})</button></div>`;
-    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th></th><th>Dia</th><th>Equipe · oficina</th><th>Local</th><th>OS abertas</th></tr></thead><tbody>` +
-      (vis.length ? vis.map(x => `<tr><td><input type="checkbox" data-sgmc-ot="${h(x.id)}" aria-label="Concluir ${h(x.local)}" ${cot.sel.has(x.id) ? 'checked' : ''}></td><td>${h(dataBrCurta(x.dia))}</td>` +
-        `<td>${h(x.equipe)} · ${h(x.oficina)}</td><td><b>${h(x.local)}</b><small>${h(x.titulo)}</small></td><td>${x.abertas} de ${x.total}</td></tr>`).join('')
-        : `<tr><td colspan="5"><small>Nenhuma OT aberta com esses filtros.</small></td></tr>`) + `</tbody></table></div>`;
+      `<button type="button" class="secondary" data-sgmc-todas>${pagina.filter(x=>x.apta).length && pagina.filter(x=>x.apta).every(x=>cot.sel.has(x.id)) ? 'Desmarcar aptas nesta página' : 'Marcar aptas nesta página'} (${pagina.filter(x=>x.apta).length})</button></div>`;
+    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th></th><th>OT</th><th>Dia</th><th>Equipe · oficina</th><th>Campus / local</th><th>Situação</th><th>OS abertas</th></tr></thead><tbody>` +
+      (pagina.length ? pagina.map(x => `<tr><td><input type="checkbox" data-sgmc-ot="${h(x.id)}" aria-label="Concluir ${h(x.local)}" ${x.apta?'':'disabled'} ${cot.sel.has(x.id) ? 'checked' : ''}></td><td><b>${h(x.numero)}</b></td><td>${h(dataBrCurta(x.dia))}</td>` +
+        `<td>${h(x.equipe)} · ${h(x.oficina)}</td><td><b>${h(x.local)}</b><small>${h(x.site||'Campus a confirmar')}</small></td><td>${h(x.situacao)}<small>${h(x.titulo)}</small></td><td>${x.abertas} de ${x.total}<small>${x.apta?'Apta à conclusão':'Somente consulta'}</small></td></tr>`).join('')
+        : `<tr><td colspan="7"><small>Nenhuma OT encontrada com esses filtros.</small></td></tr>`) + `</tbody></table></div>`;
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0"><span>${vis.length} OT encontradas · Página ${cot.page+1} de ${pages}</span><div><button class="secondary" type="button" data-sgmc-page="-1" ${cot.page===0?'disabled':''}>Anterior</button> <button class="secondary" type="button" data-sgmc-page="1" ${cot.page>=pages-1?'disabled':''}>Próxima</button></div></div>`;
     html += `<div class="sgma-filtros" style="margin-top:12px"><label class="sgma-campo">Data da conclusão <input type="date" data-sgmc-data value="${h(data)}" max="${h(hoje())}"></label>` +
       `<label class="sgma-campo">Responsável / frente (opcional) <input type="text" maxlength="200" data-sgmc-resp value="${h(cot.resp)}" placeholder="Nome de quem executou"></label>` +
       (cot.confirmar && nSel
@@ -781,10 +877,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const menu = document.querySelector('.nav-secondary');
     if (!menu || !/Execução/.test(menu.getAttribute('aria-label') || '') || menu.querySelector('[data-sgmc-pagina]')) return;
     const b = document.createElement('button');
-    b.type = 'button'; b.dataset.sgmcPagina = '1'; b.textContent = 'Concluir OT';
+    b.type = 'button'; b.dataset.sgmcPagina = '1'; b.textContent = 'Finalizar OT';
     if (cot.pagina) { b.className = 'active'; b.setAttribute('aria-current', 'page'); menu.querySelectorAll('[data-tab],[data-sgmr-pagina]').forEach(x => { x.classList.remove('active'); x.removeAttribute('aria-current'); }); }
-    const primeiro = menu.querySelector('[data-sgmr-pagina]');
-    if (primeiro) menu.insertBefore(b, primeiro); else menu.append(b);
+    const primeiraFinalizada = menu.querySelector('[data-tab="26"]');
+    if (primeiraFinalizada) menu.insertBefore(b, primeiraFinalizada);
+    else { const primeiro = menu.querySelector('[data-sgmr-pagina]'); if (primeiro) menu.insertBefore(b, primeiro); else menu.append(b); }
     const prim = document.querySelector('.nav-primary button.active small');
     if (prim && !prim.dataset.sgmc) { const n = parseInt(prim.textContent, 10); if (n) { prim.textContent = `${n + 1} páginas`; prim.dataset.sgmc = '1'; } }
   }
@@ -794,6 +891,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (!cot.pagina) return;
     const content = document.getElementById('content');
     if (content) content.innerHTML = viewConcluirOT();
+    const faixa=document.querySelector('.executive-strip');
+    if(faixa){
+      faixa.classList.add('sgm-vg-title');
+      const titulo=faixa.querySelector('.executive-strip-heading h2');
+      if(titulo)titulo.textContent='Finalizar OT';
+      const eyebrow=faixa.querySelector('.eyebrow-dark');
+      if(eyebrow)eyebrow.textContent='SEINFRA · EXECUÇÃO DA MANUTENÇÃO';
+    }
   }
   try {
     const renderAnterior = render;
@@ -808,22 +913,29 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const d = alvo.dataset;
     if (alvo.matches('input[type=checkbox]')) {
       ev.stopImmediatePropagation();
+      if (!otsParaConcluir().some(x=>x.id===d.sgmcOt&&x.apta))return;
       if (alvo.checked) cot.sel.add(d.sgmcOt); else cot.sel.delete(d.sgmcOt);
       cot.confirmar = false; render(); return;
     }
     ev.preventDefault(); ev.stopImmediatePropagation();
-    if (d.sgmcPagina) { cot.pagina = true; rnd.pagina = ''; rnd.aberto = null; cot.msg = ''; cot.erro = false; cot.confirmar = false; render(); window.scrollTo(0, 0); return; }
+    if (d.sgmcPagina) { tab = 15; cot.pagina = true; rnd.pagina = ''; rnd.aberto = null; cot.msg = ''; cot.erro = false; cot.confirmar = false; render(); window.scrollTo(0, 0); return; }
     if ('sgmcAjuda' in d) { cot.ajuda = !cot.ajuda; render(); return; }
     if ('sgmcTodas' in d) {
-      const vis = otsParaConcluir().filter(x => (!cot.dia || x.dia === cot.dia) && (!cot.equipe || x.equipe === cot.equipe) && (!cot.oficina || x.oficina === cot.oficina));
+      const vis = [...document.querySelectorAll('#sgmConcluir input[data-sgmc-ot]:not(:disabled)')].map(el=>({id:el.dataset.sgmcOt}));
       const todasMarcadas = vis.length && vis.every(x => cot.sel.has(x.id));
       for (const x of vis) { if (todasMarcadas) cot.sel.delete(x.id); else cot.sel.add(x.id); }
       cot.confirmar = false; render(); return;
     }
+    if ('sgmcPage' in d) { cot.page=Math.max(0,cot.page+Number(d.sgmcPage));render();return; }
     if ('sgmcCancelar' in d) { cot.confirmar = false; render(); return; }
-    if ('sgmcConcluir' in d) { if (cot.sel.size) { cot.confirmar = true; render(); } return; }
+    if ('sgmcConcluir' in d) {
+      if(cot.sel.size && [...cot.sel].every(id=>otsParaConcluir().some(ot=>ot.id===id&&ot.apta))){
+        cot.confirmar=true;render();
+      }
+      return;
+    }
     if ('sgmcConfirmar' in d) {
-      if (cot.ocupado || !cot.sel.size) return;
+      if (cot.ocupado || !cot.sel.size || ![...cot.sel].every(id=>otsParaConcluir().some(ot=>ot.id===id&&ot.apta))) return;
       const data = cot.data || hoje();
       if (data > hoje()) { marcarConcluir('A data da conclusão não pode ser futura.', true); return; }
       cot.ocupado = true; alvo.disabled = true; marcarConcluir('Concluindo as OT no banco…');
@@ -833,10 +945,19 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   document.addEventListener('change', ev => {
     if (!ev.target.closest?.('#sgmConcluir')) return;
     const t = ev.target;
-    if (t.matches('[data-sgmc-f]')) { cot[t.dataset.sgmcF] = t.value; cot.confirmar = false; render(); }
+    if (t.matches('[data-sgmc-f]')) { cot[t.dataset.sgmcF] = t.value;cot.page=0;cot.confirmar = false; render(); }
     else if (t.matches('[data-sgmc-data]')) { cot.data = t.value; cot.confirmar = false; render(); }
     else if (t.matches('[data-sgmc-resp]')) { cot.resp = t.value; }
   }, true);
+  document.addEventListener('input', ev => {
+    const inp=ev.target.closest?.('#sgmConcluir [data-sgmc-search]');
+    if(!inp)return;
+    const s=inp.selectionStart,e=inp.selectionEnd;
+    cot.q=inp.value;cot.page=0;render();
+    const novo=document.querySelector('#sgmConcluir [data-sgmc-search]');
+    novo?.focus({preventScroll:true});
+    try{novo?.setSelectionRange(s,e)}catch{}
+  },true);
   function receberConcluir(m) {
     cot.ocupado = false; cot.confirmar = false;
     if (m.ok) cot.sel.clear();
@@ -1098,60 +1219,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
 
   function decorarPreprogramacao() {
-    // A geração em lote e a antecipação do horizonte pertencem ao Kanban.
-    if (tab !== 22) return;
-    const alvo = document.querySelector('#content');
-    if (!alvo) return;
-    if (ehGestor() && !alvo.querySelector('.sgm-op-gerar')) {
-      const dias = diasDaSemana();
-      const lista = propostas();
-      const os = lista.reduce((n, p) => n + p.os_ids.length, 0);
-      const barra = document.createElement('section'); barra.className = 'sgm-op-gerar panel'; barra.setAttribute('aria-label','Programação antecipada e geração de OT');
-      const inicio = document.createElement('label'); inicio.textContent = 'Iniciar planejamento em ';
-      const calendario = document.createElement('input'); calendario.type = 'date';
-      calendario.dataset.sgmPlanoInicio = '1'; calendario.value = sgmPlanoInicio; calendario.min = hoje();
-      calendario.setAttribute('aria-label', 'Escolher semana inicial da antecipação');
-      inicio.append(calendario); barra.append(inicio);
-      const periodo = document.createElement('label'); periodo.textContent = 'Horizonte de programação ';
-      const semanas = document.createElement('select'); semanas.dataset.sgmPlanoSemanas = '1';
-      for (let i = 1; i <= 4; i++) {
-        const option = document.createElement('option'); option.value = String(i);
-        option.textContent = i === 1 ? '1 semana' : i + ' semanas';
-        option.selected = i === sgmPlanoSemanas; semanas.append(option);
-      }
-      periodo.append(semanas); barra.append(periodo);
-      if (sgmPlanoInicio) {
-        const auto = document.createElement('button'); auto.type = 'button'; auto.className = 'secondary';
-        auto.dataset.sgmPlanoAutomatico = '1'; auto.textContent = 'Voltar ao horizonte móvel';
-        barra.append(auto);
-      }
-      const texto = document.createElement('span');
-      const descricao = sgmPlanoInicio ? 'Período escolhido' : 'Horizonte móvel automático';
-      const abertasSemProgramacao = Object.values(sdiRecords).filter(o => {
-        const i = itens.get(o.id);
-        return i && !['cancelada','concluida'].includes(i.state) &&
-          v53OTActiveCount(o)>0 && !rotasVisiveis.some(r=>r.date>=hoje()&&r.items?.some(it=>it.otId===o.id));
-      }).length;
-      texto.innerHTML = `${descricao} · <b>${dias.length ? dt(dias[0]) + ' a ' + dt(dias[dias.length - 1]) : ''}</b>: <b>${abertasSemProgramacao} OT pendentes sem data futura</b>. Não é necessário gerar outra OT para OS já vinculadas. Use o Kanban para distribuir os cartões.`;
-      barra.append(texto);
-      barra.append(painelHorizonte(resumoHorizonte()));
-      if (!sgmPlanoInicio) {
-        const aviso = document.createElement('small');
-        aviso.textContent = 'As OTs não concluídas de dias anteriores permanecem em A programar para as semanas seguintes, sem duplicar OS ou apagar o histórico. Para criar novas OTs, use Banco de OS.';
-        barra.append(aviso);
-      }
-      const irSemana=document.createElement('button');
-      irSemana.type='button'; irSemana.className='secondary'; irSemana.dataset.sgmAbrirSemanaSeguinte='1';
-      irSemana.textContent='Abrir próxima semana no Kanban →';barra.append(irSemana);
-      // Não exibir comandos legados de criação/cancelamento em lote neste fluxo:
-      // OS novas são agrupadas em Banco de OS; OT existentes são reprogramadas aqui.
-      alvo.prepend(barra);
-    }
+    // V55.78 — A navegação entre semanas já existe no Kanban principal.
+    // O painel superior de horizonte era redundante e foi removido apenas
+    // visualmente. Geração de OT permanece exclusivamente no Banco de OS,
+    // com os fluxos de reprogramação e histórico preservados.
   }
 
-
   // V55.69 — Semanal OT é somente leitura e reflete os roteiros registrados.
-  let semanalInicio = '', semanalEquipe = '', semanalOficina = '';
+  let semanalInicio = '', semanalEquipe = '', semanalOficina = '', semanalLocalidade = '';
   const inicioDaSemana = dia => {
     const d = new Date(dia + 'T12:00:00Z');
     if (!Number.isFinite(d.getTime())) return '';
@@ -1166,59 +1241,128 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const semanasDisponiveis = () => {
     const atual = inicioDaSemana(hoje());
     const semanas = new Set((v42State.routes || []).map(r => inicioDaSemana(r.date)).filter(Boolean));
-    for (let n = -4; n <= 12; n++) semanas.add(deslocarDia(atual, 7*n));
+    for (let n = 0; n < 4; n++) semanas.add(deslocarDia(atual, 7*n));
     return [...semanas].sort();
   };
   // Fonte compartilhada: roteiros reais + previsão do motor. Propostas não são OT gravadas.
+  // Previsão conservadora: distribui OTs abertas PRIMEIRO e propostas novas
+  // somente na capacidade residual de cada equipe/oficina em cada dia.
+  // A simulação não altera PostgreSQL: somente confirmação pode gravar.
   function previsoesCompartilhadas(dias) {
-    const datas = new Set(dias);
-    const osParaOT = new Map(), comRoteiro = new Set();
-    const agora = hoje();
-    // A programação sugerida nunca recria serviços encerrados ou concluídos no banco.
-    // OT de roteiro vencido permanece na fila nativa "A programar", não vira proposta nova.
-    const resolvida = id => encerradas.has(id) || estados.get(id)?.os_state === 'concluida';
-    for (const ot of Object.values(sdiRecords))
-      if (itens.get(ot.id)?.state !== 'cancelada')
-        for (const id of ot.rows || []) osParaOT.set(id, ot.id);
-    for (const rota of v42State.routes || [])
-      for (const item of rota.items || []) comRoteiro.add(item.otId);
-    const propostas = [], existentes = new Map(), vistos = new Set();
-    for (const job of planoOriginal().all || []) {
-      const dia = isoDay(calendarDate(job.start));
-      // Datas anteriores são histórico, nunca novos comandos de programação.
-      if (!datas.has(dia) || dia < agora || isClosedDay(dia)) continue;
-      const novos = [];
-      for (const os of job.r || []) {
-        if (isClosed(os) || resolvida(os.id) || v543DeferredRefrig(os) || vistos.has(os.id)) continue;
-        vistos.add(os.id);
-        const otId = osParaOT.get(os.id);
-        if (otId) {
-          const ot = sdiRecords[otId], info = itens.get(otId);
-          if (!ot || comRoteiro.has(otId) || !v53OTActiveCount(ot) || ['cancelada','concluida'].includes(info?.state)) continue;
-          if (!existentes.has(otId)) existentes.set(otId, { tipo:'existente', dia, otId, team:ot.team, office:ot.office, building:ot.building, osIds:ot.rows || [] });
-        } else novos.push(os.id);
+    const hojeISO=hoje(), elegiveis=dias.filter(d=>d>=hojeISO && !isClosedDay(d));
+    if(!elegiveis.length)return [];
+    const indexRows=new Map((D.rows||[]).map(row=>[row.id,row]));
+    const vinculadas=new Map(),comRoteiroFuturo=new Set();
+    const ocupacao=new Map();
+    const key=(dia,team,office)=>[dia,team,office].join('|');
+    const contar=(dia,team,office)=>{const k=key(dia,team,office);ocupacao.set(k,(ocupacao.get(k)||0)+1)};
+    const disponivel=(dia,team,office)=>{
+      const frentes=Math.max(0,Math.min(20,Number(cap(team,office)?.fronts)||0));
+      return frentes>0 && (ocupacao.get(key(dia,team,office))||0)<frentes;
+    };
+    for(const ot of Object.values(sdiRecords))
+      if(itens.get(ot.id)?.state!=='cancelada')
+        for(const id of ot.rows||[])vinculadas.set(id,ot.id);
+    for(const rota of v42State.routes||[]) {
+      for(const item of rota.items||[]) {
+        if(rota.date>=hojeISO)comRoteiroFuturo.add(item.otId);
+        if(elegiveis.includes(rota.date))contar(rota.date,rota.team,rota.office);
       }
-      for(let i=0;i<novos.length;i+=100) propostas.push({tipo:'nova',dia,team:job.team,office:job.office,building:job.building,osIds:novos.slice(i,i+100)});
     }
-    return [...existentes.values(),...propostas];
+    const resolvida=id=>encerradas.has(id)||estados.get(id)?.os_state==='concluida';
+    const priorizar=osIds=>{
+      const linhas=osIds.map(id=>indexRows.get(id)).filter(Boolean);
+      const rank=linhas.length?Math.min(...linhas.map(r=>{
+        const p=String(r.priority||'').toLowerCase();
+        return /institucional|cr[ií]tica/.test(p)?0:/emerg[eê]ncia|alta/.test(p)?1:/m[eé]dia/.test(p)?2:3;
+      })):3;
+      const gut=Math.max(0,...linhas.map(r=>Number(r.gut)||0));
+      return {rank,gut};
+    };
+    const propostasNovas=[],otVistas=new Set(),osVistas=new Set();
+    const jobs=planoOriginal().all||[];
+    for(const job of jobs) {
+      const dia=isoDay(calendarDate(job.start));
+      if(!elegiveis.includes(dia))continue;
+      const novas=[];
+      for(const os of job.r||[]){
+        if(isClosed(os)||resolvida(os.id)||v543DeferredRefrig(os)||osVistas.has(os.id))continue;
+        osVistas.add(os.id);
+        if(vinculadas.has(os.id))continue;
+        novas.push(os.id);
+      }
+      for(let i=0;i<novas.length;i+=100)
+        propostasNovas.push({tipo:'nova',preferencia:dia,team:job.team,office:job.office,building:job.building,osIds:novas.slice(i,i+100)});
+    }
+    // Inclui também as OT que o cálculo legado não selecionou: é o saldo pendente.
+    const otPendentes=Object.values(sdiRecords).filter(ot=>{
+      const info=itens.get(ot.id);
+      if(!info||otVistas.has(ot.id)||comRoteiroFuturo.has(ot.id)||ot.validatedAt)return false;
+      if(['cancelada','concluida'].includes(info.state)||v53OTActiveCount(ot)<=0)return false;
+      otVistas.add(ot.id);
+      return true;
+    }).map(ot=>{
+      const info=itens.get(ot.id);
+      return {tipo:'existente',otId:ot.id,team:info.team,office:info.office,building:ot.building,osIds:ot.rows||[],preferencia:elegiveis[0]};
+    });
+    const comparar=(a,b)=>{
+      const pa=priorizar(a.osIds),pb=priorizar(b.osIds);
+      return pa.rank-pb.rank||pb.gut-pa.gut||String(a.preferencia).localeCompare(String(b.preferencia));
+    };
+    const resultado=[];
+    const inserir=p=>{
+      // Não converte previsões em compromissos sem capacidade confirmada.
+      // Cada OT consome, no mínimo, uma frente/dia; serviços maiores podem
+      // precisar de reprogramação manual após vistoria.
+      const datas=[...elegiveis.filter(d=>d>=p.preferencia),...elegiveis.filter(d=>d<p.preferencia)];
+      for(const dia of datas){
+        if(!disponivel(dia,p.team,p.office))continue;
+        contar(dia,p.team,p.office);
+        resultado.push({...p,dia});
+        return true;
+      }
+      return false;
+    };
+    otPendentes.sort(comparar).forEach(inserir);
+    propostasNovas.sort(comparar).forEach(inserir);
+    return resultado;
   }
   function conteudoSemanal() {
     const semanas = semanasDisponiveis();
-    if (!semanas.includes(semanalInicio)) semanalInicio = inicioDaSemana(hoje());
+    if (!semanas.includes(semanalInicio)) semanalInicio = bancoInicioSemanaOperacional();
     const todas = (v42State.routes || []).filter(r=>r.date >= semanalInicio && r.date <= deslocarDia(semanalInicio,4));
     const oficinas = [...new Set([...(v42State.routes || []).map(r => r.office),...previsoesCompartilhadas(Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i))).map(p=>p.office)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
-    const filtradas = todas.filter(r=>(!semanalEquipe || r.team===semanalEquipe) && (!semanalOficina || r.office===semanalOficina));
+    const campusOT = otId => {
+      const ot=sdiRecords[otId];
+      if(!ot)return '';
+      return ot.site || (ot.rows||[]).map(id=>D.rows.find(row=>row.id===id)?.site).find(Boolean) || '';
+    };
+    const campusProposta = p => (p.osIds||[]).map(id=>D.rows.find(row=>row.id===id)?.site).find(Boolean) || '';
+    const localidades = [...new Set([
+      ...Object.values(sdiRecords).map(o=>o.site),
+      ...(D.rows||[]).map(row=>row.site),
+    ].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    const localOpts = ['',...localidades].map(x=>'<option value="'+esc(x)+'" '+(x===semanalLocalidade?'selected':'')+'>'+(x?esc(x):'Todos os campi / localidades')+'</option>').join('');
+    const filtradas = todas.filter(r=>(!semanalEquipe || r.team===semanalEquipe) &&
+      (!semanalOficina || r.office===semanalOficina) &&
+      (!semanalLocalidade || (r.items||[]).some(item=>campusOT(item.otId)===semanalLocalidade)));
     const dias = Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i));
     const nomes = ['Segunda','Terça','Quarta','Quinta','Sexta'];
-    const previstas = previsoesCompartilhadas(dias).filter(p=>(!semanalEquipe||p.team===semanalEquipe)&&(!semanalOficina||p.office===semanalOficina));
-    const imprimirLiberado = filtradas.some(r=>(r.items||[]).length>0) && (semAprov || filtradas.every(r=>r.review==='Aprovado'));
-    const roteirosPendentes = filtradas.filter(r=>r.review!=='Aprovado').length;
+    const previstas = previsoesCompartilhadas(dias).filter(p=>(!semanalEquipe||p.team===semanalEquipe)&&
+      (!semanalOficina||p.office===semanalOficina)&&(!semanalLocalidade||campusProposta(p)===semanalLocalidade));
+    const otAtivas = r => (r.items||[]).filter(x => itens.has(x.otId) && itens.get(x.otId).state !== 'cancelada');
+    const rotasOficiais = filtradas.filter(r=>otAtivas(r).some(it=>
+      !semanalLocalidade || campusOT(it.otId)===semanalLocalidade));
+    const imprimirLiberado = rotasOficiais.length>0 && (semAprov || rotasOficiais.every(r=>r.review==='Aprovado'));
+    const roteirosPendentes = rotasOficiais.filter(r=>r.review!=='Aprovado').length;
     const opcoes = semanas.map(x=>'<option value="'+esc(x)+'" '+(x===semanalInicio?'selected':'')+'>'+esc(dt(x))+' a '+esc(dt(deslocarDia(x,4)))+'</option>').join('');
     const equipeOpts = ['', 'Equipe 1','Equipe 2'].map(x=>'<option value="'+esc(x)+'" '+(x===semanalEquipe?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
     const oficinaOpts = ['',...oficinas].map(x=>'<option value="'+esc(x)+'" '+(x===semanalOficina?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
     const diasHTML = dias.map((dia,i)=>{
       const rotas = filtradas.filter(r=>r.date===dia);
-      const cartoes = rotas.flatMap(r=>(r.items || []).map(it=>{
+      const cartoes = rotas.flatMap(r=>(r.items || [])
+        .filter(it=>itens.get(it.otId)?.state!=='cancelada' &&
+          (!semanalLocalidade || campusOT(it.otId)===semanalLocalidade)).map(it=>{
         const ot = sdiRecords[it.otId]; if(!ot) return '';
         const os = (ot.rows || []).map(id=>D.rows.find(x=>x.id===id)).filter(Boolean);
         const osHtml = os.map(x=>'<li>OS '+esc(x.req || x.id)+' · '+esc(x.service || x.desc || 'Serviço')+'</li>').join('');
@@ -1239,18 +1383,23 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       return '<section class="sgm-semanal-dia"><header><b>'+nomes[i]+'</b><small>'+esc(dt(dia))+' · '+cartoes.filter(Boolean).length+' OT em roteiro · '+previstas.filter(p=>p.dia===dia).length+' propostas</small></header>'+
         (cartoes.filter(Boolean).join('')+sugestoes || '<p class="sub">Sem serviços previstos.</p>')+'</section>';
     }).join('');
-    const nOT = filtradas.reduce((n,r)=>n+(r.items?.length||0),0);
-    const nAprovadas = filtradas.filter(r=>r.review==='Aprovado').length;
+    const nOT = new Set(rotasOficiais.flatMap(r=>otAtivas(r)
+      .filter(it=>!semanalLocalidade || campusOT(it.otId)===semanalLocalidade)
+      .map(x=>x.otId))).size;
+    const nAprovadas = rotasOficiais.filter(r=>r.review==='Aprovado').length;
     return '<section id="sgm-semanal-ot" class="panel" aria-label="Semanal OT, consulta de programação">'+
       '<div class="row space"><div><h2>Semanal OT</h2><p class="sub">Programação e propostas do mesmo planejamento do Calendário. Alterações somente no Kanban.</p></div><button type="button" class="action" data-sgm-semanal-pdf '+(!imprimirLiberado?'disabled title="Conclua a programação no Kanban e aprove todos os roteiros da seleção no Calendário"':'')+'>Gerar PDF</button></div>'+
-      '<div class="sgm-semanal-filtros"><label>Semana<select data-sgm-semanal-semana>'+opcoes+'</select></label><label>Equipe<select data-sgm-semanal-equipe>'+equipeOpts+'</select></label><label>Oficina<select data-sgm-semanal-oficina>'+oficinaOpts+'</select></label></div>'+
-      '<p class="sub">'+nOT+' OT em roteiros · '+filtradas.length+' roteiros · '+(semAprov ? 'aprovação dispensada · ' : nAprovadas+' aprovados · '+roteirosPendentes+' aguardando aprovação · ')+previstas.length+' propostas sem roteiro. Impressão inclui apenas as OT efetivamente programadas, sem previsões. Sem edição nesta página.</p>'+
+      '<div class="sgm-semanal-filtros"><label>Semana<select data-sgm-semanal-semana>'+opcoes+'</select></label><label>Equipe<select data-sgm-semanal-equipe>'+equipeOpts+'</select></label><label>Oficina<select data-sgm-semanal-oficina>'+oficinaOpts+'</select></label><label>Campus / localidade<select data-sgm-semanal-localidade>'+localOpts+'</select></label></div>'+
+      '<p class="sub">'+nOT+' OT em roteiros · '+rotasOficiais.length+' roteiros · '+(semAprov ? 'aprovação dispensada · ' : nAprovadas+' aprovados · '+roteirosPendentes+' aguardando aprovação · ')+previstas.length+' propostas sem roteiro. Impressão inclui apenas as OT efetivamente programadas, sem previsões. Sem edição nesta página.</p>'+
       '<div class="sgm-semanal-grade">'+diasHTML+'</div>'+
-      '<p class="sub">'+previstas.length+' proposta(s) ainda sem roteiro · '+(imprimirLiberado?'Relatório liberado com as OT oficialmente programadas. Propostas não gravadas não serão impressas.':'A impressão exige OT programadas e, quando aplicável, roteiros aprovados. Faça alterações no Kanban.')+'</p></section>';
+      '<p class="sub">'+previstas.length+' proposta(s) ainda sem roteiro · '+(imprimirLiberado?'Relatório liberado com as OT oficialmente programadas. Propostas não gravadas e OT canceladas não serão impressas.':'A impressão exige OT programadas e, quando aplicável, roteiros aprovados. Faça alterações no Kanban.')+'</p></section>';
   }
   function decorarPrevisoesKanban() {
     if(tab!==22) return;
     const days=v545Dates(), previstas=previsoesCompartilhadas(days);
+    // A busca restringe os cartões, mas não é filtro de seleção para operações em lote.
+    // Bloquear o lote durante uma pesquisa evita programar OT ocultas do usuário.
+    const buscaAtiva=String(v545Search||'').trim().length>0;
     const pendentes = previstas.filter(p=>p.dia>=hoje() && (!v545Team||p.team===v545Team) && (!v545Office||p.office===v545Office));
     const novasSemana=pendentes.filter(p=>p.tipo==='nova').length;
     const existentesSemana=pendentes.filter(p=>p.tipo==='existente').length;
@@ -1259,38 +1408,46 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const info=document.createElement('section');
       info.className='sgm-semana-orientacao';
       info.style.cssText='flex-basis:100%;margin:5px 0 0;padding:12px 14px;background:#e9f5fa;border:1px solid #bddde9;border-radius:9px;color:#194961;font-size:12px;line-height:1.6';
-      const disponiveis=Object.values(sdiRecords).filter(o =>
-        v53OTActiveCount(o)>0 && !['cancelada','concluida'].includes(itens.get(o.id)?.state) &&
-        !rotasVisiveis.some(r=>r.date>=hoje() && r.items?.some(it=>it.otId===o.id))
-      );
+      // Total pendente no mesmo escopo dos filtros usados pelo Kanban.
+      // Não confundir o saldo global com as OT exibidas para a equipe/oficina.
+      const disponiveis=Object.values(sdiRecords).filter(o => {
+        const item=itens.get(o.id);
+        return v53OTActiveCount(o)>0 && item &&
+          !['cancelada','concluida'].includes(item.state) &&
+          (!v545Team || item.team===v545Team) &&
+          (!v545Office || item.office===v545Office) &&
+          !rotasVisiveis.some(r=>r.date>=hoje() && r.items?.some(it=>it.otId===o.id));
+      });
       const propostasNovas=pendentes.filter(p=>p.tipo==='nova');
       const propostasExistentes=pendentes.filter(p=>p.tipo==='existente' && itens.get(p.otId)?.revision > 0);
       const indice=new Map((D.rows||[]).map(r=>[r.id,r]));
       const novasSemOT=bancoOS.filter(os=>!os.work_order_id && indice.get(os.os_id)?.sgmNova === true).length;
       const inicioSemana=days[0],fimSemana=days[4];
       const atrasado=fimSemana < hoje();
-      const quantidade=propostasNovas.length+propostasExistentes.length;
+      const quantidade=propostasExistentes.length+propostasNovas.length;
       info.innerHTML='<div style="font-weight:800;font-size:14px;margin-bottom:5px">Programação semanal · '+
         esc(dt(inicioSemana))+' a '+esc(dt(fimSemana))+'</div>'+
         '<div><b>'+disponiveis.length+' OT</b> sem data futura, na fila permanente <b>A programar</b> · '+
-        '<b>'+propostasNovas.length+'</b> novas OT propostas pelo cálculo da semana · '+
-        '<b>'+propostasExistentes.length+'</b> OT existentes com sugestão de data.</div>'+
-        '<small>O botão abaixo grava somente as propostas com data calculada. OTs antigas sem sugestão continuam em A programar; você poderá arrastá-las manualmente. '+
+        '<b>'+propostasNovas.length+'</b> propostas de novas OT (criação somente pelo Banco de OS) · '+
+        '<b>'+propostasExistentes.length+'</b> OT existentes elegíveis para programação nesta semana.</div>'+
+        '<small>O botão da semana cria OT a partir de OS sem vínculo e programa OT existentes, mediante confirmação. Sugestões não são agendamentos confirmados; OT sem data continua em A programar e pode ser arrastada manualmente. '+
+        (buscaAtiva?'Pesquisa ativa: limpe a busca para habilitar a programação em lote. A faixa resume o escopo de equipe/oficina, não o resultado da pesquisa. ':'')+
         (novasSemOT?novasSemOT+' OS cadastradas recentemente ainda aguardam OT e também podem ser tratadas pelo Banco de OS. ':'')+
         'Não cria OT duplicada para uma OS já vinculada.</small>';
       if(ehGestor()) {
         const b=document.createElement('button');
         b.className='action';b.type='button';b.dataset.sgmGerarSemana='1';
-        b.textContent='Gerar programação da semana ('+quantidade+' OT)';
-        b.disabled=Boolean(pendente||atrasado||quantidade===0||propostasNovas.length>300||propostasExistentes.length>300);
+        b.textContent='Gerar programação da semana · '+quantidade+' OT';
+        b.disabled=Boolean(pendente||atrasado||buscaAtiva||quantidade===0||propostasExistentes.length>300||propostasNovas.length>300);
         b.style.cssText='display:block;margin-top:10px';
         info.append(b);
-        if(propostasNovas.length>300||propostasExistentes.length>300) {
-          const alerta=document.createElement('small');alerta.textContent='Lote acima do limite de 300 OT por tipo. Divida a programação em partes.';info.append(alerta);
+        if(propostasExistentes.length>300||propostasNovas.length>300) {
+          const alerta=document.createElement('small');alerta.textContent='Lote acima do limite de 300 OT novas ou 300 existentes. Divida a programação em partes.';info.append(alerta);
         }
       }
       barra.append(info);
     }
+    if(buscaAtiva) return; // Não mostrar propostas alheias às OT buscadas.
     for (const dia of days) {
       if (dia < hoje()) continue;
       const col=document.querySelector('.v545-column[data-v545-drop="'+dia+'"] .v545-column-body');
@@ -1326,26 +1483,33 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if(!botao) return;
     ev.preventDefault();ev.stopImmediatePropagation();
     if(tab!==22 || pendente || !ehGestor())return;
+    if(String(v545Search||'').trim()) {
+      informar('Limpe a pesquisa antes de programar OT em lote. A busca não seleciona apenas as OT encontradas.',{erro:true});
+      return;
+    }
     const dias=v545Dates();
     const segunda=dias[0];
     if(dias[4]<hoje()) {informar('Não é permitido gerar programação de uma semana encerrada.',{erro:true});return;}
     const previstas=previsoesCompartilhadas(dias);
-    const novas=[],existentes=[];
-    const osVistos=new Set(),otVistas=new Set();
+    const existentes=[], novas=[];
+    const otVistas=new Set(), osNovasVistas=new Set();
     for(const p of previstas) {
       if(!dias.includes(p.dia) || isClosedDay(p.dia))continue;
       if(p.tipo==='nova') {
-        const ids=p.osIds.filter(id=>!osVistos.has(id) &&
-          bancoOS.some(os=>os.os_id===id && !os.work_order_id));
-        if(!ids.length)continue;
-        ids.forEach(id=>osVistos.add(id));
-        novas.push({
-          team:p.team,office:p.office,
-          location_label:String(p.building||'Local sem especificação').slice(0,240),
-          title:(p.office+' · '+(p.building||'Local sem especificação')).slice(0,240),
-          os_ids:ids,planned_for:p.dia
+        if((v545Team && p.team!==v545Team) || (v545Office && p.office!==v545Office)) continue;
+        const ids=(p.osIds||[]).filter(id=>{
+          if(osNovasVistas.has(id)||!bancoOS.some(os=>os.os_id===id&&!os.work_order_id))return false;
+          osNovasVistas.add(id);return true;
         });
-      } else if(p.tipo==='existente') {
+        if(ids.length && ['Equipe 1','Equipe 2'].includes(p.team)) novas.push({
+          team:p.team,office:p.office,location_label:p.building||'Local não identificado',
+          title:(p.office+' · '+(p.building||'Local não identificado')).slice(0,240),
+          os_ids:ids,planned_for:p.dia,
+        });
+      }
+      if(p.tipo==='existente') {
+        // O lote deve respeitar os mesmos filtros exibidos no Kanban.
+        if((v545Team && p.team!==v545Team) || (v545Office && p.office!==v545Office)) continue;
         const info=itens.get(p.otId);
         if(!info || !Number.isSafeInteger(info.revision)||info.revision<1||otVistas.has(p.otId))continue;
         if(rotasVisiveis.some(r=>r.date>=hoje()&&r.items?.some(it=>it.otId===p.otId)))continue;
@@ -1353,24 +1517,24 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         existentes.push({workOrderId:p.otId,date:p.dia,expectedRevision:info.revision});
       }
     }
-    if(novas.length+existentes.length===0){
-      informar('Não há novas propostas calculadas para esta semana. As OTs sem data futura continuam disponíveis na coluna A programar.');
+    if(existentes.length===0 && novas.length===0){
+      informar('Não há OT ou OS elegíveis à programação automática nesta semana. As pendências continuam no Banco de OS e em A programar.');
       return;
     }
-    if(novas.length>300||existentes.length>300){
-      informar('Lote acima do máximo de 300 novas OT ou 300 existentes. Divida a programação.',{erro:true});
+    if(existentes.length>300 || novas.length>300){
+      informar('Lote acima de 300 OT novas ou 300 OT existentes. Divida a programação.',{erro:true});
       return;
     }
-    const osTotal=novas.reduce((n,p)=>n+p.os_ids.length,0);
-    const msg='Gerar programação de '+dt(segunda)+' a '+dt(dias[4])+'?\\n\\n'+
-      novas.length+' OT novas ('+osTotal+' OS ainda sem vínculo)\\n'+
-      existentes.length+' OT existentes a programar.\\n\\n'+
-      'A operação GRAVARÁ as novas OT e suas datas no PostgreSQL institucional. '+
+    const quebra = String.fromCharCode(10);
+    const escopo = [v545Team, v545Office].filter(Boolean).join(' / ') || 'Todas as equipes e oficinas';
+    const msg='Gerar programação semanal de '+dt(segunda)+' a '+dt(dias[4])+' ('+escopo+')?'+quebra+quebra+
+      novas.length+' OT novas a criar e '+existentes.length+' OT existentes a programar.'+quebra+quebra+
+      'Esta operação GRAVARÁ OT, vínculos de OS e datas no PostgreSQL institucional. '+
       'As OT já programadas permanecem intactas; as demais pendências continuam em A programar. '+
       'O Calendário e a impressão usarão somente a programação gravada. Confirmar?';
     const ok=typeof uiConfirm==='function' ? await uiConfirm(msg):confirm(msg);
     if(!ok||pendente||tab!==22)return;
-    pendente=true;informar('Gravando programação semanal e conferindo vínculos no PostgreSQL…',{processando:true});
+    pendente=true;informar('Gerando e programando OT no PostgreSQL…',{processando:true});
     enviar({type:'SGM_OP_GERAR_SEMANA',segunda,novas,existentes});
   },true);
 
@@ -1390,13 +1554,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   function decorarCalendarioIntegrado() {
     if(tab!==12) return;
-    const first=(typeof monthlyView==='string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(monthlyView))?monthlyView:inicioDaSemana(hoje());
+    const first=(typeof monthlyView==='string' && /^\d{4}-\d{2}-\d{2}$/.test(monthlyView))?monthlyView:inicioDaSemana(hoje());
     const inicio=inicioDaSemana(first),dias=Array.from({length:49},(_,i)=>deslocarDia(inicio,i));
     const propostas=previsoesCompartilhadas(dias);
     for(const cell of document.querySelectorAll('.monthCell[data-month-day]')) {
       if(cell.dataset.sgmFonte) continue;
       const date=cell.dataset.monthDay;
-      const reais=(v42State.routes||[]).filter(r=>r.date===date).reduce((n,r)=>n+(r.items?.length||0),0);
+      const reais=(v42State.routes||[]).filter(r=>r.date===date).reduce((n,r)=>n+(r.items||[]).filter(it=>itens.get(it.otId)?.state!=='cancelada').length,0);
       const espera=propostas.filter(p=>p.dia===date).length;
       if(!reais&&!espera) continue;
       const hint=document.createElement('small');hint.className='sgm-fonte-dia';
@@ -1456,6 +1620,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (e.dataset.sgmSemanalSemana !== undefined) semanalInicio=e.value;
     else if (e.dataset.sgmSemanalEquipe !== undefined) semanalEquipe=e.value;
     else if (e.dataset.sgmSemanalOficina !== undefined) semanalOficina=e.value;
+    else if (e.dataset.sgmSemanalLocalidade !== undefined) semanalLocalidade=e.value;
     else return;
     const painel = document.getElementById('sgm-semanal-ot');
     if (painel) painel.outerHTML=conteudoSemanal();
@@ -1464,7 +1629,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const e=ev.target.closest?.('button');if(!e)return;
     if (e.dataset.sgmSemanalPdf !== undefined && tab===9){
       ev.preventDefault();ev.stopImmediatePropagation();
-      enviar({type:'SGM_OP_RELATORIO_SEMANAL',segunda:semanalInicio,equipe:semanalEquipe,oficina:semanalOficina});
+      enviar({type:'SGM_OP_RELATORIO_SEMANAL',segunda:semanalInicio,equipe:semanalEquipe,oficina:semanalOficina,localidade:semanalLocalidade});
       return;
     }
     if(e.dataset.sgmAprovarSemana && tab===12){
@@ -1505,6 +1670,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         !['concluida','cancelada'].includes(item.state) && (item.routeId || podeCriarRoteiro()));
       card.setAttribute('draggable', String(movivel && !pendente));
       card.dataset.sgmMovivel = movivel ? '1' : '0';
+      card.title = movivel ? 'Arraste esta OT para um dia útil' :
+        item?.review==='aprovado'&&!semAprov ? 'Roteiro aprovado: reabra para ajustar a data' :
+        !podeMover() ? 'Seu perfil não permite movimentar OT' : 'OT indisponível para movimentação';
       const barra = card.querySelector('.v545-card-actions');
       if (desfazivel(card.dataset.v545Card) && barra && !barra.querySelector('[data-sgm-desfazer-ot]')) {
         const x = document.createElement('button'); x.type = 'button'; x.className = 'secondary';
@@ -1538,6 +1706,19 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // Situação de cada OS conforme o banco (roteiros aprovados na janela de execução).
   function aplicarExecucao() {
     if (typeof execution !== 'object') return;
+    // Resultados institucionais iguais para Gestor/Supervisor/Encarregado/Secretaria:
+    // A consulta operacional pode continuar restrita à oficina para ações, mas
+    // nunca pode ocultar conclusões do painel Resumo/Resultados.
+    for (const id of resultadosGlobaisAnteriores) {
+      if (!resultadosGlobais.has(id) && !encerradas.has(id) && !estados.has(id)) delete execution[id];
+    }
+    resultadosGlobaisAnteriores = new Set(resultadosGlobais.keys());
+    for (const row of resultadosGlobais.values()) {
+      const anterior = execution[row.os_id] || {};
+      execution[row.os_id] = { ...anterior,
+        status: row.status==='concluida'?'Concluída':'Impedida',
+        date: row.dia || anterior.date || '' };
+    }
     for (const e of encerradas.values()) {
       execution[e.os_id] = { ...execution[e.os_id], status: 'Concluída', date: e.dia || '', hours: 0, responsible: e.por || '',
         notes: (e.tipo === 'executada' ? 'Encerrada pela ficha (feita fora da programação): ' : 'Encerrada pela ficha, sem execução: ') + (e.motivo || '') };
@@ -1583,6 +1764,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const x = dados(pacote);
     sdiRecords = x.records;
     estados = x.exec;
+    resultadosGlobais = new Map((pacote.resultadosGlobais?.items || []).map(item => [item.os_id,item]));
+    rankingOficial = pacote.ranking && typeof pacote.ranking==='object'
+      ? pacote.ranking : {registros:[],erro:'Ranking auditado não disponível neste pacote.'};
     // V55.53: OS encerradas pela ficha (lista do banco).
     for (const id of encerradas.keys()) if (typeof execution === 'object') delete execution[id];
     encerradas = new Map((pacote.encerradas || []).filter(e => e && typeof e.os_id === 'string').map(e => [e.os_id, e]));
@@ -1772,6 +1956,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const item = card && itens.get(card.dataset.v545Card);
     if (tab !== 22 || !item || pendente || card.dataset.sgmMovivel !== '1') { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
     arrastando = card.dataset.v545Card;
+    ev.stopImmediatePropagation(); // Evita que o handler legado faça movimentação apenas local.
     ev.dataTransfer?.setData('text/plain', 'SGM-OT');
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
   }, true);
@@ -2693,6 +2878,35 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // o Kanban permanece responsável pela programação por arrastar e soltar.
   const bancoOptions = (valores, atual, rotulo) => `<option value="">Todas as ${rotulo}</option>` +
     [...new Set(valores.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(v=>`<option value="${h(v)}" ${v===atual?'selected':''}>${h(v)}</option>`).join('');
+  // OS atrasada: ainda aberta, com atendimento programado antes de hoje.
+  // OS antiga sem data de atendimento não possui prazo automaticamente inferido.
+  const bancoDataProgramada = item => item.planned_for || planoPorOS.get(item.os_id) || '';
+  // Pendência de reprogramação: OS ainda aberta, vinculada a OT cujo
+  // atendimento previsto ficou em semana já encerrada. Não usar a data
+  // de abertura da OS, pois ela confundia passivo histórico com atraso.
+  const bancoInicioSemanaOperacional = () => {
+    const base=inicioDaSemana(hoje());
+    // Durante o fim de semana, a semana de segunda a sexta já terminou.
+    return [deslocarDia(base,5),deslocarDia(base,6)].includes(hoje())
+      ? deslocarDia(base,7) : base;
+  };
+  const bancoPendenteAnterior = ({item}) => {
+    const data=bancoDataProgramada(item);
+    return Boolean(item.work_order_id && data && data < bancoInicioSemanaOperacional());
+  };
+  const bancoEmAtraso = item => Boolean(bancoDataProgramada(item) && bancoDataProgramada(item) < hoje());
+  const bancoDiasAtraso = item => {
+    if (Number.isInteger(item.days_late) && item.days_late>=0) return item.days_late;
+    const data=bancoDataProgramada(item);
+    if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return 0;
+    const vencimento=Date.parse(data+'T12:00:00Z');
+    const agora=Date.parse(hoje()+'T12:00:00Z');
+    return Number.isFinite(vencimento)&&Number.isFinite(agora)
+      ? Math.max(0,Math.round((agora-vencimento)/86400000)) : 0;
+  };
+  const bancoFilaOperacional = item => !item.work_order_id || bancoEmAtraso(item);
+  const bancoSituacao = item => bancoEmAtraso(item) ? 'atrasadas' :
+    !item.work_order_id ? 'sem_ot' : bancoDataProgramada(item) ? 'programadas' : 'sem_data';
   function bancoFiltradas() {
     const indice = new Map((D.rows || []).map(r => [r.id, r]));
     const busca = canonical(bancoFiltros.q);
@@ -2700,8 +2914,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       .filter(({item,row}) =>
         (!bancoFiltros.site || row.site === bancoFiltros.site) &&
         (!bancoFiltros.building || (row.building || row.unit || row.local) === bancoFiltros.building) &&
+        (!bancoFiltros.team || row.team === bancoFiltros.team) &&
         (!bancoFiltros.office || row.office === bancoFiltros.office) &&
         (!bancoFiltros.novas || (row.sgmNova === true && !item.work_order_id)) &&
+        (!bancoFiltros.situacao || (bancoFiltros.situacao==='fila' ? bancoFilaOperacional(item) : bancoFiltros.situacao==='anteriores' ? bancoPendenteAnterior({item,row}) : bancoSituacao(item) === bancoFiltros.situacao)) &&
         (!busca || canonical([row.id,row.req,row.service,row.desc,row.building,row.unit,row.local,row.site,row.office,row.team,item.work_order_title].join(' ')).includes(busca))
       );
   }
@@ -2735,11 +2951,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const sites = registros.map(x => x.row.site);
     const buildings = registros.map(x => x.row.building || x.row.unit || x.row.local);
     const offices = registros.map(x => x.row.office);
+    const teams = registros.map(x => x.row.team);
     const filtrados = bancoFiltradas();
     const disponiveis = filtrados.filter(x => !x.item.work_order_id);
     const vinculadas = filtrados.filter(x => !!x.item.work_order_id);
     const novasAguardando = registros.filter(x => x.row.sgmNova === true && !x.item.work_order_id);
-    const pageSize = 80, pages = Math.max(1,Math.ceil(filtrados.length/pageSize));
+    const atrasadas = registros.filter(x => bancoEmAtraso(x.item));
+    const anteriores = registros.filter(bancoPendenteAnterior);
+    const pageSize = 40, pages = Math.max(1,Math.ceil(filtrados.length/pageSize));
     bancoFiltros.page = Math.min(bancoFiltros.page,pages-1);
     const pagina = filtrados.slice(bancoFiltros.page*pageSize,(bancoFiltros.page+1)*pageSize);
     const selecionadas = [...bancoSelecao].map(id=>indice.get(id)).filter(Boolean);
@@ -2749,39 +2968,73 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       canonical(r.office) === canonical(grupo?.office) && r.team === grupo?.team);
     const podeGerar = ehGestor() && selecionadas.length > 0 && selecionadas.length <= 100 &&
       grupoCompativel && ['Equipe 1','Equipe 2'].includes(grupo?.team);
+    // OT compatível: mesma equipe/oficina/prédio, não executada e com capacidade.
+    const destinos = grupoCompativel && grupo ? Object.values(sdiRecords).filter(ot => {
+      const item = itens.get(ot.id);
+      return item && ['rascunho','programada'].includes(item.state) &&
+        !ot.validatedAt && !item.checkedAt && !item.finalizedAt &&
+        canonical(ot.team)===canonical(grupo.team) &&
+        canonical(ot.office)===canonical(grupo.office) &&
+        canonical(ot.building || ot.site)===canonical(grupo.building || grupo.unit || grupo.local) &&
+        (ot.rows||[]).length+selecionadas.length<=100;
+    }) : [];
+    const otMesmoGrupo = grupoCompativel && grupo ? Object.values(sdiRecords).filter(ot =>
+      canonical(ot.team)===canonical(grupo.team) &&
+      canonical(ot.office)===canonical(grupo.office) &&
+      canonical(ot.building||ot.site)===canonical(grupo.building||grupo.unit||grupo.local)) : [];
+    if (!destinos.some(x=>x.id===bancoOTDestino)) bancoOTDestino='';
     const todasMarcadas = disponiveis.length > 0 && disponiveis.every(({item}) => bancoSelecao.has(item.os_id));
     const parcialmenteMarcadas = !todasMarcadas && disponiveis.some(({item}) => bancoSelecao.has(item.os_id));
     const linha = ({item,row}) => {
       const linked = !!item.work_order_id;
       const local = row.building || row.unit || row.local || 'Local não identificado';
+      const dataProgramada = bancoDataProgramada(item);
+      const etiquetaPrazo = bancoEmAtraso(item)
+        ? `<span class="sgmb-selo atrasada">Não executada em ${h(dt(dataProgramada))} · ${bancoDiasAtraso(item)} dia(s) de atraso</span>`
+        : dataProgramada ? `<small>Programada para ${h(dt(dataProgramada))}</small>`
+        : '<small>Sem data de execução definida</small>';
       const status = linked
         ? `<span class="sgmb-selo vinculado">Vinculada · ${h(curto('OT',item.work_order_id))}</span><small>${h(item.work_order_title || 'OT existente')} · ${h(item.work_order_state || '')}</small>`
         : `<span class="sgmb-selo livre">Disponível para nova OT</span>`;
+      const historico = item.schedule_history;
+      const agendaAnterior = historico ? `<details><summary>Histórico da programação · ${h(historico.reschedule_count)} reprogramação(ões)${historico.incomplete?' confirmada(s)':''}</summary>
+        <small>Primeira data: ${historico.original_planned_for?h(dt(historico.original_planned_for)):'indisponível'} · Atual: ${item.planned_for?h(dt(item.planned_for)):'sem data'}</small>
+        ${historico.incomplete?'<small>Parte do histórico anterior não pôde ser recuperada.</small>':''}
+        ${historico.changes.map(m=>`<small>${m.from?h(dt(m.from)):'Data anterior indisponível'} → ${m.to?h(dt(m.to)):'data de destino indisponível'} · alteração em ${h(new Date(m.recorded_at).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}))}${m.days_late_at_change==null?'':` · ${h(m.days_late_at_change)} dia(s) após a data anterior`}</small>`).join('')}</details>` : '';
       return `<tr>
         <td><input type="checkbox" data-sgmb-select="${h(item.os_id)}" ${linked?'disabled':''} ${bancoSelecao.has(item.os_id)?'checked':''} aria-label="Selecionar OS ${h(row.req || item.os_id)}"></td>
         <td><b>${h(row.req || item.os_id)}</b>${row.sgmNova === true && !linked ? '<span class="sgmb-selo nova">NOVA</span>' : ''}<small>${h(item.os_id)}</small></td>
-        <td>${h(local)}<small>${h(row.site || '')}</small></td>
-        <td>${h(row.office || 'Oficina não identificada')}<small>${h(row.team || 'Equipe a definir')}</small></td>
-        <td>${h(row.service || 'Serviço não classificado')}<small>${h(row.desc || row.local || '')}</small></td>
-        <td>${row.gut == null?'—':h(row.gut)} <small>${h(row.hierarchy || row.priority || '')}</small></td>
-        <td>${status}</td>
+        <td>${h(local)}<small>${h(row.site || '')} · ${h(row.team || 'Equipe a definir')}</small></td>
+        <td><b>${h(row.service || 'Serviço não classificado')}</b><small>${h(row.office || 'Oficina não identificada')}</small></td>
+        <td>${bancoEmAtraso(item)?`<span class="sgmb-selo atrasada">${bancoDiasAtraso(item)} dias de atraso</span>`:(dataProgramada?`<span class="sgmb-selo livre">${h(dt(dataProgramada))}</span>`:'<small>Sem data</small>')}
+          ${dataProgramada?`<small>Programada: ${h(dt(dataProgramada))}</small>`:''}
+          ${agendaAnterior}
+        </td>
+        <td>${linked?`<span class="sgmb-selo vinculado">${h(curto('OT',item.work_order_id))}</span>`:'<small>Aguardando OT</small>'}</td>
       </tr>`;
     };
     return `<style>
       #content .sgmb-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:0 0 14px}
       #content .sgmb-head h2{margin:2px 0 4px;font-size:25px;color:#163b56}
       #content .sgmb-head p{margin:0;color:#60788c;font-size:13px;max-width:820px}
-      #content .sgmb-kpis{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:10px;margin:12px 0}
+      #content .sgmb-kpis{display:grid;grid-template-columns:repeat(3,minmax(170px,1fr));gap:10px;margin:12px 0}
       #content .sgmb-kpi{background:#fff;border:1px solid #d9e5ee;border-radius:10px;padding:12px 14px}
       #content .sgmb-kpi b{display:block;font-size:25px;color:#075f95}
       #content .sgmb-kpi span{font-size:11px;color:#60788c}
+      #content .sgmb-summary{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:4px 0 14px}
+      #content .sgmb-overdue{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid #e9bda9;background:#fff6f1;color:#91401f;border-radius:12px;padding:11px 16px;cursor:pointer;min-width:290px}
+      #content .sgmb-overdue b{font-size:34px;line-height:1;font-weight:800}
+      #content .sgmb-overdue span{font-size:13px;letter-spacing:.035em;font-weight:800}
+      #content .sgmb-overdue small{font-size:11px;color:#96583e;margin-left:auto}
+      #content .sgmb-overdue.ativo{outline:2px solid #b54c23;outline-offset:-2px}
+      #content .sgmb-summary-caption{font-size:12px;color:#647a8a}
       #content .sgmb-filtros{display:flex;gap:9px;align-items:end;flex-wrap:wrap;background:#fff;border:1px solid #d9e5ee;border-radius:10px;padding:12px;margin:12px 0}
       #content .sgmb-filtros label{display:grid;gap:4px;font-size:11px;font-weight:700;color:#526c80;flex:1 1 180px}
       #content .sgmb-filtros input,#content .sgmb-filtros select{width:100%;min-width:0;height:36px}
       #content .sgmb-table-wrap{overflow:auto;max-height:62vh;background:#fff;border:1px solid #d9e5ee;border-radius:10px}
-      #content .sgmb-table{width:100%;border-collapse:collapse;min-width:1000px;font-size:12px}
+      #content .sgmb-table{width:100%;border-collapse:collapse;min-width:820px;font-size:12.5px}
       #content .sgmb-table th{position:sticky;top:0;background:#edf3f8;color:#26465d;text-align:left;padding:10px;z-index:1}
-      #content .sgmb-table td{padding:8px 10px;border-top:1px solid #e7edf2;vertical-align:middle}
+      #content .sgmb-table td{padding:10px 10px;border-top:1px solid #e7edf2;vertical-align:middle;line-height:1.4}#content .sgmb-table tr:hover td{background:#f7fbfe}
       #content .sgmb-table td small{display:block;color:#718596;margin-top:2px;max-width:280px;white-space:normal}
       #content .sgmb-table input{width:16px;height:16px;cursor:pointer}
       #content .sgmb-table input:disabled{cursor:not-allowed}
@@ -2789,6 +3042,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #content .sgmb-selo.livre{background:#e7f5ed;color:#176b43}
       #content .sgmb-selo.vinculado{background:#fff2dc;color:#87550b}
       #content .sgmb-selo.nova{background:#d5f7e4;color:#0b6838;margin-left:7px;border:1px solid #9bdcb8}
+      #content .sgmb-selo.atrasada{display:block;width:max-content;margin-top:5px;background:#fff0e9;color:#a33613}
+      #content .sgmb-kpi.sgmb-atrasadas{background:#fff5f0;border-color:#eab7a2;cursor:pointer;text-align:left}
+      #content .sgmb-kpi.sgmb-atrasadas.ativo{box-shadow:0 0 0 2px #c45027 inset}
+      #content .sgmb-kpi.sgmb-atrasadas b{color:#b53e20}
+      #content .sgmb-kpi.sgmb-anteriores{background:#fffaf0;border-color:#efd49c;cursor:pointer;text-align:left}
+      #content .sgmb-kpi.sgmb-anteriores.ativo{box-shadow:0 0 0 2px #a57111 inset}
+      #content .sgmb-kpi.sgmb-anteriores b{color:#94650d}
       #content .sgmb-kpi.sgmb-novas{border:1px solid #a4dbc0;background:#effaf4;cursor:pointer;text-align:left}
       #content .sgmb-kpi.sgmb-novas:focus-visible{outline:3px solid #0f8b55;outline-offset:2px}
       #content .sgmb-kpi.sgmb-novas.ativo{box-shadow:0 0 0 2px #0f8b55 inset}
@@ -2800,37 +3060,42 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       @media(max-width:1150px){#content .sgmb-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
       @media(max-width:700px){#content .sgmb-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#content .sgmb-head h2{font-size:21px}}
     </style>
-    <section class="sgmb-head"><div><span class="sectionlabel">GESTÃO OPERACIONAL</span><h2>Banco de OS</h2>
-      <p>Consulte todas as demandas ainda não concluídas. Filtre por localidade, prédio e oficina; selecione OS disponíveis e gere uma OT. A programação da data acontece exclusivamente no Kanban.</p></div></section>
-    <div class="sgmb-kpis">
-      <div class="sgmb-kpi"><b>${bancoOS.length}</b><span>OS abertas no Banco</span></div>
-      <div class="sgmb-kpi"><b>${registros.filter(x=>!x.item.work_order_id).length}</b><span>OS disponíveis para gerar OT</span></div>
-      <div class="sgmb-kpi"><b>${registros.filter(x=>!!x.item.work_order_id).length}</b><span>OS já vinculadas a OT</span></div>
-      <div class="sgmb-kpi"><b>${bancoSelecao.size}</b><span>OS selecionadas</span></div>
-      <button type="button" class="sgmb-kpi sgmb-novas ${bancoFiltros.novas?'ativo':''}" data-sgmb-only-new aria-pressed="${bancoFiltros.novas?'true':'false'}" title="Filtrar apenas OS novas aguardando sua primeira OT">
-        <b>${novasAguardando.length}</b><span>Novas OS aguardando OT · clique para filtrar</span>
+    <section class="sgmb-head"><div><span class="sectionlabel">PLANEJAMENTO</span><h2>OS pendentes</h2></div></section>
+    <div class="sgmb-summary">
+      <button type="button" class="sgmb-overdue ${bancoFiltros.situacao==='atrasadas'?'ativo':''}" data-sgmb-only-overdue aria-pressed="${bancoFiltros.situacao==='atrasadas'?'true':'false'}" title="Mostrar somente OS pendentes cuja data programada já venceu">
+        <b>${atrasadas.length}</b><span>OS ATRASADAS</span><small>${bancoFiltros.situacao==='atrasadas'?'Mostrando somente atrasadas · clique para voltar':'Clique para ver e reprogramar'}</small>
       </button>
+      <span class="sgmb-summary-caption">Somente ordens de serviço ainda não concluídas.</span>
     </div>
     <div class="sgmb-filtros">
       <label>Localidade<select data-sgmb-filter="site">${bancoOptions(sites,bancoFiltros.site,'localidades')}</select></label>
       <label>Prédio / edificação<select data-sgmb-filter="building">${bancoOptions(buildings,bancoFiltros.building,'prédios')}</select></label>
+      <label>Equipe<select data-sgmb-filter="team">${bancoOptions(teams,bancoFiltros.team,'equipes')}</select></label>
       <label>Oficina<select data-sgmb-filter="office">${bancoOptions(offices,bancoFiltros.office,'oficinas')}</select></label>
+      <label>Situação<select data-sgmb-filter="situacao"><option value="fila" ${bancoFiltros.situacao==='fila'?'selected':''}>Fila operacional (sem OT + atrasadas)</option><option value="" ${!bancoFiltros.situacao?'selected':''}>Todas as situações</option><option value="atrasadas" ${bancoFiltros.situacao==='atrasadas'?'selected':''}>Atendimento vencido</option><option value="anteriores" ${bancoFiltros.situacao==='anteriores'?'selected':''}>Programadas em semanas anteriores, não concluídas</option><option value="sem_ot" ${bancoFiltros.situacao==='sem_ot'?'selected':''}>Sem OT vinculada</option><option value="programadas" ${bancoFiltros.situacao==='programadas'?'selected':''}>Programadas, ainda abertas</option><option value="sem_data" ${bancoFiltros.situacao==='sem_data'?'selected':''}>OT sem data de execução</option></select></label>
       <label>Pesquisar OS / serviço<input type="search" data-sgmb-filter="q" value="${h(bancoFiltros.q)}" placeholder="Número da OS, serviço ou descrição"></label>
-      <button class="secondary" type="button" data-sgmb-clear>Limpar filtros${bancoFiltros.novas?' (inclui NOVAS)':''}</button>
+      <button class="secondary" type="button" data-sgmb-clear>Limpar filtros${bancoFiltros.novas?' (NOVAS ativo)':''}</button>
     </div>
+    ${bancoFiltros.novas ? '<div role="status" style="padding:10px 12px;border:1px solid #7ebd99;background:#eaf7ef;border-radius:7px;color:#175637;font-weight:700">Filtro NOVAS ativo: somente OS recém-cadastradas sem OT. Para ver as demais, clique em Limpar filtros.</div>' : ''}
     <div class="sgmb-gerar">
       <button class="action" type="button" data-sgmb-gerar ${podeGerar?'':'disabled'}>＋ Gerar nova OT (${bancoSelecao.size})</button>
-      <span class="sgmb-muted">${selecionadas.length ? (grupoCompativel ? `${selecionadas.length} OS selecionadas · ${h(grupo?.office)} · ${h(grupo?.building || grupo?.unit || grupo?.local)}` : 'Selecione OS de um mesmo prédio, oficina e equipe.') : 'Selecione uma ou mais OS disponíveis do mesmo prédio e oficina.'}</span>
-      <span class="sgmb-muted" style="color:#9a5208;font-weight:700">Atenção: gerar a OT grava o vínculo das OS no banco oficial da SEINFRA.</span>
+      <span class="sgmb-muted">${selecionadas.length ? (grupoCompativel ? `${selecionadas.length} OS · ${h(grupo?.office)} · ${h(grupo?.building || grupo?.unit || grupo?.local)}` : 'Selecione OS do mesmo prédio, oficina e equipe.') : 'Selecione OS sem OT para gerar ou vincular.'}</span>
+      <div class="sgmb-vinculo" style="width:100%;padding:10px;background:#fff;border:1px solid #cbdfea;border-radius:8px">
+        <b style="display:block;color:#17415b;margin-bottom:6px">Adicionar OS a uma OT já existente</b>
+        ${!selecionadas.length?'<small>Marque uma ou mais OS disponíveis na tabela. Aparecerão apenas OT do mesmo prédio, equipe e oficina.</small>':
+        !grupoCompativel?'<small>Selecione OS de um único prédio, equipe e oficina.</small>':
+        !destinos.length?`<div style="background:#fff6e8;border:1px solid #eacb91;border-radius:6px;padding:9px;color:#81500d">Nenhuma OT aberta e compatível para ${h(grupo.building||grupo.unit||grupo.local)} · ${h(grupo.team)} · ${h(grupo.office)}. ${otMesmoGrupo.length?otMesmoGrupo.length+' OT deste grupo estão encerradas, canceladas ou em execução. ':''}Use <b>Gerar nova OT (${selecionadas.length})</b> acima, sem criar vínculo duplicado.</div>`:
+        `<label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>OT de destino:</b><select data-sgmb-existing-ot style="flex:1;min-width:250px;max-width:530px;min-height:36px"><option value="">Escolha a OT a complementar</option>${destinos.map(ot=>`<option value="${h(ot.id)}" ${bancoOTDestino===ot.id?'selected':''}>${h(curto('OT',ot.id))} · ${h(ot.title||ot.building)} · ${ot.rows?.length||0} OS · ${h(itens.get(ot.id)?.state||'')}</option>`).join('')}</select><button class="action" type="button" data-sgmb-vincular ${podeGerar && bancoOTDestino?'':'disabled'}>Adicionar ${selecionadas.length} OS à OT</button></label>`}
+      </div>
+      <span class="sgmb-muted">Mesmo prédio, equipe e oficina. O banco impede vínculos duplicados.</span>
       ${!ehGestor()?'<span class="sgmb-muted">Somente o Gestor pode gerar novas OTs.</span>':''}
       ${selecionadas.length && !['Equipe 1','Equipe 2'].includes(grupo?.team)?'<span class="sgmb-muted">A equipe do prédio precisa estar definida antes de gerar a OT.</span>':''}
     </div>
-    <div class="sgmb-footer"><span class="sgmb-muted">Exibindo ${pagina.length} de ${filtrados.length} OS filtradas · ${disponiveis.length} disponíveis · ${vinculadas.length} vinculadas. A caixa do cabeçalho seleciona todas as OS disponíveis nos filtros, inclusive de outras páginas (máximo 100 por OT).</span>
-      <span class="sgmb-muted">Página ${bancoFiltros.page+1} de ${pages}</span></div>
-    <div class="sgmb-table-wrap"><table class="sgmb-table"><thead><tr><th><input type="checkbox" data-sgmb-select-filtered ${todasMarcadas?'checked':''} ${disponiveis.length?'':'disabled'} title="Selecionar ou desmarcar todas as OS disponíveis nos filtros" aria-label="Selecionar ou desmarcar todas as OS disponíveis nos filtros" data-indeterminate="${parcialmenteMarcadas?'true':'false'}"></th><th>OS</th><th>Prédio / localidade</th><th>Oficina / equipe</th><th>Serviço</th><th>GUT</th><th>Vínculo atual</th></tr></thead>
-      <tbody>${pagina.map(linha).join('') || '<tr><td colspan="7">Nenhuma OS encontrada com os filtros selecionados.</td></tr>'}</tbody></table></div>
+    <div class="sgmb-footer"><span class="sgmb-muted">${filtrados.length} OS pendentes neste filtro</span><span class="sgmb-muted">Página ${bancoFiltros.page+1} de ${pages}</span></div>
+    <div class="sgmb-table-wrap"><table class="sgmb-table"><thead><tr><th><input type="checkbox" data-sgmb-select-filtered ${todasMarcadas?'checked':''} ${disponiveis.length?'':'disabled'} title="Selecionar ou desmarcar todas as OS disponíveis nos filtros" aria-label="Selecionar ou desmarcar todas as OS disponíveis nos filtros" data-indeterminate="${parcialmenteMarcadas?'true':'false'}"></th><th>OS</th><th>Local / equipe</th><th>Serviço / oficina</th><th>Prazo</th><th>OT</th></tr></thead>
+      <tbody>${pagina.map(linha).join('') || '<tr><td colspan="6">Nenhuma OS pendente encontrada com os filtros selecionados.</td></tr>'}</tbody></table></div>
     <div class="sgmb-footer"><button class="secondary" type="button" data-sgmb-page="-1" ${bancoFiltros.page===0?'disabled':''}>← Anterior</button>
-      <span class="sgmb-muted">As OS vinculadas a OT permanecem visíveis, mas não podem ser selecionadas novamente.</span>
+      <span class="sgmb-muted">Apenas OS sem OT podem ser selecionadas.</span>
       <button class="secondary" type="button" data-sgmb-page="1" ${bancoFiltros.page>=pages-1?'disabled':''}>Próxima →</button></div>`;
   }
   function renderBancoOS() {
@@ -3007,13 +3272,58 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     // Checkboxes (inclusive cabeçalho): o evento change processa a seleção.
     const checkbox = ev.target.closest?.('[data-sgmb-select],[data-sgmb-select-filtered]');
     if (checkbox) { ev.stopImmediatePropagation(); return; }
+    const somenteAnteriores = ev.target.closest?.('[data-sgmb-only-older]');
+    if (somenteAnteriores) {
+      ev.preventDefault();ev.stopImmediatePropagation();
+      bancoFiltros.situacao=bancoFiltros.situacao==='anteriores'?'':'anteriores';
+      bancoFiltros.novas=false;
+      bancoFiltros.page=0;bancoSelecao.clear();renderBancoOS();return;
+    }
+    const somenteAtrasadas = ev.target.closest?.('[data-sgmb-only-overdue]');
+    if (somenteAtrasadas) {
+      ev.preventDefault();ev.stopImmediatePropagation();
+      bancoFiltros.situacao=bancoFiltros.situacao==='atrasadas'?'':'atrasadas';
+      bancoFiltros.novas=false;
+      bancoFiltros.page=0;bancoSelecao.clear();renderBancoOS();return;
+    }
     const somenteNovas = ev.target.closest?.('[data-sgmb-only-new]');
     if (somenteNovas) {
       ev.preventDefault();ev.stopImmediatePropagation();
       bancoFiltros.novas=!bancoFiltros.novas;
+      if(bancoFiltros.novas) bancoFiltros.situacao='';
       bancoFiltros.page=0;
       bancoSelecao.clear();
       renderBancoOS();
+      return;
+    }
+    const vincular = ev.target.closest?.('[data-sgmb-vincular]');
+    if (vincular) {
+      ev.preventDefault();ev.stopImmediatePropagation();
+      const indice = new Map((D.rows||[]).map(row=>[row.id,row]));
+      const selecionadas=[...bancoSelecao].map(id=>indice.get(id)).filter(Boolean);
+      const ot=sdiRecords[bancoOTDestino];
+      const info=ot && itens.get(ot.id);
+      const grupo=selecionadas[0];
+      const compativeis=selecionadas.length>0 && selecionadas.length<=100 &&
+        grupo && selecionadas.every(row=>bancoGrupo(row)===bancoGrupo(grupo));
+      if(!ehGestor() || !compativeis || !ot || !info ||
+         !['rascunho','programada'].includes(info.state) ||
+         !Number.isSafeInteger(info.revision) || info.revision<1 ||
+         canonical(ot.team)!==canonical(grupo.team) ||
+         canonical(ot.office)!==canonical(grupo.office) ||
+         canonical(ot.building||ot.site)!==canonical(grupo.building||grupo.unit||grupo.local) ||
+         (ot.rows||[]).length+selecionadas.length>100) {
+        informar('OT incompatível ou alterada. Atualize a página e selecione uma OT do mesmo prédio, equipe e oficina.',{erro:true});
+        return;
+      }
+      const osIds=selecionadas.map(row=>row.id);
+      const pergunta='Vincular '+osIds.length+' OS à OT existente '+curto('OT',ot.id)+'?'+
+        '\\n\\nEquipe: '+ot.team+' · Oficina: '+ot.office+' · Local: '+ot.building+
+        '\\nNão será criada outra OT. A operação atualiza o vínculo no PostgreSQL.';
+      const ok=typeof uiConfirm==='function'?await uiConfirm(pergunta):confirm(pergunta);
+      if(!ok||pendente||tab!==24)return;
+      pendente=true;informar('Vinculando OS à OT existente…',{processando:true});
+      enviar({type:'SGM_OP_VINCULAR_OT',workOrderId:ot.id,osIds,expectedRevision:info.revision});
       return;
     }
     const gerar = ev.target.closest?.('[data-sgmb-gerar]');
@@ -3045,7 +3355,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     // SELECT: nunca redesenhar no clique/abertura, somente no evento change.
     const limpar = ev.target.closest?.('[data-sgmb-clear]');
-    if (limpar) { ev.preventDefault(); ev.stopImmediatePropagation(); Object.assign(bancoFiltros,{site:'',building:'',office:'',q:'',page:0,novas:false}); renderBancoOS(); return; }
+    if (limpar) { ev.preventDefault(); ev.stopImmediatePropagation(); Object.assign(bancoFiltros,{site:'',building:'',office:'',q:'',page:0,novas:false,situacao:'fila'}); renderBancoOS(); return; }
     const pagina = ev.target.closest?.('[data-sgmb-page]');
     if (pagina) { ev.preventDefault(); ev.stopImmediatePropagation(); bancoFiltros.page = Math.max(0,bancoFiltros.page + Number(pagina.dataset.sgmbPage)); renderBancoOS(); }
   }, true);
@@ -3057,6 +3367,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     renderBancoOS();
   });
   document.addEventListener('change', ev => {
+    const destino = ev.target.closest?.('[data-sgmb-existing-ot]');
+    if (destino) { ev.stopImmediatePropagation(); bancoOTDestino=destino.value;renderBancoOS();return; }
     const filtro = ev.target.closest?.('[data-sgmb-filter]');
     if (filtro) {
       ev.stopImmediatePropagation();
@@ -3086,6 +3398,832 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       renderBancoOS();
     }
   });
+
+
+  // V55.79 — Execução: consulta objetiva das OS por situação.
+  // Operações de encerramento continuam usando a ficha e as RPC já auditadas.
+  const exOs = { q:'', status:'aberta', office:'', team:'', site:'', page:0, finalPage:0, finalQ:'', finalTipo:'todos', reabrir:null, motivo:'', ocupado:false, msg:'' };
+  let exAbertasCache = { lista:null, ids:new Set() };
+  const exEstadoOS = row => {
+    if (exAbertasCache.lista !== bancoOS) exAbertasCache = {
+      lista:bancoOS, ids:new Set(bancoOS.map(x=>x.os_id))
+    };
+    const e=encerradas.get(row.id);
+    const st=estados.get(row.id)?.os_state;
+    if (e?.tipo==='sem_execucao' || st==='cancelada' || st==='nao_executada') return 'cancelada';
+    if (e?.tipo==='executada' || st==='concluida') return 'concluida';
+    // Banco de OS é a fonte oficial de demandas ainda abertas.
+    return exAbertasCache.ids.has(row.id) ? 'aberta' : 'concluida';
+  };
+  const exRows = () => D.rows || [];
+  const exPaginacao = (items, p, size=80) => {
+    const paginas=Math.max(1,Math.ceil(items.length/size));
+    return { items:items.slice(Math.min(p,paginas-1)*size,(Math.min(p,paginas-1)+1)*size), paginas };
+  };
+  function exFinalizarOSView() {
+    const rows=exRows(), q=canonical(exOs.q);
+    const all=rows.filter(row=>(!exOs.status||exEstadoOS(row)===exOs.status) &&
+      (!exOs.office||row.office===exOs.office) && (!exOs.team||row.team===exOs.team) &&
+      (!exOs.site||row.site===exOs.site) &&
+      (!q||canonical([row.req,row.id,row.service,row.building,row.site,row.desc].join(' ')).includes(q)));
+    const page=exPaginacao(all,exOs.page);
+    const opts=(arr,v,label)=>'<option value="">'+label+'</option>'+
+      [...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(x=>'<option value="'+h(x)+'" '+(x===v?'selected':'')+'>'+h(x)+'</option>').join('');
+    return `<style id="sgm-ex-os-style">
+      #sgmExecOs{padding:0!important;border:none!important;box-shadow:none!important;background:transparent!important}
+      #sgmExecOs .sgmex-filters{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:10px;background:#fff;border:1px solid #dae6ef;border-radius:12px;padding:14px;margin:12px 0}
+      #sgmExecOs .sgmex-filters label{display:grid;gap:5px;font-size:12px;font-weight:700;color:#35566e}
+      #sgmExecOs .sgmex-filters select,#sgmExecOs .sgmex-filters input{width:100%;min-width:0;min-height:39px}
+      #sgmExecOs .sgmex-table-wrap{overflow-x:auto;background:#fff;border:1px solid #dce6ed;border-radius:10px;margin:10px 0}
+      #sgmExecOs .sgma-tabela{border-collapse:collapse;min-width:800px}
+      #sgmExecOs .sgma-tabela th{background:#eaf2f7;position:sticky;top:0;text-align:left;padding:11px;color:#294961}
+      #sgmExecOs .sgma-tabela td{vertical-align:middle;padding:11px;border-top:1px solid #e7edf2}
+      #sgmExecOs .sgma-tabela th:last-child,#sgmExecOs .sgma-tabela td:last-child{width:120px;text-align:center}
+      #sgmExecOs .sgmex-open{font-size:12px;white-space:nowrap;padding:8px 12px}
+      #sgmExecOs .sgmex-pager{display:flex;gap:9px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
+      #sgmExecOs .sgmex-pager-buttons{display:flex;align-items:center;gap:10px}
+      @media(max-width:1100px){#sgmExecOs .sgmex-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+      @media(max-width:720px){#sgmExecOs .sgmex-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:480px){#sgmExecOs .sgmex-filters{grid-template-columns:1fr}}
+    </style><section id="sgmExecOs" class="panel">
+      <p class="sub">Localize a OS, abra a ficha e registre a execução ou o encerramento. OS vinculada a OT aberta deve ser concluída pelo fluxo da OT.</p>
+      <div class="sgmex-filters">
+        <label>Pesquisa <input data-sgex-filter="q" type="search" value="${h(exOs.q)}" placeholder="Nº da OS, serviço ou prédio"></label>
+        <label>Situação <select data-sgex-filter="status">
+          ${[['','Todas'],['aberta','Abertas'],['concluida','Concluídas'],['cancelada','Canceladas']].map(([v,t])=>`<option value="${v}" ${exOs.status===v?'selected':''}>${t}</option>`).join('')}
+        </select></label>
+        <label>Campus / localidade <select data-sgex-filter="site">${opts(rows.map(x=>x.site),exOs.site,'Todos os campi')}</select></label>
+        <label>Equipe <select data-sgex-filter="team">${opts(rows.map(x=>x.team),exOs.team,'Todas')}</select></label>
+        <label>Oficina <select data-sgex-filter="office">${opts(rows.map(x=>x.office),exOs.office,'Todas')}</select></label>
+      </div>
+      <div class="sgmex-pager"><b>${all.length} OS encontradas</b>
+      <small>Página ${Math.min(exOs.page,page.paginas-1)+1} de ${page.paginas}</small></div>
+      <div class="sgmex-table-wrap"><table class="sgma-tabela" style="width:100%"><thead><tr><th>OS</th><th>Edificação / campus</th><th>Equipe / oficina</th><th>Situação</th><th>Ação</th></tr></thead>
+      <tbody>${page.items.map(row=>`<tr><td><b>${h(row.req||row.id)}</b></td>
+        <td>${h(row.building||row.local||row.unit||'Sem localização')}<small>${h(row.site||'Campus a confirmar')}</small></td>
+        <td>${h(row.team||'—')} · ${h(row.office||'—')}</td><td>${h(exEstadoOS(row))}</td>
+        <td><button class="secondary sgmex-open" type="button" data-sgex-open="${h(row.id)}">Abrir ficha →</button></td></tr>`).join('')||'<tr><td colspan="5">Nenhuma OS encontrada.</td></tr>'}</tbody></table></div>
+      <div class="sgmex-pager"><span>Página ${Math.min(exOs.page,page.paginas-1)+1} de ${page.paginas}</span><div class="sgmex-pager-buttons">
+      <button type="button" class="secondary" data-sgex-page="-1" ${exOs.page<=0?'disabled':''}>← Anterior</button>
+      <button type="button" class="secondary" data-sgex-page="1" ${exOs.page>=page.paginas-1?'disabled':''}>Próxima →</button></div></div>
+      </section>`;
+  }
+  function exFinalizadasView() {
+    const q=canonical(exOs.finalQ);
+    const oss=exRows().filter(row=>exEstadoOS(row)!=='aberta').map(row=>({
+      tipo:'OS',id:row.id,num:row.req||row.id,local:row.building||row.local||'—',situacao:exEstadoOS(row),otId:Object.values(sdiRecords).find(o=>(o.rows||[]).includes(row.id))?.id||''
+    }));
+    const ots=Object.values(sdiRecords).filter(o=>['concluida','cancelada'].includes(itens.get(o.id)?.state)).map(o=>({
+      tipo:'OT',id:o.id,num:curto('OT',o.id),local:o.building||'—',situacao:itens.get(o.id)?.state||'—',otId:o.id,temOs:Boolean((o.rows||[]).length)
+    }));
+    const all=[...oss,...ots].filter(x=>(exOs.finalTipo==='todos'||exOs.finalTipo===x.tipo) &&
+      (!q||canonical([x.num,x.local,x.situacao].join(' ')).includes(q)));
+    const page=exPaginacao(all,exOs.finalPage);
+    return `<style id="sgm-finalizadas-style">
+      #sgmFinalizadas{padding:0!important;border:none!important;box-shadow:none!important;background:transparent!important}
+      #sgmFinalizadas .sgmf-intro{font-size:13px;color:#5c7385;margin:0 0 12px}
+      #sgmFinalizadas .sgmf-filtros{display:flex;flex-wrap:wrap;gap:12px;background:#fff;border:1px solid #d9e6ef;border-radius:12px;padding:14px;margin:0 0 12px}
+      #sgmFinalizadas .sgmf-filtros label{flex:1 1 220px;display:grid;gap:5px;font-size:12px;font-weight:700;color:#35566e}
+      #sgmFinalizadas .sgmf-filtros input,#sgmFinalizadas .sgmf-filtros select{width:100%;min-height:38px}
+      #sgmFinalizadas .sgmf-resumo{font-weight:750;color:#1a4765;margin:10px 0}
+      #sgmFinalizadas .sgmf-tablewrap{overflow:auto;background:#fff;border:1px solid #dce6ef;border-radius:11px}
+      #sgmFinalizadas .sgmf-tablewrap .sgma-tabela{border-collapse:collapse;min-width:760px}
+      #sgmFinalizadas .sgmf-tablewrap th{background:#eaf2f8;color:#244760;padding:11px;text-align:left;position:sticky;top:0}
+      #sgmFinalizadas .sgmf-tablewrap td{border-top:1px solid #e9eff3;padding:11px;vertical-align:middle}
+      #sgmFinalizadas .sgmf-tablewrap th:last-child,#sgmFinalizadas .sgmf-tablewrap td:last-child{width:175px}
+      #sgmFinalizadas .sgmf-tablewrap td:last-child button{font-size:12px;margin:2px}
+      #sgmFinalizadas .sgmf-paginacao{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+      #sgmFinalizadas .sgmf-paginacao>div{display:flex;gap:8px;align-items:center}
+    </style><section id="sgmFinalizadas" class="panel">
+      <p class="sgmf-intro">Consulte os encerramentos e, quando autorizado, solicite reabertura com justificativa. O histórico permanece auditado.</p>
+      <div class="sgmf-filtros">
+        <label>Pesquisar OS, OT ou local <input type="search" data-sgex-final="q" value="${h(exOs.finalQ)}" placeholder="Número ou local"></label>
+        <label>Tipo <select data-sgex-final="tipo"><option value="todos">OS e OT</option><option value="OS" ${exOs.finalTipo==='OS'?'selected':''}>OS</option><option value="OT" ${exOs.finalTipo==='OT'?'selected':''}>OT</option></select></label>
+      </div><div class="sgmf-resumo">${all.length} registros encontrados</div>
+      <p class="sgma-msg" role="status">${h(exOs.msg)}</p>
+      ${exOs.reabrir ? `<div style="padding:12px;border:1px solid #c4d9e5;background:#f1f8fb;border-radius:8px;margin:8px 0">
+        <b>Reabrir ${h(exOs.reabrir.tipo)} ${h(exOs.reabrir.num)}</b>
+        <p style="font-size:12px">Justifique a reabertura. A OT e as OS vinculadas serão atualizadas conforme as regras do banco, sem apagar histórico.</p>
+        <label>Motivo obrigatório <input data-sgex-motivo type="text" maxlength="500" value="${h(exOs.motivo)}" placeholder="Informe a justificativa"></label>
+        <button type="button" class="action" data-sgex-confirmar ${exOs.ocupado?'disabled':''}>Confirmar reabertura</button>
+        <button type="button" class="secondary" data-sgex-cancelar>Cancelar</button>
+      </div>` : ''}
+      <div class="sgmf-tablewrap"><table class="sgma-tabela" style="width:100%"><thead><tr><th>Tipo</th><th>Identificação</th><th>Local</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
+        ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${h(x.num)}</td><td>${h(x.local)}</td><td>${h(x.situacao)}</td>
+          <td>${x.tipo==='OS'?'<button type="button" class="secondary" data-sgex-open="'+h(x.id)+'">Abrir ficha</button>':''}
+          ${ehGestor() && (x.tipo==='OT'?x.temOs:(x.otId&&x.situacao==='concluida'))?'<button type="button" class="secondary" data-sgex-reabrir="'+h(x.tipo+'|'+x.id)+'">Reabrir</button>':x.tipo==='OT'?'<small>'+(x.temOs?'Consulta':'OT sem OS vinculada')+'</small>':''}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro encontrado.</td></tr>'}
+      </tbody></table></div>
+      <div class="sgmf-paginacao"><span>Página ${Math.min(exOs.finalPage,page.paginas-1)+1} de ${page.paginas}</span><div><button class="secondary" data-sgex-final-page="-1" ${exOs.finalPage<=0?'disabled':''}>Anterior</button><button class="secondary" data-sgex-final-page="1" ${exOs.finalPage>=page.paginas-1?'disabled':''}>Próxima</button></div></div></section>`;
+  }
+  // Reabertura auditada: envio ao host, com confirmação, token único e revisão da OT.
+  document.addEventListener('input',ev=>{
+    const inp=ev.target.closest?.('[data-sgex-motivo]');
+    if(inp)exOs.motivo=inp.value;
+  },true);
+  document.addEventListener('click',ev=>{
+    const btn=ev.target.closest?.('[data-sgex-reabrir],[data-sgex-cancelar],[data-sgex-confirmar]');
+    if(!btn)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(!ehGestor())return;
+    if(btn.hasAttribute('data-sgex-cancelar')){exOs.reabrir=null;exOs.motivo='';exOs.msg='';render();return}
+    if(btn.hasAttribute('data-sgex-reabrir')){
+      const [tipo,id]=btn.dataset.sgexReabrir.split('|');
+      const otId=tipo==='OT'?id:Object.values(sdiRecords).find(x=>(x.rows||[]).includes(id))?.id;
+      const ot=itens.get(otId);
+      if(!ot||!Number.isSafeInteger(ot.revision)||ot.revision<1){
+        exOs.msg='OT vinculada ou revisão não disponível. Atualize a página.';render();return;
+      }
+      exOs.reabrir={tipo,id,num:tipo==='OT'?curto('OT',id):((D.rows||[]).find(x=>x.id===id)?.req||id),otId,revision:ot.revision};
+      exOs.motivo='';exOs.msg='';render();return;
+    }
+    if(btn.hasAttribute('data-sgex-confirmar')){
+      if(exOs.ocupado||!exOs.reabrir)return;
+      const motivo=exOs.motivo.trim();
+      if(motivo.length<5||motivo.length>500){exOs.msg='Informe um motivo entre 5 e 500 caracteres.';render();return;}
+      exOs.ocupado=true;exOs.msg='Registrando a reabertura no banco…';render();
+      enviar({type:'SGM_OP_REABRIR_FINALIZADA',entity:exOs.reabrir.tipo,
+        id:exOs.reabrir.id,motivo,revision:exOs.reabrir.revision,
+        requestId:crypto.randomUUID()});
+    }
+  },true);
+  const canExecutionTab = v42CanTab;
+  v42CanTab = n => n===25||n===26 ? ['Gestor','Supervisor','Encarregado','Secretaria de OS'].includes(papelRotulo) : canExecutionTab(n);
+  const exRenderAnterior=render;
+  render=function(...args) {
+    if(tab!==25&&tab!==26) return exRenderAnterior.apply(this,args);
+    const selecionada=tab;
+    cot.pagina=false;
+    tab=15;
+    const resultado=exRenderAnterior.apply(this,args);
+    tab=selecionada;
+    // Subabas de Execução usam a renderização interna da OT, mas precisam
+    // do cabeçalho da aba real em vez do título herdado da OT.
+    const faixa=document.querySelector('.executive-strip');
+    if(faixa){
+      faixa.classList.add('sgm-vg-title');
+      const topo=faixa.querySelector('.executive-strip-heading h2');
+      if(topo)topo.textContent=selecionada===25?'Finalizar OS':'Finalizadas OS/OT';
+      const eyebrow=faixa.querySelector('.eyebrow-dark');
+      if(eyebrow)eyebrow.textContent='SEINFRA · EXECUÇÃO DA MANUTENÇÃO';
+    }
+    const content=document.getElementById('content');
+    if(content) content.innerHTML=selecionada===25?exFinalizarOSView():exFinalizadasView();
+    const nav=document.querySelector('.nav-secondary');
+    if(nav) {
+      nav.querySelectorAll('.active').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current')});
+      const btn=nav.querySelector('[data-tab="'+selecionada+'"]');
+      if(btn){btn.classList.add('active');btn.setAttribute('aria-current','page')}
+    }
+    return resultado;
+  };
+  document.addEventListener('input',ev=>{
+    const t=ev.target;
+    if(t.matches?.('[data-sgex-filter="q"]')) {
+      const start=t.selectionStart,end=t.selectionEnd;
+      exOs.q=t.value;exOs.page=0;render();
+      const next=document.querySelector('[data-sgex-filter="q"]');next?.focus({preventScroll:true});
+      try{next?.setSelectionRange(start,end)}catch{}
+    }
+    if(t.matches?.('[data-sgex-final="q"]')) {
+      const start=t.selectionStart,end=t.selectionEnd;
+      exOs.finalQ=t.value;exOs.finalPage=0;render();
+      const next=document.querySelector('[data-sgex-final="q"]');next?.focus({preventScroll:true});
+      try{next?.setSelectionRange(start,end)}catch{}
+    }
+  },true);
+  document.addEventListener('change',ev=>{
+    const t=ev.target;
+    if(t.matches?.('[data-sgex-filter]')&&t.dataset.sgexFilter!=='q'){
+      ev.stopImmediatePropagation();exOs[t.dataset.sgexFilter]=t.value;exOs.page=0;render();return;
+    }
+    if(t.matches?.('[data-sgex-final="tipo"]')){
+      ev.stopImmediatePropagation();exOs.finalTipo=t.value;exOs.finalPage=0;render();
+    }
+  },true);
+  document.addEventListener('click',ev=>{
+    const t=ev.target.closest?.('[data-sgex-open],[data-sgex-page],[data-sgex-final-page]');
+    if(!t)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(t.dataset.sgexOpen) {
+      const row=exRows().find(x=>x.id===t.dataset.sgexOpen);
+      if(row) showDetail(row);
+      return;
+    }
+    if(t.dataset.sgexPage){exOs.page=Math.max(0,exOs.page+Number(t.dataset.sgexPage));render()}
+    if(t.dataset.sgexFinalPage){exOs.finalPage=Math.max(0,exOs.finalPage+Number(t.dataset.sgexFinalPage));render()}
+  },true);
+
+
+  // V55.80 — Consultas: indicadores globais, rankings rastreáveis e localidades.
+  // Não há comandos de gravação nesta seção; as estatísticas são do pacote oficial.
+  const cs={q:'',tipo:'OS',status:'todas',pagina:0,ranking:'equipe',localTipo:'OS',localQ:''};
+  const csEstadosOT = new Map([['rascunho','aberta'],['programada','aberta'],
+    ['em_execucao','aberta'],['concluida','concluida'],['cancelada','cancelada']]);
+  const csStatusOT = o => csEstadosOT.get(itens.get(o.id)?.state) || 'aberta';
+  const csTable = (heads,body,empty='Nenhum resultado encontrado.') =>
+    '<div style="overflow:auto;margin-top:12px"><table class="sgma-tabela" style="width:100%"><thead><tr>'+
+    heads.map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+
+    (body||'<tr><td colspan="'+heads.length+'">'+h(empty)+'</td></tr>')+'</tbody></table></div>';
+  const csPaginar = (rows,page,size=80) => {
+    const pages=Math.max(1,Math.ceil(rows.length/size));
+    const p=Math.min(Math.max(0,page),pages-1);
+    return {rows:rows.slice(p*size,(p+1)*size),pages,page:p};
+  };
+  function csStatusView() {
+    const filtro=canonical(cs.q);
+    const oss=(D.rows||[]).map(row=>({
+      tipo:'OS',id:row.id,identificacao:row.req||row.id,
+      local:row.building||row.unit||row.local||row.site||'Sem local',
+      oficina:row.office||'—', equipe:row.team||'—',
+      estado:exEstadoOS(row)
+    }));
+    const ots=Object.values(sdiRecords).map(o=>({
+      tipo:'OT',id:o.id,identificacao:curto('OT',o.id),
+      local:o.building||o.site||'Sem local',oficina:o.office||'—',
+      equipe:o.team||'—',estado:csStatusOT(o)
+    }));
+    const base=cs.tipo==='OT'?ots:oss;
+    const rows=base.filter(x=>(cs.status==='todas'||x.estado===cs.status)&&
+      (!filtro||canonical([x.identificacao,x.local,x.equipe,x.oficina,x.id].join(' ')).includes(filtro)));
+    const p=csPaginar(rows,cs.pagina);
+    const body=p.rows.map(x=>'<tr><td><b>'+h(x.identificacao)+'</b></td><td>'+h(x.local)+
+      '</td><td>'+h(x.equipe)+' · '+h(x.oficina)+'</td><td>'+h(x.estado)+'</td><td>'+
+      (x.tipo==='OS'?'<button type="button" class="secondary" data-sgcs-open="'+h(x.id)+'">Abrir ficha</button>':
+        '<button type="button" class="secondary" data-sgcs-ot>Consultar OT</button>')+'</td></tr>').join('');
+    const nA=base.filter(x=>x.estado==='aberta').length,nC=base.filter(x=>x.estado==='concluida').length,nX=base.filter(x=>x.estado==='cancelada').length;
+    return `<section id="sgmConsultas" class="panel" style="padding:18px">
+      <h2>Status de OS/OT</h2><p class="sub">Situação consolidada no pacote de operação do PostgreSQL. Consultas não alteram registros.</p>
+      <div class="sgma-kpis"><div class="sgma-kpi"><span>ABERTAS</span><b>${nA}</b></div>
+        <div class="sgma-kpi"><span>CONCLUÍDAS</span><b>${nC}</b></div><div class="sgma-kpi"><span>CANCELADAS</span><b>${nX}</b></div></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
+        <label>Tipo <select data-sgcs-filter="tipo"><option value="OS" ${cs.tipo==='OS'?'selected':''}>OS</option><option value="OT" ${cs.tipo==='OT'?'selected':''}>OT</option></select></label>
+        <label>Status <select data-sgcs-filter="status">${[['todas','Todos'],['aberta','Abertas'],['concluida','Concluídas'],['cancelada','Canceladas']].map(([v,t])=>'<option value="'+v+'" '+(v===cs.status?'selected':'')+'>'+t+'</option>').join('')}</select></label>
+        <label>Pesquisa <input type="search" data-sgcs-search value="${h(cs.q)}" placeholder="Número, equipe ou prédio"></label>
+      </div><b>${rows.length} registros</b>${csTable(['Identificação','Local','Equipe / oficina','Status','Ação'],body)}
+      <div style="display:flex;gap:9px;align-items:center;margin-top:12px">
+        <button type="button" class="secondary" data-sgcs-page="-1" ${p.page===0?'disabled':''}>Anterior</button>
+        Página ${p.page+1} de ${p.pages}
+        <button type="button" class="secondary" data-sgcs-page="1" ${p.page===p.pages-1?'disabled':''}>Próxima</button>
+      </div></section>`;
+  }
+  function csRankingDados() {
+    // A auditoria no PostgreSQL é a fonte da verdade. Não inferir o usuário
+    // pelos dados temporários do Calendário, nem misturar históricos reabertos.
+    return (rankingOficial.registros||[]).map(e=>({
+      id:e.os_id, team:e.equipe||'Sem equipe', office:e.oficina||'Sem oficina',
+      usuario:e.usuario||'Não identificado', tipo:e.resultado
+    }));
+  }
+  function csRankingView() {
+    const eventos=csRankingDados();
+    const coluna={equipe:'team',oficina:'office',usuario:'usuario'}[cs.ranking]||'team';
+    const grupos=new Map();
+    for(const e of eventos){
+      const k=String(e[coluna]||'Não identificado');
+      const a=grupos.get(k)||{chave:k,feitas:0,nao:0};
+      if(e.tipo==='sem_execucao')a.nao++;
+      else a.feitas++;
+      grupos.set(k,a);
+    }
+    const ordered=[...grupos.values()].sort((a,b)=>b.feitas-a.feitas||b.nao-a.nao||a.chave.localeCompare(b.chave,'pt-BR'));
+    const body=ordered.map((g,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+h(g.chave)+'</b></td><td>'+g.feitas+'</td><td>'+g.nao+'</td><td>'+(g.feitas+g.nao)+'</td></tr>').join('');
+    const total=eventos.filter(x=>x.tipo!=='sem_execucao').length;
+    return `<section id="sgmConsultas" class="panel" style="padding:18px">
+      <h2>Ranking de encerramento</h2>
+      <p class="sub">Dados da auditoria oficial no PostgreSQL. Cada OS encerrada conta uma vez; reaberturas não entram no ranking atual.</p>
+      ${rankingOficial.erro?'<p role="alert" style="color:#a63636">'+h(rankingOficial.erro)+'</p>':''}
+      <div class="sgma-kpis"><div class="sgma-kpi"><span>OS CONCLUÍDAS</span><b>${total}</b></div>
+        <div class="sgma-kpi"><span>SEM EXECUÇÃO</span><b>${eventos.length-total}</b></div>
+        <div class="sgma-kpi"><span>GRUPOS</span><b>${ordered.length}</b></div></div>
+      <label>Ranking por <select data-sgcs-rank>${[['equipe','Equipe'],['oficina','Oficina'],['usuario','Usuário responsável']].map(([v,t])=>`<option value="${v}" ${cs.ranking===v?'selected':''}>${t}</option>`).join('')}</select></label>
+      ${csTable(['Posição',cs.ranking==='usuario'?'Responsável':cs.ranking==='oficina'?'Oficina':'Equipe','Concluídas','Sem execução','Total'],body)}
+      <small>Fonte: eventos de encerramento auditados, com identidade do responsável pela gravação. OS encerradas sem execução contabilizadas separadamente.</small>
+      </section>`;
+  }
+  function csLocaisView() {
+    const mapa=new Map();
+    const nomeLocal=x=>String(x?.building||x?.unit||x?.local||x?.site||'Sem localização').trim();
+    const somar=(key,kind,state)=>{
+      const o=mapa.get(key)||{local:key,os:0,osAbertas:0,ot:0,otAbertas:0};
+      if(kind==='OS'){o.os++;if(state==='aberta')o.osAbertas++}
+      else{o.ot++;if(state==='aberta')o.otAbertas++}
+      mapa.set(key,o);
+    };
+    for(const row of D.rows||[])somar(nomeLocal(row),'OS',exEstadoOS(row));
+    for(const ot of Object.values(sdiRecords))somar(nomeLocal(ot),'OT',csStatusOT(ot));
+    const q=canonical(cs.localQ);
+    const ordered=[...mapa.values()].filter(x=>!q||canonical(x.local).includes(q)).sort((a,b)=>
+      cs.localTipo==='OT'?b.ot-a.ot||b.otAbertas-a.otAbertas||a.local.localeCompare(b.local,'pt-BR'):
+      b.os-a.os||b.osAbertas-a.osAbertas||a.local.localeCompare(b.local,'pt-BR'));
+    const body=ordered.map((x,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+h(x.local)+'</b></td><td>'+x.os+'</td><td>'+x.osAbertas+'</td><td>'+x.ot+'</td><td>'+x.otAbertas+'</td></tr>').join('');
+    return `<section id="sgmConsultas" class="panel" style="padding:18px"><h2>Localidades OS/OT</h2>
+      <p class="sub">Quantidade de registros por edificação no recorte oficial carregado; OS e OT são contadas separadamente.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0">
+        <label>Ordenar por <select data-sgcs-local-tipo><option value="OS" ${cs.localTipo==='OS'?'selected':''}>Quantidade de OS</option>
+        <option value="OT" ${cs.localTipo==='OT'?'selected':''}>Quantidade de OT</option></select></label>
+        <label>Edificação <input type="search" data-sgcs-local-search value="${h(cs.localQ)}" placeholder="Pesquisar local"></label></div>
+      <b>${ordered.length} localidades</b>
+      ${csTable(['Posição','Edificação','OS totais','OS abertas','OT totais','OT abertas'],body)}</section>`;
+  }
+  const csCanTab = v42CanTab;
+  v42CanTab = n => [27,28,29].includes(n) ? true : csCanTab(n);
+  // Consultas: somente identidade e organização visual; consultas e filtros intactos.
+  const csVisualCss = `<style id="sgm-consultas-identidade-css">
+    #sgmConsultas{padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important}
+    #sgmConsultas>h2{display:none!important}
+    #sgmConsultas>.sub{margin:0 0 14px;color:#5d7587;font-size:13px;line-height:1.5}
+    #sgmConsultas .sgma-kpis{margin:12px 0 16px}
+    #sgmConsultas .sgma-tabela{border-collapse:collapse;background:white;min-width:670px}
+    #sgmConsultas .sgma-tabela th{background:#eaf2f8;text-align:left;color:#244a64;padding:11px}
+    #sgmConsultas .sgma-tabela td{padding:11px;border-top:1px solid #e4edf3;vertical-align:middle}
+    #sgmConsultas .sgma-tabela tbody tr:hover td{background:#f7fbfe}
+    #sgmConsultas label{color:#35576d;font-size:12px;font-weight:700}
+    #sgmConsultas label select,#sgmConsultas label input{min-height:38px}
+    #sgmConsultas .sgma-tabela button{white-space:nowrap}
+    @media(max-width:700px){#sgmConsultas .sgma-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+  </style>`;
+  const csRenderAnterior=render;
+  render=function(...args){
+    if(![27,28,29].includes(tab))return csRenderAnterior.apply(this,args);
+    const t=tab;tab=3;
+    const resultado=csRenderAnterior.apply(this,args);
+    tab=t;
+    const faixa=document.querySelector('.executive-strip');
+    if(faixa){
+      faixa.classList.add('sgm-vg-title');
+      const titulo=faixa.querySelector('.executive-strip-heading h2');
+      if(titulo)titulo.textContent=t===27?'Status de OS/OT':t===28?'Ranking de encerramento':'Localidades OS/OT';
+      const eyebrow=faixa.querySelector('.eyebrow-dark');
+      if(eyebrow)eyebrow.textContent='SEINFRA · CONSULTAS DA MANUTENÇÃO';
+    }
+    const content=document.getElementById('content');
+    if(content)content.innerHTML=csVisualCss+(t===27?csStatusView():t===28?csRankingView():csLocaisView());
+    const menu=document.querySelector('.nav-secondary');
+    if(menu){
+      menu.querySelectorAll('.active').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current')});
+      const nav=menu.querySelector('[data-tab="'+t+'"]');
+      if(nav){nav.classList.add('active');nav.setAttribute('aria-current','page')}
+    }
+    return resultado;
+  };
+  document.addEventListener('change',ev=>{
+    const t=ev.target;
+    if(t.matches?.('[data-sgcs-filter]')){
+      ev.stopImmediatePropagation();
+      cs[t.dataset.sgcsFilter]=t.value;cs.pagina=0;render();return;
+    }
+    if(t.matches?.('[data-sgcs-rank]')){
+      ev.stopImmediatePropagation();cs.ranking=t.value;render();return;
+    }
+    if(t.matches?.('[data-sgcs-local-tipo]')){
+      ev.stopImmediatePropagation();cs.localTipo=t.value;render();
+    }
+  },true);
+  const csSearchChange=(t,field)=>{
+    const selection=t.selectionStart,end=t.selectionEnd;
+    cs[field]=t.value;if(field==='q')cs.pagina=0;
+    render();
+    const next=document.querySelector(field==='q'?'[data-sgcs-search]':'[data-sgcs-local-search]');
+    next?.focus({preventScroll:true});
+    try{next?.setSelectionRange(selection,end)}catch{}
+  };
+  document.addEventListener('input',ev=>{
+    const t=ev.target;
+    if(t.matches?.('[data-sgcs-search]'))csSearchChange(t,'q');
+    if(t.matches?.('[data-sgcs-local-search]'))csSearchChange(t,'localQ');
+  },true);
+  document.addEventListener('click',ev=>{
+    const t=ev.target.closest?.('[data-sgcs-open],[data-sgcs-ot],[data-sgcs-page]');
+    if(!t)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(t.hasAttribute('data-sgcs-open')){
+      const row=(D.rows||[]).find(x=>x.id===t.dataset.sgcsOpen);
+      if(row)showDetail(row);return;
+    }
+    if(t.hasAttribute('data-sgcs-ot')){tab=15;render();return}
+    if(t.hasAttribute('data-sgcs-page')){cs.pagina=Math.max(0,cs.pagina+Number(t.dataset.sgcsPage));render()}
+  },true);
+
+
+  // V55.81 — Localidades e Acessos ligados às RPC administrativas já existentes;
+  // Fluxos rápidos exibidos sem habilitar operações que ainda não existem.
+  const mnuCanTab=v42CanTab;
+  v42CanTab = n => n===31 ? ehGestor() : n===30 ? true : mnuCanTab(n);
+  function mnuFluxosView() {
+    const botao=(id,titulo)=>'<button type="button" class="secondary" data-sgml-go="'+id+
+      '" style="padding:8px 12px;white-space:normal;text-align:left">'+h(titulo)+' →</button>';
+    const bloco=(titulo,passos,acoes)=>`<article style="border:1px solid #d6e4eb;background:#fff;border-radius:9px;padding:14px">
+      <h3 style="margin:0 0 9px;color:#183d54">${h(titulo)}</h3>
+      <p style="margin:0 0 12px;line-height:1.5">${h(passos)}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${acoes.map(x=>botao(x[0],x[1])).join('')}</div></article>`;
+    return `<section id="sgmManuais" class="panel" style="padding:18px">
+      <h2>Fluxos rápidos</h2><p class="sub">Escolha a operação e abra sua página. As gravações respeitam seu perfil.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;margin:14px 0">
+        ${bloco('1. Aprovar usuários','O usuário solicita acesso. O Gestor aprova e define perfil e escopo.',[[19,'Acessos']])}
+        ${bloco('2. Formar e programar OT','No Banco de OS, selecione as demandas; gere OT ou vincule a uma compatível. Programe no Kanban.',[[24,'Banco de OS'],[22,'Kanban']])}
+        ${bloco('3. Alterar data de atendimento','Pesquise OS ou OT, escolha dia útil e salve. Uma OS vinculada acompanha a data da sua OT.',[[32,'Alterar data'],[12,'Calendário'],[22,'Kanban']])}
+        ${bloco('4. Finalizar OS','Pesquise a OS e abra a ficha. OS vinculada a OT aberta segue a finalização pela OT.',[[25,'Finalizar OS']])}
+        ${bloco('5. Finalizar OT','Abra o submenu Finalizar OT, selecione as OT elegíveis e confirme a data de conclusão.',[['finalizarOT','Finalizar OT']])}
+        ${bloco('6. Colaboradores','Utilize Minhas OT ou Agenda diária conforme seu perfil. É possível fixar o SGM na tela inicial do celular.',[[18,'Minhas OT'],[17,'Agenda diária']])}
+        ${bloco('7. Programação e PDF','Confira a programação e gere o PDF Semanal OT para enviar às equipes.',[[9,'Semanal OT · PDF']])}
+        ${bloco('8. Localização','Consulte OS sem localização e corrija as informações. Se faltar informação indispensável, use o encerramento justificado pela ficha.',[[6,'Sem localização'],[31,'Localidades · edifícios']])}
+      </div>
+      <div style="padding:10px;border-left:3px solid #1f7a91;background:#eff7fa;font-size:13px">
+        <b>Instalar no celular:</b> abra o SGM no navegador e selecione "Adicionar à tela inicial" ou "Instalar aplicativo", se disponível.
+        <br><b>Reabrir OS:</b> os encerramentos pela ficha podem ser reabertos pelo Gestor, com motivo. Reabertura de OT concluída ainda depende de novo fluxo auditado.
+      </div></section>`;
+  }
+  const mnuRenderAnterior=render;
+  render=function(...args) {
+    if(tab!==30 && tab!==31 && tab!==19)return mnuRenderAnterior.apply(this,args);
+    const original=tab;
+    if(original===19 || original===31) adm.secao=original===31?'areas':'acessos';
+    if(original===30)tab=16;
+    if(original===31)tab=19;
+    const resultado=mnuRenderAnterior.apply(this,args);
+    tab=original;
+    if(original===30){
+      const content=document.getElementById('content');
+      if(content) content.innerHTML=mnuFluxosView();
+    }
+    const menu=document.querySelector('.nav-secondary');
+    if(menu){
+      menu.querySelectorAll('.active').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current')});
+      const ativo=menu.querySelector('[data-tab="'+original+'"]');
+      if(ativo){ativo.classList.add('active');ativo.setAttribute('aria-current','page');}
+    }
+    return resultado;
+  };
+  document.addEventListener('click',ev=>{
+    const botao=ev.target.closest?.('[data-sgml-go]');
+    if(!botao)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(botao.dataset.sgmlGo==='finalizarOT'){
+      if(!podeConcluirOT()){if(typeof v53Toast==='function')v53Toast('Perfil sem permissão para finalizar OT.');return;}
+      tab=15;cot.pagina=true;render();window.scrollTo(0,0);return;
+    }
+    const destino=Number(botao.dataset.sgmlGo);
+    if(!Number.isInteger(destino)||!v42CanTab(destino)){
+      if(typeof v53Toast==='function')v53Toast('Seu perfil não tem acesso a esta página.');
+      return;
+    }
+    tab=destino;cot.pagina=false;render();window.scrollTo(0,0);
+  },true);
+
+
+  // V55.84 — submenu Calendário: alterar dia de atendimento de uma OT.
+  // Quando uma OS pertence à OT, sua data é a data coletiva da OT, evitando
+  // agendas conflitantes para OS dentro da mesma ordem de trabalho.
+  const reag={q:'',tipo:'todas',equipe:'',localidade:'',oficina:'',page:0,msg:''};
+  const REAG_POR_PAGINA=40;
+  const reagCanTab=v42CanTab;
+  v42CanTab=n=>n===32?podeMover():reagCanTab(n);
+  const reagRows=new Map((D.rows||[]).map(r=>[r.id,r]));
+  const reagOptions=(valores,atual,titulo)=>{
+    const itens=[...new Set(valores.filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR'));
+    return '<option value="">'+h(titulo)+'</option>'+itens.map(x=>'<option value="'+h(x)+'" '+(x===atual?'selected':'')+'>'+h(x)+'</option>').join('');
+  };
+  function reagView(){
+    const q=canonical(reag.q);
+    // Exibir também OT concluídas/canceladas para consulta, nunca para editar.
+    // A fonte é exclusivamente a coleção de OT retornada pelo PostgreSQL.
+    const all=Object.values(sdiRecords);
+    const situacao=o=>itens.get(o.id)?.state||'indefinida';
+    const localidade=o=>o.site||reagRows.get((o.rows||[])[0])?.site||'';
+    const ots=all.filter(o=>{
+      const it=itens.get(o.id);
+      if(!it)return false;
+      if(reag.equipe && o.team!==reag.equipe)return false;
+      if(reag.localidade && localidade(o)!==reag.localidade)return false;
+      if(reag.oficina && o.office!==reag.oficina)return false;
+      if(reag.tipo==='sem_data'&&o.date)return false;
+      if(reag.tipo==='com_data'&&!o.date)return false;
+      if(reag.tipo==='abertas'&&['concluida','cancelada'].includes(it.state))return false;
+      if(reag.tipo==='concluidas'&&it.state!=='concluida')return false;
+      if(reag.tipo==='canceladas'&&it.state!=='cancelada')return false;
+      return !q||canonical([curto('OT',o.id),o.id,o.title,o.building,localidade(o),o.team,o.office,
+        ...(o.rows||[]).flatMap(id=>{const r=reagRows.get(id);return [r?.req||id,r?.service,r?.desc]})].join(' ')).includes(q);
+    }).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||
+      (a.building||'').localeCompare(b.building||'','pt-BR'));
+    const paginas=Math.max(1,Math.ceil(ots.length/REAG_POR_PAGINA));
+    reag.page=Math.max(0,Math.min(reag.page,paginas-1));
+    const fatia=ots.slice(reag.page*REAG_POR_PAGINA,(reag.page+1)*REAG_POR_PAGINA);
+    return `<style id="sgmrg-css">
+      #sgmReagendar{border:0;box-shadow:none;background:transparent;padding:0!important}
+      #sgmReagendar .sgmrg-intro{font-size:13px;color:#5c7183;margin:0 0 14px}
+      #sgmReagendar .sgmrg-filters{display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:12px;padding:14px;border:1px solid #dbe6ee;border-radius:12px;background:#fff;margin-bottom:12px}
+      #sgmReagendar .sgmrg-filters label{display:grid;gap:5px;font-size:12px;font-weight:750;color:#38576b}
+      #sgmReagendar .sgmrg-filters input,#sgmReagendar .sgmrg-filters select{width:100%;min-width:0;min-height:38px;border-radius:7px}
+      #sgmReagendar .sgmrg-toolbar{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:10px 0}
+      #sgmReagendar .sgmrg-count{font-size:14px;font-weight:800;color:#163d59}
+      #sgmReagendar .sgmrg-table-wrap{overflow:auto;background:white;border:1px solid #dbe6ee;border-radius:11px;max-height:70vh}
+      #sgmReagendar .sgma-tabela{border-collapse:collapse;min-width:900px}
+      #sgmReagendar .sgma-tabela th{position:sticky;top:0;background:#edf4f8;z-index:1;color:#26475d;padding:12px;text-align:left}
+      #sgmReagendar .sgma-tabela td{padding:11px 12px;border-top:1px solid #e9eff3;vertical-align:middle}
+      #sgmReagendar .sgma-tabela tbody tr:hover td{background:#f7fbfe}
+      #sgmReagendar .sgmrg-ot{background:none;border:0;padding:0;color:#0a5d94;text-decoration:underline;cursor:pointer;font-weight:800;font-size:13px}
+      #sgmReagendar .sgmrg-details{margin-top:7px;max-width:420px}
+      #sgmReagendar .sgmrg-details summary{cursor:pointer;font-size:12px;color:#42697f}
+      #sgmReagendar .sgmrg-details ul{margin:7px 0 0;padding-left:20px;max-height:170px;overflow:auto;font-size:12px}
+      #sgmReagendar .sgmrg-details li{padding:3px 0}
+      #sgmReagendar .sgmrg-date{min-width:150px}
+      #sgmReagendar .sgmrg-pagination{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+      @media(max-width:950px){#sgmReagendar .sgmrg-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:560px){#sgmReagendar .sgmrg-filters{grid-template-columns:1fr}}
+    </style>
+    <section id="sgmReagendar" class="panel">
+      <p class="sgmrg-intro">Consulte as OS vinculadas a cada OT antes de alterar a programação. A alteração da OT atualiza a programação das OS vinculadas.</p>
+      <div class="sgmrg-filters">
+        <label>Pesquisar OS, OT ou prédio<input data-sgmrg-search type="search" value="${h(reag.q)}" placeholder="Número, prédio ou serviço"></label>
+        <label>Equipe<select data-sgmrg-filter="equipe">${reagOptions(all.map(o=>o.team),reag.equipe,'Todas as equipes')}</select></label>
+        <label>Localidade<select data-sgmrg-filter="localidade">${reagOptions(all.map(localidade),reag.localidade,'Todas as localidades')}</select></label>
+        <label>Oficina<select data-sgmrg-filter="oficina">${reagOptions(all.map(o=>o.office),reag.oficina,'Todas as oficinas')}</select></label>
+        <label>Situação<select data-sgmrg-tipo>
+          <option value="todas" ${reag.tipo==='todas'?'selected':''}>Todas as OT cadastradas</option>
+          <option value="abertas" ${reag.tipo==='abertas'?'selected':''}>Abertas</option>
+          <option value="com_data" ${reag.tipo==='com_data'?'selected':''}>Programadas com data</option>
+          <option value="sem_data" ${reag.tipo==='sem_data'?'selected':''}>A programar (sem data)</option>
+          <option value="concluidas" ${reag.tipo==='concluidas'?'selected':''}>Concluídas (consulta)</option>
+          <option value="canceladas" ${reag.tipo==='canceladas'?'selected':''}>Canceladas (consulta)</option>
+        </select></label>
+        <div style="display:flex;align-items:end;gap:8px;flex-wrap:wrap">
+          <button type="button" class="secondary" data-sgmrg-clear>Limpar</button>
+          <button type="button" class="secondary" data-sgmrg-ir="24">Banco de OS</button>
+          <button type="button" class="secondary" data-sgmrg-ir="22">Kanban</button>
+        </div>
+      </div>
+      <p role="status" class="sgma-msg">${h(reag.msg)}</p>
+      <div class="sgmrg-toolbar"><b class="sgmrg-count">${ots.length} OT encontradas</b><small>Consulta completa dos registros carregados do PostgreSQL · ${all.length} OT no total</small></div>
+      <div class="sgmrg-table-wrap"><table class="sgma-tabela" style="width:100%">
+        <thead><tr><th>OT e OS vinculadas</th><th>Equipe / oficina / local</th><th>Data atual</th><th>Nova data</th><th>Ação</th></tr></thead><tbody>
+        ${fatia.map(o=>{
+          const it=itens.get(o.id);
+          const encerrada=['concluida','cancelada'].includes(it?.state);
+          const aprovado=!semAprov&&it?.review==='aprovado';
+          const bloqueada=encerrada||aprovado;
+          const os=(o.rows||[]).map(id=>({id,row:reagRows.get(id)}));
+          const listagem=os.map(x=>'<li><b>OS '+h(x.row?.req||x.id)+'</b> · '+h(x.row?.service||x.row?.desc||'Serviço não informado')+'</li>').join('');
+          return `<tr><td>
+            <button type="button" class="sgmrg-ot" data-sgmrg-details="${h(o.id)}" aria-label="Exibir OS vinculadas à ${h(curto('OT',o.id))}">${h(curto('OT',o.id))}</button>
+            <details class="sgmrg-details" data-sgmrg-detail="${h(o.id)}"><summary>${os.length} OS vinculada(s) · ver relação</summary><ul>${listagem||'<li>Nenhuma OS informada.</li>'}</ul></details>
+            </td>
+            <td><b>${h(o.team||'—')}</b> · ${h(o.office||'—')}<small>${h(o.building||'—')} · ${h(localidade(o))}</small></td>
+            <td>${o.date?h(dt(o.date)):'A programar'}${encerrada?'<small> · '+h(situacao(o))+'</small>':''}</td>
+            <td>${bloqueada?'—':`<input class="sgmrg-date" type="date" data-sgmrg-dia="${h(o.id)}" min="${h(hoje())}"
+              value="${h(o.date&&o.date>=hoje()?o.date:'')}">`}</td>
+            <td>${encerrada?'<small>Somente consulta</small>':
+              aprovado?'<small>Roteiro aprovado: reabra no Kanban</small>':
+              '<button type="button" class="action" data-sgmrg-salvar="'+h(o.id)+'" '+(pendente?'disabled':'')+'>Salvar data</button>'}</td>
+          </tr>`;
+        }).join('')||'<tr><td colspan="5">Nenhuma OT corresponde aos filtros.</td></tr>'}
+        </tbody></table></div>
+      <div class="sgmrg-pagination">
+        <button type="button" class="secondary" data-sgmrg-page="-1" ${reag.page===0?'disabled':''}>← Anterior</button>
+        <small>Página ${reag.page+1} de ${paginas}</small>
+        <button type="button" class="secondary" data-sgmrg-page="1" ${reag.page>=paginas-1?'disabled':''}>Próxima →</button>
+      </div>
+    </section>`;
+  }
+  const reagRenderAnterior=render;
+  render=function(...args){
+    if(tab!==32)return reagRenderAnterior.apply(this,args);
+    const selected=tab;tab=12;
+    const result=reagRenderAnterior.apply(this,args);
+    tab=selected;
+    // A renderização interna usa o Calendário como base, mas deve restaurar
+    // a identidade visual da aba real "Alterar data OS/OT".
+    const faixa=document.querySelector('.executive-strip');
+    if(faixa){
+      faixa.classList.add('sgm-vg-title','sgm-planning-title');
+      const titulo=faixa.querySelector('.executive-strip-heading h2');
+      if(titulo)titulo.textContent='Alterar data OS/OT';
+      const subtitulo=faixa.querySelector('.eyebrow-dark');
+      if(subtitulo)subtitulo.textContent='SEINFRA · PLANEJAMENTO DA MANUTENÇÃO';
+    }
+    const c=document.getElementById('content');
+    if(c)c.innerHTML=reagView();
+    const menu=document.querySelector('.nav-secondary');
+    if(menu){menu.querySelectorAll('.active').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current')});
+      const b=menu.querySelector('[data-tab="32"]');if(b){b.classList.add('active');b.setAttribute('aria-current','page')}}
+    return result;
+  };
+  document.addEventListener('change',ev=>{
+    if(ev.target.matches?.('[data-sgmrg-tipo]')){
+      ev.stopImmediatePropagation();reag.tipo=ev.target.value;reag.page=0;render();return;
+    }
+    const filtro=ev.target.closest?.('[data-sgmrg-filter]');
+    if(filtro){ev.stopImmediatePropagation();reag[filtro.dataset.sgmrgFilter]=filtro.value;reag.page=0;render();}
+
+  },true);
+  document.addEventListener('input',ev=>{
+    const t=ev.target;if(!t.matches?.('[data-sgmrg-search]'))return;
+    const start=t.selectionStart,end=t.selectionEnd;
+    reag.q=t.value;reag.page=0;render();
+    const inp=document.querySelector('[data-sgmrg-search]');inp?.focus({preventScroll:true});
+    try{inp?.setSelectionRange(start,end)}catch{}
+  },true);
+  document.addEventListener('click',ev=>{
+    const b=ev.target.closest?.('[data-sgmrg-salvar],[data-sgmrg-ir],[data-sgmrg-details],[data-sgmrg-page],[data-sgmrg-clear]');
+    if(!b)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(b.hasAttribute('data-sgmrg-details')){
+      const detalhe=document.querySelector('[data-sgmrg-detail="'+CSS.escape(b.dataset.sgmrgDetails)+'"]');
+      if(detalhe)detalhe.open=!detalhe.open;
+      return;
+    }
+    if(b.hasAttribute('data-sgmrg-page')){
+      reag.page=Math.max(0,reag.page+Number(b.dataset.sgmrgPage));render();return;
+    }
+    if(b.hasAttribute('data-sgmrg-clear')){
+      Object.assign(reag,{q:'',tipo:'todas',equipe:'',localidade:'',oficina:'',page:0,msg:''});render();return;
+    }
+    if(b.hasAttribute('data-sgmrg-ir')){
+      const n=Number(b.dataset.sgmrgIr);if(v42CanTab(n)){tab=n;render();window.scrollTo(0,0)}
+      return;
+    }
+    if(!podeMover()||pendente)return;
+    const id=b.dataset.sgmrgSalvar,it=itens.get(id),o=sdiRecords[id];
+    const dia=document.querySelector('[data-sgmrg-dia="'+CSS.escape(id)+'"]')?.value||'';
+    if(!it||!o||['concluida','cancelada'].includes(it.state))return;
+    if(!dia||dia===o.date){reag.msg='Informe uma nova data diferente da atual.';render();return}
+    if(!diaUtil(dia)||dia<hoje()||(settings.start&&dia<settings.start)){
+      reag.msg='Escolha um dia útil atual ou futuro, respeitando o início do serviço.';render();return;
+    }
+    if(!semAprov&&it.review==='aprovado'){
+      reag.msg='Roteiro aprovado. Reabra para ajuste no Kanban antes de alterar.';render();return;
+    }
+    pendente=true;reag.msg='Gravando nova data no PostgreSQL…';render();
+    enviar({type:'SGM_OP_MOVER_DIA',movimento:{
+      workOrderId:id,date:dia,expectedRevision:it.revision,semRoteiro:!it.routeId
+    }});
+  },true);
+
+  // TELA "SEM LOCALIZAÇÃO" — fila de saneamento operacional, não o antigo
+  // demonstrativo estático de OS arquivadas/duplicadas.
+  const tri={q:'',problema:'todas',page:0,os:null,acao:'',mensagem:''};
+  const triMissing = row => {
+    const site=String(row.site||'').trim();
+    const building=String(row.building||'').trim();
+    const team=String(row.team||'').trim();
+    const office=String(row.office||'').trim();
+    return {
+      site:!site||/confirmar|indefinid|não informad|nao informad/i.test(site),
+      building:row.buildingConfirmed!==true||row.territoryReview===true||!building||/confirmar|indefinid|não informad|nao informad|sem local/i.test(building),
+      team:!team||/sem equipe|a definir|confirmar/i.test(team),
+      office:!office||/a definir|não identificad|nao identificad/i.test(office),
+    };
+  };
+  function triView(){
+    const rows=new Map((D.rows||[]).map(row=>[row.id,row]));
+    const abertas=new Map(bancoOS.map(item=>[item.os_id,item]));
+    const criticas=[...abertas.keys()].map(id=>rows.get(id)).filter(Boolean)
+      .map(row=>({row,missing:triMissing(row)}))
+      .filter(x=>Object.values(x.missing).some(Boolean) && !encerradas.has(x.row.id));
+    const numeros={all:criticas.length,site:criticas.filter(x=>x.missing.site).length,
+      building:criticas.filter(x=>x.missing.building).length,
+      team:criticas.filter(x=>x.missing.team).length,
+      office:criticas.filter(x=>x.missing.office).length};
+    const q=canonical(tri.q);
+    const filtradas=criticas.filter(({row,missing})=>
+      (tri.problema==='todas'||missing[tri.problema]) &&
+      (!q||canonical([row.req,row.id,row.site,row.building,row.unit,row.local,
+        row.office,row.team,row.service,row.desc].join(' ')).includes(q)));
+    const n=35,pages=Math.max(1,Math.ceil(filtradas.length/n));
+    tri.page=Math.max(0,Math.min(tri.page,pages-1));
+    const pagina=filtradas.slice(tri.page*n,(tri.page+1)*n);
+    const rotulo={site:'Campus não identificado',building:'Prédio não identificado',
+      team:'Equipe a definir',office:'Oficina a definir'};
+    const marcadores=m=>Object.keys(rotulo).filter(k=>m[k])
+      .map(k=>'<span class="sgmt-tag">'+rotulo[k]+'</span>').join('');
+    return `<style id="sgm-tri-css">
+      #sgm-tri{padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important}
+      #sgm-tri .sgmt-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+      #sgm-tri .sgmt-head h2{font-size:20px;margin:0;color:#183d57}
+      #sgm-tri .sgmt-lead{font-size:13px;color:#536e82;margin:6px 0 14px}
+      #sgm-tri .sgmt-counter{border:1px solid #dbbca4;background:#fff7ed;border-radius:12px;
+        display:inline-flex;gap:14px;align-items:center;padding:12px 18px;margin:0 0 12px}
+      #sgm-tri .sgmt-counter strong{font-size:32px;line-height:1;color:#ac531d}
+      #sgm-tri .sgmt-counter span{font-weight:700;color:#674d3a}
+      #sgm-tri .sgmt-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;
+        background:#fff;border:1px solid #d7e4ed;border-radius:10px;padding:13px;margin:0 0 14px}
+      #sgm-tri .sgmt-filters label{display:grid;gap:5px;font-size:12px;font-weight:700;flex:1 1 230px}
+      #sgm-tri .sgmt-filters input,#sgm-tri .sgmt-filters select{width:100%;min-height:38px}
+      #sgm-tri .sgmt-table-wrap{overflow:auto;max-height:70vh;background:#fff;border:1px solid #dce7ef;border-radius:11px}
+      #sgm-tri table{border-collapse:collapse;width:100%;min-width:850px;font-size:12.5px}
+      #sgm-tri th{position:sticky;top:0;background:#eaf2f8;color:#244760;padding:11px;text-align:left}
+      #sgm-tri td{border-top:1px solid #e7edf2;vertical-align:top;padding:12px}
+      #sgm-tri td small{display:block;color:#647d90;margin-top:4px}
+      #sgm-tri .sgmt-tag{display:inline-block;padding:4px 7px;margin:2px;
+        border-radius:99px;background:#fff1dc;color:#97510e;font-weight:700;font-size:10px}
+      #sgm-tri .sgmt-actions{display:flex;flex-wrap:wrap;gap:6px}
+      #sgm-tri .sgmt-actions button{white-space:nowrap;font-size:12px}
+      #sgm-tri .sgmt-pager{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:12px}
+      #sgm-tri .sgmt-modal{margin:16px 0;padding:18px;border:1px solid #accddd;
+        border-radius:12px;background:#eff8fc}
+      #sgm-tri .sgmt-modal textarea{width:100%;min-height:75px;margin:7px 0 10px}
+      #sgm-tri .sgmt-modal select,#sgm-tri .sgmt-modal input{min-height:38px;margin:6px}
+    </style>
+    <section id="sgm-tri" class="panel">
+      <div class="sgmt-head"><h2>Regularizar OS pendentes</h2></div>
+      <p class="sgmt-lead">Somente OS abertas com campus, prédio, equipe ou oficina sem definição. Corrija os dados para liberar o planejamento e a geração de OT.</p>
+      <div class="sgmt-counter"><strong>${numeros.all}</strong><span>OS aguardando regularização</span></div>
+      <div class="sgmt-filters">
+        <label>Pesquisar OS / local / serviço<input type="search" data-sgmt-search
+          placeholder="Nº OS, prédio, descrição..." value="${h(tri.q)}"></label>
+        <label>Informação pendente<select data-sgmt-filter>
+          ${[['todas','Todas as pendências'],['site','Campus / localidade'],
+          ['building','Prédio / edifício'],['team','Equipe'],['office','Oficina']]
+          .map(([k,label])=>'<option value="'+k+'" '+(tri.problema===k?'selected':'')+'>'+
+          h(label)+' · '+(k==='todas'?numeros.all:numeros[k])+'</option>').join('')}
+        </select></label>
+      </div>
+      <p class="sgmt-lead">${filtradas.length} OS encontradas · Página ${tri.page+1} de ${pages}.</p>
+      ${tri.mensagem?'<p role="status">'+h(tri.mensagem)+'</p>':''}
+      <div class="sgmt-table-wrap"><table><thead><tr>
+        <th>OS</th><th>Localidade / prédio</th><th>Equipe / oficina</th>
+        <th>Serviço e pendências</th><th>Ações</th>
+      </tr></thead><tbody>
+      ${pagina.map(({row,missing})=>`<tr>
+        <td><b>${h(row.req||row.id)}</b><small>${h(row.id)}</small></td>
+        <td>${h(row.site||'Campus não informado')}<small>${h(row.building||row.unit||row.local||'Prédio não informado')}</small></td>
+        <td>${h(row.team||'Equipe a definir')}<small>${h(row.office||'Oficina a definir')}</small></td>
+        <td><b>${h(row.service||'Serviço não informado')}</b>
+          <small>${h(String(row.desc||'').slice(0,220))}</small>
+          ${marcadores(missing)}</td>
+        <td><div class="sgmt-actions">
+          <button class="action" type="button" data-v40-link="${h(row.id)}">Corrigir local</button>
+          <button class="secondary" type="button" data-sgmt-close="${h(row.id)}" ${['Gestor','Supervisor'].includes(papelRotulo)?'':'disabled title="Apenas gestor ou supervisor podem encerrar OS"'}>Concluir / cancelar</button>
+        </div></td>
+      </tr>`).join('')||'<tr><td colspan="5">Nenhuma OS aberta com essa pendência.</td></tr>'}
+      </tbody></table></div>
+      <div class="sgmt-pager">
+        <button class="secondary" type="button" data-sgmt-page="-1" ${tri.page===0?'disabled':''}>Anterior</button>
+        <span>Página ${tri.page+1} de ${pages}</span>
+        <button class="secondary" type="button" data-sgmt-page="1" ${tri.page>=pages-1?'disabled':''}>Próxima</button>
+      </div>
+      ${tri.os ? `<div class="sgmt-modal" aria-label="Encerramento administrativo da OS">
+        <h3>OS ${h(rows.get(tri.os)?.req||tri.os)} — conclusão ou encerramento</h3>
+        <p>Esta ação grava a baixa no PostgreSQL. OS pertencentes a OT aberta devem ser concluídas pela própria OT.</p>
+        <label>Tipo de encerramento<select data-sgmt-tipo>
+          <option value="executada" ${tri.acao==='executada'?'selected':''}>Concluída — serviço realizado</option>
+          <option value="sem_execucao" ${tri.acao==='sem_execucao'?'selected':''}>Sem execução — cancelamento justificado</option>
+        </select></label>
+        <label>Data<input type="date" data-sgmt-dia max="${hoje()}" value="${hoje()}"></label>
+        <label>Justificativa obrigatória<textarea data-sgmt-motivo maxlength="500" placeholder="Registre o motivo (5 a 500 caracteres)."></textarea></label>
+        <div class="sgmt-actions">
+          <button class="action" type="button" data-sgmt-confirm ${pendente?'disabled':''}>Confirmar encerramento</button>
+          <button class="secondary" type="button" data-sgmt-cancel>Voltar</button>
+        </div>
+      </div>` : ''}
+    </section>`;
+  }
+  const triRenderAnterior=render;
+  render=function(...args){
+    const resultado=triRenderAnterior.apply(this,args);
+    if(tab!==6)return resultado;
+    const conteudo=document.getElementById('content');
+    if(conteudo)conteudo.innerHTML=triView();
+    return resultado;
+  };
+  document.addEventListener('input',ev=>{
+    const input=ev.target.closest?.('[data-sgmt-search]');
+    if(!input||tab!==6)return;
+    const inicio=input.selectionStart,fim=input.selectionEnd;
+    tri.q=input.value;tri.page=0;render();
+    const outro=document.querySelector('[data-sgmt-search]');
+    outro?.focus({preventScroll:true});
+    try{outro?.setSelectionRange(inicio,fim)}catch{}
+  },true);
+  document.addEventListener('change',ev=>{
+    if(tab!==6||!ev.target.matches?.('[data-sgmt-filter],[data-sgmt-tipo]'))return;
+    ev.stopImmediatePropagation();
+    if(ev.target.hasAttribute('data-sgmt-filter')){tri.problema=ev.target.value;tri.page=0;render();}
+    else tri.acao=ev.target.value;
+  },true);
+  document.addEventListener('click',async ev=>{
+    if(tab!==6)return;
+    const b=ev.target.closest?.('[data-sgmt-page],[data-sgmt-close],[data-sgmt-cancel],[data-sgmt-confirm]');
+    if(!b)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(b.hasAttribute('data-sgmt-page')){tri.page=Math.max(0,tri.page+Number(b.dataset.sgmtPage));render();return;}
+    if(b.hasAttribute('data-sgmt-cancel')){tri.os=null;render();return;}
+    if(b.hasAttribute('data-sgmt-close')){
+      tri.os=b.dataset.sgmtClose;tri.acao='executada';render();
+      document.querySelector('.sgmt-modal')?.scrollIntoView({block:'nearest'});return;
+    }
+    if(pendente||!['Gestor','Supervisor'].includes(papelRotulo))return;
+    const motivo=document.querySelector('[data-sgmt-motivo]')?.value.trim()||'';
+    const dia=document.querySelector('[data-sgmt-dia]')?.value||'';
+    const tipo=document.querySelector('[data-sgmt-tipo]')?.value||'executada';
+    if(motivo.length<5||motivo.length>500||!dia||dia>hoje()){
+      tri.mensagem='Informe justificativa de 5 a 500 caracteres e data válida.';render();return;
+    }
+    const row=(D.rows||[]).find(r=>r.id===tri.os);
+    if(!await uiConfirm('Encerrar a OS '+(row?.req||tri.os)+' como '+(tipo==='executada'?'concluída':'sem execução')+'?'))return;
+    pendente=true;tri.mensagem='Gravando no PostgreSQL…';
+    enviar({type:'SGM_OP_ENCERRAR_OS',osId:tri.os,tipo,motivo,dia});
+    tri.os=null;render();
+  },true);
 
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
@@ -3137,10 +4275,18 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (m.type === 'SGM_OP_RONDA_DADOS') { receberRonda(m); return; }
     if (m.type === 'SGM_OP_IR_ADMIN' && ehGestor() && (m.secao === 'acessos' || m.secao === 'areas')) {
       adm.secao = m.secao; adm.msg = ''; adm.senha = null; if (!adm[m.secao]) adm.pedido[m.secao] = false;
-      tab = 19; render(); window.scrollTo(0, 0); return;
+      tab = m.secao === 'areas' ? 31 : 19; render(); window.scrollTo(0, 0); return;
     }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'concluir') { receberConcluir(m); return; }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'encerrar') { receberEncerrar(m); return; }
+    if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'reabrir-finalizada') {
+      exOs.ocupado=false;
+      exOs.msg=String(m.mensagem||'Operação processada.');
+      if(m.ok){exOs.reabrir=null;exOs.motivo='';}
+      if(tab===26)render();
+      if(typeof v53Toast==='function')v53Toast(exOs.msg,m.ok?{type:'success'}:{});
+      return;
+    }
     if (m.type === 'SGM_OP_LOCAL_RESULTADO') { receberLocal(m); return; }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'lote') {
       lotePendente = null;

@@ -37,8 +37,8 @@ test('V55.66: horizonte avança automaticamente na semana seguinte', () => {
 
 test('V55.66: geração de OT continua expressamente condicionada à confirmação do gestor', () => {
   assert.match(bridge, /sgmPlanoSemanas = 2/);
-  assert.match(bridge, /Horizonte móvel automático/);
-  assert.match(bridge, /data-sgm-plano-automatico/);
+  assert.match(bridge, /Horizonte operacional padrão de duas semanas/);
+  assert.match(bridge, /data-sgmb-gerar/);
   assert.match(bridge, /Nenhum pedido de criação de OT é disparado automaticamente/);
   // V55.75: a geração foi transferida do Kanban para Banco de OS.
   assert.match(bridge, /function bancoView\(\)/);

@@ -7,7 +7,7 @@ import { documentoV55, rolesV55 } from './sgm_v55_boot.mjs';
 import { estiloInterfaceV55 } from './sgm_estilo_v55.mjs';
 import { consultarParametros, definirInicioServico } from './sgm_parametros.mjs';
 import { injetarPonteOperacao } from './sgm_operacao_ponte.mjs';
-import { carregarOperacao, concluirOts, encerrarOsFicha, reabrirOsFicha, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
+import { carregarOperacao, vincularOsOtExistente, concluirOts, encerrarOsFicha, reabrirOsFicha, reabrirFinalizada, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
 import { conectarBotaoLoteOriginalV557 } from './sgm_estados_operacionais_v557.mjs';
 import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
 import { situacaoAcesso, precisaTrocarSenha } from './sgm_acesso.mjs';
@@ -102,7 +102,11 @@ async function recarregar(tipo = 'SGM_OP_PROGRAMACAO_ATUALIZADA') {
 function resumo() {
   const p = sessao?.pacote;
   if (!p) return '';
-  return `${p.programacao.otTotal} OT em ${p.programacao.rotaTotal} roteiros · ${p.semRoteiro.length} OT a programar`;
+  const g=p.resultadosGlobais;
+  const ot=Number.isInteger(g?.ot_total)?g.ot_total:p.programacao.otTotal;
+  const rotas=Number.isInteger(g?.route_total)?g.route_total:p.programacao.rotaTotal;
+  const semRoteiro=Number.isInteger(g?.sem_roteiro_total)?g.sem_roteiro_total:p.semRoteiro.length;
+  return `${ot} OT em ${rotas} roteiros · ${semRoteiro} OT a programar`;
 }
 
 async function executar(rotulo, acao, alvo = 'kanban') {
@@ -167,9 +171,9 @@ function abrirLinkExterno(url) {
   avisar(`O navegador bloqueou a aba do ${d.nome}. Permita pop-ups para este site e clique de novo.`, true);
 }
 
-const GRAVACOES = { SGM_OP_GERAR_SEMANA: 'programacao-semana', SGM_OP_APROVAR_SEMANA: 'aprovacao-semana', SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban',
+const GRAVACOES = { SGM_OP_GERAR_SEMANA: 'programacao-semana', SGM_OP_APROVAR_SEMANA: 'aprovacao-semana', SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban', SGM_OP_VINCULAR_OT: 'kanban',
   SGM_OP_LOTE_OS: 'lote', SGM_OP_TRANSICAO: 'transicao', SGM_OP_CONCLUIR_OTS: 'concluir',
-  SGM_OP_ENCERRAR_OS: 'encerrar', SGM_OP_REABRIR_OS: 'encerrar' };
+  SGM_OP_ENCERRAR_OS: 'encerrar', SGM_OP_REABRIR_OS: 'encerrar', SGM_OP_REABRIR_FINALIZADA: 'reabrir-finalizada' };
 // V55.62 — o iframe isolado não consegue sobrepor o cabeçalho do host.
 // O host ativa o modo imersivo somente após receber mensagem autenticada
 // da sessão/iframe/canal já verificados na rotina abaixo.
@@ -212,8 +216,10 @@ window.addEventListener('message', ev => {
     const segunda = typeof m.segunda === 'string' ? m.segunda : '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(segunda) ||
         !['', 'Equipe 1', 'Equipe 2'].includes(m.equipe) ||
-        typeof m.oficina !== 'string' || m.oficina.length > 100) return;
-    relatorio.abrirSelecionado({ segunda, equipe: m.equipe, oficina: m.oficina });
+        typeof m.oficina !== 'string' || m.oficina.length > 100 ||
+        (m.localidade != null && (typeof m.localidade !== 'string' || m.localidade.length > 160))) return;
+    relatorio.abrirSelecionado({ segunda, equipe: m.equipe, oficina: m.oficina,
+      localidade: m.localidade || '' });
     return;
   }
   if (m.type === 'SGM_OP_APROVAR_SEMANA') {
@@ -329,6 +335,14 @@ window.addEventListener('message', ev => {
       const r = await encerrarOsFicha(client, s.campaignId, m, hojeISO());
       return `OS encerrada (${r.tipo === 'executada' ? 'feita fora da programação' : 'sem execução'}). Ela saiu do passivo.`;
     }, 'encerrar');
+  } else if (m.type === 'SGM_OP_REABRIR_FINALIZADA') {
+    void executar('Reabrindo no banco com auditoria…', async () => {
+      if(s.role!=='gestor'||s.verComo)throw Error('Apenas o Gestor pode reabrir OS/OT finalizada.');
+      const resultado=await reabrirFinalizada(client,s.campaignId,m);
+      return resultado.changed ? (resultado.entity==='OT'
+        ? 'OT reaberta; '+resultado.os_reabertas+' OS restituídas à programação.'
+        : 'OS reaberta; OT disponível para reprogramação.') : 'Operação já registrada, sem duplicidade.';
+    },'reabrir-finalizada');
   } else if (m.type === 'SGM_OP_REABRIR_OS') {
     void executar('Reabrindo a OS no banco…', async () => {
       await reabrirOsFicha(client, s.campaignId, m);
@@ -354,9 +368,20 @@ window.addEventListener('message', ev => {
             p.expectedRevision < 1 || typeof p.workOrderId !== 'string') ||
           new Set(existentes.map(x=>x.workOrderId)).size !== existentes.length)
         throw Error('Datas ou identificadores inconsistentes na programação semanal.');
-      if (existentes.some(p=>!s.pacote.semRoteiro.some(ot=>ot.work_order_id===p.workOrderId &&
-          ot.revision===p.expectedRevision))) {
-        throw Error('Uma OT já foi programada ou modificada. Atualize o Kanban antes de gerar a semana.');
+      // OTs com roteiro passado continuam elegíveis para reprogramação:
+      // somente roteiro FUTURO ou revisão desatualizada impede inclusão.
+      const dataHoje=hojeISO();
+      const roteiros=(s.pacote.programacao?.kanban || []);
+      const jaProgramadasFuturo=new Set(roteiros
+        .filter(rota=>rota.dia>=dataHoje)
+        .flatMap(rota=>(rota.ot||[]).map(ot=>ot.work_order_id)));
+      const versoesExistentes=new Map([
+        ...s.pacote.semRoteiro.map(ot=>[ot.work_order_id,ot.revision]),
+        ...roteiros.flatMap(rota=>(rota.ot||[]).map(ot=>[ot.work_order_id,ot.revision]))
+      ]);
+      if (existentes.some(p=>jaProgramadasFuturo.has(p.workOrderId) ||
+          versoesExistentes.get(p.workOrderId)!==p.expectedRevision)) {
+        throw Error('OT com programação futura ou revisão desatualizada. Atualize o Kanban antes de gerar a semana.');
       }
       // A validação definitiva de permissões, estado das OS e concorrência ocorre nas RPC do PostgreSQL.
       // O lote de novas OT é atômico na RPC existente; movimentações de OT existentes são individuais.
@@ -376,8 +401,16 @@ window.addEventListener('message', ev => {
         throw error;
       }
       return 'Programação da semana registrada: '+criadas+' novas OT e '+movidas+
-        ' OT existentes. Confira no Kanban e aprove a semana no Calendário.';
+        ' OT existentes. Confira no Kanban e no Calendário; a impressão utiliza as datas oficiais.';
     }, 'programacao-semana');
+  } else if (m.type === 'SGM_OP_VINCULAR_OT') {
+    void executar('Vinculando OS à OT existente no banco…', async () => {
+      if (s.role !== 'gestor') throw Error('Somente o Gestor pode vincular OS a uma OT.');
+      const r = await vincularOsOtExistente(client,s.campaignId,{
+        workOrderId:m.workOrderId,osIds:m.osIds,expectedRevision:m.expectedRevision,
+      });
+      return r.linked+' OS vinculada(s) à OT existente. Nenhuma nova OT foi criada. Consulte o Banco de OS e o Kanban.';
+    },'kanban');
   } else if (m.type === 'SGM_OP_GERAR_OT') {
     void executar('Gravando as OT no banco…', async () => {
       if (s.role !== 'gestor') throw Error('Somente o gestor gera OT.');
