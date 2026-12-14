@@ -785,10 +785,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       `<label class="sgma-campo">Equipe <select data-sgmc-f="equipe">${opc(todas.map(x => x.equipe), cot.equipe, 'Todas')}</select></label>` +
       `<label class="sgma-campo">Oficina <select data-sgmc-f="oficina">${opc(todas.map(x => x.oficina), cot.oficina, 'Todas')}</select></label>` +
       `<button type="button" class="secondary" data-sgmc-todas>${pagina.filter(x=>x.apta).length && pagina.filter(x=>x.apta).every(x=>cot.sel.has(x.id)) ? 'Desmarcar aptas nesta página' : 'Marcar aptas nesta página'} (${pagina.filter(x=>x.apta).length})</button></div>`;
-    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th></th><th>Dia</th><th>Equipe · oficina</th><th>Local</th><th>OS abertas</th></tr></thead><tbody>` +
-      (pagina.length ? pagina.map(x => `<tr><td><input type="checkbox" data-sgmc-ot="${h(x.id)}" aria-label="Concluir ${h(x.local)}" ${x.apta?'':'disabled'} ${cot.sel.has(x.id) ? 'checked' : ''}></td><td>${h(dataBrCurta(x.dia))}</td>` +
-        `<td>${h(x.equipe)} · ${h(x.oficina)}</td><td><b>${h(x.local)}</b><small>${h(x.titulo)}</small></td><td>${x.abertas} de ${x.total}<small>${h(x.situacao)} ${x.apta?'· apta à conclusão':'· somente consulta'}</small></td></tr>`).join('')
-        : `<tr><td colspan="5"><small>Nenhuma OT aberta com esses filtros.</small></td></tr>`) + `</tbody></table></div>`;
+    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th></th><th>OT</th><th>Dia</th><th>Equipe · oficina</th><th>Campus / local</th><th>Situação</th><th>OS abertas</th></tr></thead><tbody>` +
+      (pagina.length ? pagina.map(x => `<tr><td><input type="checkbox" data-sgmc-ot="${h(x.id)}" aria-label="Concluir ${h(x.local)}" ${x.apta?'':'disabled'} ${cot.sel.has(x.id) ? 'checked' : ''}></td><td><b>${h(x.numero)}</b></td><td>${h(dataBrCurta(x.dia))}</td>` +
+        `<td>${h(x.equipe)} · ${h(x.oficina)}</td><td><b>${h(x.local)}</b><small>${h(x.site||'Campus a confirmar')}</small></td><td>${h(x.situacao)}<small>${h(x.titulo)}</small></td><td>${x.abertas} de ${x.total}<small>${x.apta?'Apta à conclusão':'Somente consulta'}</small></td></tr>`).join('')
+        : `<tr><td colspan="7"><small>Nenhuma OT encontrada com esses filtros.</small></td></tr>`) + `</tbody></table></div>`;
     html += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0"><span>${vis.length} OT encontradas · Página ${cot.page+1} de ${pages}</span><div><button class="secondary" type="button" data-sgmc-page="-1" ${cot.page===0?'disabled':''}>Anterior</button> <button class="secondary" type="button" data-sgmc-page="1" ${cot.page>=pages-1?'disabled':''}>Próxima</button></div></div>`;
     html += `<div class="sgma-filtros" style="margin-top:12px"><label class="sgma-campo">Data da conclusão <input type="date" data-sgmc-data value="${h(data)}" max="${h(hoje())}"></label>` +
       `<label class="sgma-campo">Responsável / frente (opcional) <input type="text" maxlength="200" data-sgmc-resp value="${h(cot.resp)}" placeholder="Nome de quem executou"></label>` +
@@ -815,6 +815,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (!cot.pagina) return;
     const content = document.getElementById('content');
     if (content) content.innerHTML = viewConcluirOT();
+    const faixa=document.querySelector('.executive-strip');
+    if(faixa){
+      faixa.classList.add('sgm-vg-title');
+      const titulo=faixa.querySelector('.executive-strip-heading h2');
+      if(titulo)titulo.textContent='Finalizar OT';
+      const eyebrow=faixa.querySelector('.eyebrow-dark');
+      if(eyebrow)eyebrow.textContent='SEINFRA · EXECUÇÃO DA MANUTENÇÃO';
+    }
   }
   try {
     const renderAnterior = render;
@@ -844,9 +852,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     if ('sgmcPage' in d) { cot.page=Math.max(0,cot.page+Number(d.sgmcPage));render();return; }
     if ('sgmcCancelar' in d) { cot.confirmar = false; render(); return; }
-    if ('sgmcConcluir' in d) { if (cot.sel.size) { cot.confirmar = true; render(); } return; }
+    if ('sgmcConcluir' in d) {
+      if(cot.sel.size && [...cot.sel].every(id=>otsParaConcluir().some(ot=>ot.id===id&&ot.apta))){
+        cot.confirmar=true;render();
+      }
+      return;
+    }
     if ('sgmcConfirmar' in d) {
-      if (cot.ocupado || !cot.sel.size) return;
+      if (cot.ocupado || !cot.sel.size || ![...cot.sel].every(id=>otsParaConcluir().some(ot=>ot.id===id&&ot.apta))) return;
       const data = cot.data || hoje();
       if (data > hoje()) { marcarConcluir('A data da conclusão não pode ser futura.', true); return; }
       cot.ocupado = true; alvo.disabled = true; marcarConcluir('Concluindo as OT no banco…');
