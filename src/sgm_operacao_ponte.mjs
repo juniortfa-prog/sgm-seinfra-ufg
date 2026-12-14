@@ -1110,7 +1110,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
 
   // V55.69 — Semanal OT é somente leitura e reflete os roteiros registrados.
-  let semanalInicio = '', semanalEquipe = '', semanalOficina = '';
+  let semanalInicio = '', semanalEquipe = '', semanalOficina = '', semanalLocalidade = '';
   const inicioDaSemana = dia => {
     const d = new Date(dia + 'T12:00:00Z');
     if (!Number.isFinite(d.getTime())) return '';
@@ -1216,20 +1216,37 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (!semanas.includes(semanalInicio)) semanalInicio = bancoInicioSemanaOperacional();
     const todas = (v42State.routes || []).filter(r=>r.date >= semanalInicio && r.date <= deslocarDia(semanalInicio,4));
     const oficinas = [...new Set([...(v42State.routes || []).map(r => r.office),...previsoesCompartilhadas(Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i))).map(p=>p.office)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
-    const filtradas = todas.filter(r=>(!semanalEquipe || r.team===semanalEquipe) && (!semanalOficina || r.office===semanalOficina));
+    const campusOT = otId => {
+      const ot=sdiRecords[otId];
+      if(!ot)return '';
+      return ot.site || (ot.rows||[]).map(id=>D.rows.find(row=>row.id===id)?.site).find(Boolean) || '';
+    };
+    const campusProposta = p => (p.osIds||[]).map(id=>D.rows.find(row=>row.id===id)?.site).find(Boolean) || '';
+    const localidades = [...new Set([
+      ...Object.values(sdiRecords).map(o=>o.site),
+      ...(D.rows||[]).map(row=>row.site),
+    ].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    const localOpts = ['',...localidades].map(x=>'<option value="'+esc(x)+'" '+(x===semanalLocalidade?'selected':'')+'>'+(x?esc(x):'Todos os campi / localidades')+'</option>').join('');
+    const filtradas = todas.filter(r=>(!semanalEquipe || r.team===semanalEquipe) &&
+      (!semanalOficina || r.office===semanalOficina) &&
+      (!semanalLocalidade || (r.items||[]).some(item=>campusOT(item.otId)===semanalLocalidade)));
     const dias = Array.from({length:5},(_,i)=>deslocarDia(semanalInicio,i));
     const nomes = ['Segunda','Terça','Quarta','Quinta','Sexta'];
-    const previstas = previsoesCompartilhadas(dias).filter(p=>(!semanalEquipe||p.team===semanalEquipe)&&(!semanalOficina||p.office===semanalOficina));
+    const previstas = previsoesCompartilhadas(dias).filter(p=>(!semanalEquipe||p.team===semanalEquipe)&&
+      (!semanalOficina||p.office===semanalOficina)&&(!semanalLocalidade||campusProposta(p)===semanalLocalidade));
     const otAtivas = r => (r.items||[]).filter(x => itens.has(x.otId) && itens.get(x.otId).state !== 'cancelada');
-    const rotasOficiais = filtradas.filter(r=>otAtivas(r).length>0);
+    const rotasOficiais = filtradas.filter(r=>otAtivas(r).some(it=>
+      !semanalLocalidade || campusOT(it.otId)===semanalLocalidade));
     const imprimirLiberado = rotasOficiais.length>0 && (semAprov || rotasOficiais.every(r=>r.review==='Aprovado'));
-    const roteirosPendentes = filtradas.filter(r=>r.review!=='Aprovado').length;
+    const roteirosPendentes = rotasOficiais.filter(r=>r.review!=='Aprovado').length;
     const opcoes = semanas.map(x=>'<option value="'+esc(x)+'" '+(x===semanalInicio?'selected':'')+'>'+esc(dt(x))+' a '+esc(dt(deslocarDia(x,4)))+'</option>').join('');
     const equipeOpts = ['', 'Equipe 1','Equipe 2'].map(x=>'<option value="'+esc(x)+'" '+(x===semanalEquipe?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
     const oficinaOpts = ['',...oficinas].map(x=>'<option value="'+esc(x)+'" '+(x===semanalOficina?'selected':'')+'>'+(x?esc(x):'Todas')+'</option>').join('');
     const diasHTML = dias.map((dia,i)=>{
       const rotas = filtradas.filter(r=>r.date===dia);
-      const cartoes = rotas.flatMap(r=>(r.items || []).filter(it=>itens.get(it.otId)?.state!=='cancelada').map(it=>{
+      const cartoes = rotas.flatMap(r=>(r.items || [])
+        .filter(it=>itens.get(it.otId)?.state!=='cancelada' &&
+          (!semanalLocalidade || campusOT(it.otId)===semanalLocalidade)).map(it=>{
         const ot = sdiRecords[it.otId]; if(!ot) return '';
         const os = (ot.rows || []).map(id=>D.rows.find(x=>x.id===id)).filter(Boolean);
         const osHtml = os.map(x=>'<li>OS '+esc(x.req || x.id)+' · '+esc(x.service || x.desc || 'Serviço')+'</li>').join('');
@@ -1250,12 +1267,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       return '<section class="sgm-semanal-dia"><header><b>'+nomes[i]+'</b><small>'+esc(dt(dia))+' · '+cartoes.filter(Boolean).length+' OT em roteiro · '+previstas.filter(p=>p.dia===dia).length+' propostas</small></header>'+
         (cartoes.filter(Boolean).join('')+sugestoes || '<p class="sub">Sem serviços previstos.</p>')+'</section>';
     }).join('');
-    const nOT = new Set(rotasOficiais.flatMap(r=>otAtivas(r).map(x=>x.otId))).size;
-    const nAprovadas = filtradas.filter(r=>r.review==='Aprovado').length;
+    const nOT = new Set(rotasOficiais.flatMap(r=>otAtivas(r)
+      .filter(it=>!semanalLocalidade || campusOT(it.otId)===semanalLocalidade)
+      .map(x=>x.otId))).size;
+    const nAprovadas = rotasOficiais.filter(r=>r.review==='Aprovado').length;
     return '<section id="sgm-semanal-ot" class="panel" aria-label="Semanal OT, consulta de programação">'+
       '<div class="row space"><div><h2>Semanal OT</h2><p class="sub">Programação e propostas do mesmo planejamento do Calendário. Alterações somente no Kanban.</p></div><button type="button" class="action" data-sgm-semanal-pdf '+(!imprimirLiberado?'disabled title="Conclua a programação no Kanban e aprove todos os roteiros da seleção no Calendário"':'')+'>Gerar PDF</button></div>'+
-      '<div class="sgm-semanal-filtros"><label>Semana<select data-sgm-semanal-semana>'+opcoes+'</select></label><label>Equipe<select data-sgm-semanal-equipe>'+equipeOpts+'</select></label><label>Oficina<select data-sgm-semanal-oficina>'+oficinaOpts+'</select></label></div>'+
-      '<p class="sub">'+nOT+' OT em roteiros · '+filtradas.length+' roteiros · '+(semAprov ? 'aprovação dispensada · ' : nAprovadas+' aprovados · '+roteirosPendentes+' aguardando aprovação · ')+previstas.length+' propostas sem roteiro. Impressão inclui apenas as OT efetivamente programadas, sem previsões. Sem edição nesta página.</p>'+
+      '<div class="sgm-semanal-filtros"><label>Semana<select data-sgm-semanal-semana>'+opcoes+'</select></label><label>Equipe<select data-sgm-semanal-equipe>'+equipeOpts+'</select></label><label>Oficina<select data-sgm-semanal-oficina>'+oficinaOpts+'</select></label><label>Campus / localidade<select data-sgm-semanal-localidade>'+localOpts+'</select></label></div>'+
+      '<p class="sub">'+nOT+' OT em roteiros · '+rotasOficiais.length+' roteiros · '+(semAprov ? 'aprovação dispensada · ' : nAprovadas+' aprovados · '+roteirosPendentes+' aguardando aprovação · ')+previstas.length+' propostas sem roteiro. Impressão inclui apenas as OT efetivamente programadas, sem previsões. Sem edição nesta página.</p>'+
       '<div class="sgm-semanal-grade">'+diasHTML+'</div>'+
       '<p class="sub">'+previstas.length+' proposta(s) ainda sem roteiro · '+(imprimirLiberado?'Relatório liberado com as OT oficialmente programadas. Propostas não gravadas e OT canceladas não serão impressas.':'A impressão exige OT programadas e, quando aplicável, roteiros aprovados. Faça alterações no Kanban.')+'</p></section>';
   }
@@ -1485,6 +1504,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (e.dataset.sgmSemanalSemana !== undefined) semanalInicio=e.value;
     else if (e.dataset.sgmSemanalEquipe !== undefined) semanalEquipe=e.value;
     else if (e.dataset.sgmSemanalOficina !== undefined) semanalOficina=e.value;
+    else if (e.dataset.sgmSemanalLocalidade !== undefined) semanalLocalidade=e.value;
     else return;
     const painel = document.getElementById('sgm-semanal-ot');
     if (painel) painel.outerHTML=conteudoSemanal();
@@ -1493,7 +1513,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const e=ev.target.closest?.('button');if(!e)return;
     if (e.dataset.sgmSemanalPdf !== undefined && tab===9){
       ev.preventDefault();ev.stopImmediatePropagation();
-      enviar({type:'SGM_OP_RELATORIO_SEMANAL',segunda:semanalInicio,equipe:semanalEquipe,oficina:semanalOficina});
+      enviar({type:'SGM_OP_RELATORIO_SEMANAL',segunda:semanalInicio,equipe:semanalEquipe,oficina:semanalOficina,localidade:semanalLocalidade});
       return;
     }
     if(e.dataset.sgmAprovarSemana && tab===12){
