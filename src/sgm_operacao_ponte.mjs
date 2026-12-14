@@ -2088,9 +2088,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       if (ehGestor()) html += '<label>Motivo da reabertura <input type="text" maxlength="500" data-sgme-motivo placeholder="Ex.: encerrada por engano"></label><button type="button" class="secondary" data-sgme-reabrir>Reabrir OS</button>';
     } else if (estados.get(r.id)?.os_state === 'concluida') {
       html += '<p>Esta OS já foi concluída pela OT.</p>';
-    } else if (ot) {
+    } else if (typeof tab !== 'undefined' && tab !== 25) {
+      // V55.86: encerrar só em Execução → Finalizar OS, para não haver dois caminhos.
+      html += '<p>Para encerrar esta OS, use <b>Execução → Finalizar OS</b>.</p>';
+    } else if (ot && !pode) {
       html += `<p>Esta OS está numa OT aberta (${h(ot.building || ot.title || '')}). Conclua pela página <b>Execução → Concluir OT</b> ou dentro da OT.</p>`;
     } else if (pode) {
+      // V55.84: OS em OT aberta também pode ser encerrada aqui; ela sai da OT (OT vazia é cancelada).
+      if (ot) html += `<p class="sgm-encerrar-ot">Esta OS está na OT <b>${h(ot.building || ot.title || '')}</b>. Ao encerrar, ela <b>sai da OT</b>; se a OT ficar sem nenhuma OS, a OT é cancelada.</p>`;
       html += '<p>Use para OS que não será feita (dados confusos, duplicada, já resolvida, fora do escopo) ou que já foi feita fora da programação. Fica registrado com o seu nome; o gestor pode reabrir.</p>' +
         '<label>Situação <select data-sgme-tipo><option value="sem_execucao">Não será feita</option><option value="executada">Já foi feita</option></select></label>' +
         `<label>Data <input type="date" data-sgme-dia value="${hoje()}" max="${hoje()}"></label>` +
@@ -2121,7 +2126,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if ('sgmeEncerrar' in b.dataset) {
       const tipo = caixa.querySelector('[data-sgme-tipo]')?.value || 'sem_execucao', dia = caixa.querySelector('[data-sgme-dia]')?.value || hoje();
       if (dia > hoje()) { if (msg) msg.textContent = 'A data não pode ser futura.'; return; }
-      if (!await uiConfirm(`Encerrar a OS ${row?.req || osId}? Ela sai do passivo e da programação.`)) return;
+      const naOt = otAbertaDa(osId);
+      if (!await uiConfirm(`Encerrar a OS ${row?.req || osId}? Ela sai do passivo e da programação` + (naOt ? ` e da OT ${naOt.building || naOt.title || ''}.` : '.'))) return;
       encerrarPendente = true; b.disabled = true; if (msg) msg.textContent = 'Gravando no banco…';
       enviar({ type: 'SGM_OP_ENCERRAR_OS', osId, tipo, motivo, dia });
     } else {
@@ -3402,7 +3408,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   // V55.79 — Execução: consulta objetiva das OS por situação.
   // Operações de encerramento continuam usando a ficha e as RPC já auditadas.
-  const exOs = { q:'', status:'aberta', office:'', team:'', site:'', page:0, finalPage:0, finalQ:'', finalTipo:'todos', reabrir:null, motivo:'', ocupado:false, msg:'' };
+  const exOs = { q:'', status:'aberta', office:'', team:'', site:'', page:0, finalPage:0, finalQ:'', finalTipo:'todos', finalStatus:'', finalTeam:'', finalOffice:'', finalSite:'', finalDe:'', finalAte:'', reabrir:null, motivo:'', ocupado:false, msg:'' };
   let exAbertasCache = { lista:null, ids:new Set() };
   const exEstadoOS = row => {
     if (exAbertasCache.lista !== bancoOS) exAbertasCache = {
@@ -3446,7 +3452,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       @media(max-width:720px){#sgmExecOs .sgmex-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
       @media(max-width:480px){#sgmExecOs .sgmex-filters{grid-template-columns:1fr}}
     </style><section id="sgmExecOs" class="panel">
-      <p class="sub">Localize a OS, abra a ficha e registre a execução ou o encerramento. OS vinculada a OT aberta deve ser concluída pelo fluxo da OT.</p>
+      <p class="sub">Localize a OS, abra a ficha e encerre por lá. OS que está numa OT aberta também pode ser encerrada: ela sai da OT.</p>
       <div class="sgmex-filters">
         <label>Pesquisa <input data-sgex-filter="q" type="search" value="${h(exOs.q)}" placeholder="Nº da OS, serviço ou prédio"></label>
         <label>Situação <select data-sgex-filter="status">
@@ -3470,20 +3476,31 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
   function exFinalizadasView() {
     const q=canonical(exOs.finalQ);
+    // V55.86: mais filtros (situação, campus, equipe, oficina e período do encerramento).
+    const diaOS=id=>String(encerradas.get(id)?.dia||estados.get(id)?.last_work_day||(typeof execution==='object'?execution[id]?.date:'')||'').slice(0,10);
     const oss=exRows().filter(row=>exEstadoOS(row)!=='aberta').map(row=>({
-      tipo:'OS',id:row.id,num:row.req||row.id,local:row.building||row.local||'—',situacao:exEstadoOS(row),otId:Object.values(sdiRecords).find(o=>(o.rows||[]).includes(row.id))?.id||''
+      tipo:'OS',id:row.id,num:row.req||row.id,local:row.building||row.local||'—',situacao:exEstadoOS(row),otId:Object.values(sdiRecords).find(o=>(o.rows||[]).includes(row.id))?.id||'',
+      team:row.team||'',office:row.office||'',site:row.site||'',dia:diaOS(row.id)
     }));
     const ots=Object.values(sdiRecords).filter(o=>['concluida','cancelada'].includes(itens.get(o.id)?.state)).map(o=>({
-      tipo:'OT',id:o.id,num:curto('OT',o.id),local:o.building||'—',situacao:itens.get(o.id)?.state||'—',otId:o.id,temOs:Boolean((o.rows||[]).length)
+      tipo:'OT',id:o.id,num:curto('OT',o.id),local:o.building||'—',situacao:itens.get(o.id)?.state||'—',otId:o.id,temOs:Boolean((o.rows||[]).length),
+      team:o.team||'',office:o.office||'',site:o.site||'',dia:String(o.finalizedAt||o.validatedAt||o.date||'').slice(0,10)
     }));
-    const all=[...oss,...ots].filter(x=>(exOs.finalTipo==='todos'||exOs.finalTipo===x.tipo) &&
-      (!q||canonical([x.num,x.local,x.situacao].join(' ')).includes(q)));
+    const base=[...oss,...ots];
+    const all=base.filter(x=>(exOs.finalTipo==='todos'||exOs.finalTipo===x.tipo) &&
+      (!exOs.finalStatus||x.situacao===exOs.finalStatus) && (!exOs.finalTeam||x.team===exOs.finalTeam) &&
+      (!exOs.finalOffice||x.office===exOs.finalOffice) && (!exOs.finalSite||x.site===exOs.finalSite) &&
+      (!exOs.finalDe||(x.dia&&x.dia>=exOs.finalDe)) && (!exOs.finalAte||(x.dia&&x.dia<=exOs.finalAte)) &&
+      (!q||canonical([x.num,x.local,x.situacao,x.team,x.office,x.site].join(' ')).includes(q)));
+    const optsF=(arr,v,label)=>'<option value="">'+label+'</option>'+
+      [...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(x=>'<option value="'+h(x)+'" '+(x===v?'selected':'')+'>'+h(x)+'</option>').join('');
+    const dataBR=d=>d?d.split('-').reverse().join('/'):'—';
     const page=exPaginacao(all,exOs.finalPage);
     return `<style id="sgm-finalizadas-style">
       #sgmFinalizadas{padding:0!important;border:none!important;box-shadow:none!important;background:transparent!important}
       #sgmFinalizadas .sgmf-intro{font-size:13px;color:#5c7385;margin:0 0 12px}
       #sgmFinalizadas .sgmf-filtros{display:flex;flex-wrap:wrap;gap:12px;background:#fff;border:1px solid #d9e6ef;border-radius:12px;padding:14px;margin:0 0 12px}
-      #sgmFinalizadas .sgmf-filtros label{flex:1 1 220px;display:grid;gap:5px;font-size:12px;font-weight:700;color:#35566e}
+      #sgmFinalizadas .sgmf-filtros label{flex:1 1 170px;display:grid;gap:5px;font-size:12px;font-weight:700;color:#35566e}
       #sgmFinalizadas .sgmf-filtros input,#sgmFinalizadas .sgmf-filtros select{width:100%;min-height:38px}
       #sgmFinalizadas .sgmf-resumo{font-weight:750;color:#1a4765;margin:10px 0}
       #sgmFinalizadas .sgmf-tablewrap{overflow:auto;background:#fff;border:1px solid #dce6ef;border-radius:11px}
@@ -3499,6 +3516,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <div class="sgmf-filtros">
         <label>Pesquisar OS, OT ou local <input type="search" data-sgex-final="q" value="${h(exOs.finalQ)}" placeholder="Número ou local"></label>
         <label>Tipo <select data-sgex-final="tipo"><option value="todos">OS e OT</option><option value="OS" ${exOs.finalTipo==='OS'?'selected':''}>OS</option><option value="OT" ${exOs.finalTipo==='OT'?'selected':''}>OT</option></select></label>
+        <label>Situação <select data-sgex-final="finalStatus">${[['','Todas'],['concluida','Concluídas'],['cancelada','Canceladas']].map(([v,t])=>`<option value="${v}" ${exOs.finalStatus===v?'selected':''}>${t}</option>`).join('')}</select></label>
+        <label>Campus / localidade <select data-sgex-final="finalSite">${optsF(base.map(x=>x.site),exOs.finalSite,'Todos os campi')}</select></label>
+        <label>Equipe <select data-sgex-final="finalTeam">${optsF(base.map(x=>x.team),exOs.finalTeam,'Todas')}</select></label>
+        <label>Oficina <select data-sgex-final="finalOffice">${optsF(base.map(x=>x.office),exOs.finalOffice,'Todas')}</select></label>
+        <label>Encerrada de <input type="date" data-sgex-final="finalDe" value="${h(exOs.finalDe)}"></label>
+        <label>até <input type="date" data-sgex-final="finalAte" value="${h(exOs.finalAte)}"></label>
+        <label style="flex:0 0 auto;align-self:end"><button type="button" class="secondary" data-sgex-final-limpar>Limpar filtros</button></label>
       </div><div class="sgmf-resumo">${all.length} registros encontrados</div>
       <p class="sgma-msg" role="status">${h(exOs.msg)}</p>
       ${exOs.reabrir ? `<div style="padding:12px;border:1px solid #c4d9e5;background:#f1f8fb;border-radius:8px;margin:8px 0">
@@ -3508,10 +3532,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         <button type="button" class="action" data-sgex-confirmar ${exOs.ocupado?'disabled':''}>Confirmar reabertura</button>
         <button type="button" class="secondary" data-sgex-cancelar>Cancelar</button>
       </div>` : ''}
-      <div class="sgmf-tablewrap"><table class="sgma-tabela" style="width:100%"><thead><tr><th>Tipo</th><th>Identificação</th><th>Local</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
-        ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${h(x.num)}</td><td>${h(x.local)}</td><td>${h(x.situacao)}</td>
+      <div class="sgmf-tablewrap"><table class="sgma-tabela" style="width:100%"><thead><tr><th>Tipo</th><th>Identificação</th><th>Local</th><th>Equipe / oficina</th><th>Data</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
+        ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${h(x.num)}</td><td>${h(x.local)}<small style="display:block;color:#6a7f8e">${h(x.site||'')}</small></td><td>${h(x.team||'—')} · ${h(x.office||'—')}</td><td>${h(dataBR(x.dia))}</td><td>${h(x.situacao)}</td>
           <td>${x.tipo==='OS'?'<button type="button" class="secondary" data-sgex-open="'+h(x.id)+'">Abrir ficha</button>':''}
-          ${ehGestor() && (x.tipo==='OT'?x.temOs:(x.otId&&x.situacao==='concluida'))?'<button type="button" class="secondary" data-sgex-reabrir="'+h(x.tipo+'|'+x.id)+'">Reabrir</button>':x.tipo==='OT'?'<small>'+(x.temOs?'Consulta':'OT sem OS vinculada')+'</small>':''}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro encontrado.</td></tr>'}
+          ${ehGestor() && (x.tipo==='OT'?x.temOs:(x.otId&&x.situacao==='concluida'))?'<button type="button" class="secondary" data-sgex-reabrir="'+h(x.tipo+'|'+x.id)+'">Reabrir</button>':x.tipo==='OT'?'<small>'+(x.temOs?'Consulta':'OT sem OS vinculada')+'</small>':''}</td></tr>`).join('')||'<tr><td colspan="7">Nenhum registro encontrado.</td></tr>'}
       </tbody></table></div>
       <div class="sgmf-paginacao"><span>Página ${Math.min(exOs.finalPage,page.paginas-1)+1} de ${page.paginas}</span><div><button class="secondary" data-sgex-final-page="-1" ${exOs.finalPage<=0?'disabled':''}>Anterior</button><button class="secondary" data-sgex-final-page="1" ${exOs.finalPage>=page.paginas-1?'disabled':''}>Próxima</button></div></div></section>`;
   }
@@ -3597,13 +3621,17 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       ev.stopImmediatePropagation();exOs[t.dataset.sgexFilter]=t.value;exOs.page=0;render();return;
     }
     if(t.matches?.('[data-sgex-final="tipo"]')){
-      ev.stopImmediatePropagation();exOs.finalTipo=t.value;exOs.finalPage=0;render();
+      ev.stopImmediatePropagation();exOs.finalTipo=t.value;exOs.finalPage=0;render();return;
     }
+    // V55.86: demais filtros de Finalizadas OS/OT.
+    const kF=t.dataset?.sgexFinal;
+    if(kF&&kF.startsWith('final')&&kF in exOs){ev.stopImmediatePropagation();exOs[kF]=t.value;exOs.finalPage=0;render();}
   },true);
   document.addEventListener('click',ev=>{
-    const t=ev.target.closest?.('[data-sgex-open],[data-sgex-page],[data-sgex-final-page]');
+    const t=ev.target.closest?.('[data-sgex-open],[data-sgex-page],[data-sgex-final-page],[data-sgex-final-limpar]');
     if(!t)return;
     ev.preventDefault();ev.stopImmediatePropagation();
+    if(t.hasAttribute('data-sgex-final-limpar')){Object.assign(exOs,{finalQ:'',finalTipo:'todos',finalStatus:'',finalTeam:'',finalOffice:'',finalSite:'',finalDe:'',finalAte:'',finalPage:0});render();return;}
     if(t.dataset.sgexOpen) {
       const row=exRows().find(x=>x.id===t.dataset.sgexOpen);
       if(row) showDetail(row);
