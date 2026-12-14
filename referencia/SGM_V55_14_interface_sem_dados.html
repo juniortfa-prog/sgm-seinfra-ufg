@@ -1380,7 +1380,7 @@ function v557Final(o){
  return '<div class="sub v557-wait">Conferida; aguardando finalização pela Secretaria de OS.</div>';
 }
 </script><script id="data" type="application/json">{"rows":[],"sites":[],"staff":[],"raw":0,"reqoffice":0,"refdate":"2026-11-09","latest":"2026-11-06","histrefs":0,"sources":[]}</script><script>
-'use strict';/* Número da versão exibido nas telas: altere SOMENTE aqui. */const SGM_VERSAO='V55.80';try{document.title+=' · '+SGM_VERSAO;document.addEventListener('DOMContentLoaded',()=>{for(const el of document.querySelectorAll('[data-sgm-versao-rodape]'))el.textContent=el.textContent.replace(/^Versão [V\d.]+/,'SGM '+SGM_VERSAO)})}catch(e){}/* V53: consolidação da V52; correção do passivo dinâmico, cache e aprovação; dados e PDF preservados. */const D=JSON.parse(document.getElementById('data').textContent);/* V55.8 — Refrigeração é oficina comum da manutenção: mesma programação, GUT original e filtros. A divisão de origem fica em sourceDiv. */for(const r of D.rows){if(r.office==='Refrigeração'&&r.div==='Equipamentos'){r.sourceDiv=r.div;r.div='Predial';}}const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const fmt=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:1});const dt=s=>s?s.split('-').reverse().join('/'):'—';const frontLabel=n=>'Frente '+String(n).padStart(2,'0');const uniq=a=>[...new Set(a)].sort((a,b)=>a.localeCompare(b,'pt-BR'));const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);const count=(a,f)=>a.filter(f).length;const group=(a,f)=>{const m=new Map();for(const x of a){let k=f(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x)}return [...m.entries()]};const rankP={'Crítica':0,'Alta':1,'Média':2,'Baixa':3,'Muito baixa':4,'Sem nota':5};const sortRows=(a,b)=>v543Tier(a)-v543Tier(b)||Number(!!v543Emergency(b))-Number(!!v543Emergency(a))||rankP[a.priority]-rankP[b.priority]||(b.gut||0)-(a.gut||0)||a.first.localeCompare(b.first);const tag=p=>`<span class="tag ${p==='Crítica'?'crit':p==='Alta'?'high':p==='Média'?'medium':p==='Baixa'?'low':''}">${esc(p)}</span>`;const tbl=(head,rows)=>`<div class="tablewrap"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${head.length}" class="empty">Nenhum registro para os filtros selecionados.</td></tr>`}</tbody></table></div>`;const kpi=(label,n,sub)=>`<div class="kpi"><div class="label">${esc(label)}</div><strong>${esc(typeof n==='number'?fmt(n):n)}</strong><small>${esc(sub||'')}</small></div>`;const panel=(title,html)=>`<section class="panel"><h2>${esc(title)}</h2>${html}</section>`;const foldStateV38={};
+'use strict';/* Número da versão exibido nas telas: altere SOMENTE aqui. */const SGM_VERSAO='V55.81';try{document.title+=' · '+SGM_VERSAO;document.addEventListener('DOMContentLoaded',()=>{for(const el of document.querySelectorAll('[data-sgm-versao-rodape]'))el.textContent=el.textContent.replace(/^Versão [V\d.]+/,'SGM '+SGM_VERSAO)})}catch(e){}/* V53: consolidação da V52; correção do passivo dinâmico, cache e aprovação; dados e PDF preservados. */const D=JSON.parse(document.getElementById('data').textContent);/* V55.8 — Refrigeração é oficina comum da manutenção: mesma programação, GUT original e filtros. A divisão de origem fica em sourceDiv. */for(const r of D.rows){if(r.office==='Refrigeração'&&r.div==='Equipamentos'){r.sourceDiv=r.div;r.div='Predial';}}const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const fmt=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:1});const dt=s=>s?s.split('-').reverse().join('/'):'—';const frontLabel=n=>'Frente '+String(n).padStart(2,'0');const uniq=a=>[...new Set(a)].sort((a,b)=>a.localeCompare(b,'pt-BR'));const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);const count=(a,f)=>a.filter(f).length;const group=(a,f)=>{const m=new Map();for(const x of a){let k=f(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x)}return [...m.entries()]};const rankP={'Crítica':0,'Alta':1,'Média':2,'Baixa':3,'Muito baixa':4,'Sem nota':5};const sortRows=(a,b)=>v543Tier(a)-v543Tier(b)||Number(!!v543Emergency(b))-Number(!!v543Emergency(a))||rankP[a.priority]-rankP[b.priority]||(b.gut||0)-(a.gut||0)||a.first.localeCompare(b.first);const tag=p=>`<span class="tag ${p==='Crítica'?'crit':p==='Alta'?'high':p==='Média'?'medium':p==='Baixa'?'low':''}">${esc(p)}</span>`;const tbl=(head,rows)=>`<div class="tablewrap"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${head.length}" class="empty">Nenhum registro para os filtros selecionados.</td></tr>`}</tbody></table></div>`;const kpi=(label,n,sub)=>`<div class="kpi"><div class="label">${esc(label)}</div><strong>${esc(typeof n==='number'?fmt(n):n)}</strong><small>${esc(sub||'')}</small></div>`;const panel=(title,html)=>`<section class="panel"><h2>${esc(title)}</h2>${html}</section>`;const foldStateV38={};
 function foldIsOpenV38(id,defaultOpen=false){
   if(Object.prototype.hasOwnProperty.call(foldStateV38,id))return foldStateV38[id];
   try{const saved=localStorage.getItem('seinfra_v38_fold_'+id);if(saved!==null)return saved==='1'}catch(_){}
@@ -5629,7 +5629,7 @@ sync();
 <style id="sgm-hero-v5580">
 /* V55.80 — Cabeçalho no padrão de Resultados para Diagnóstico (tab 1) e Kanban (tab 22).
    Só visual: não altera cálculos, dados nem permissões. */
-body.sgm-hero-view main>.executive-strip.executive-strip{
+body.sgm-hero-view main>.executive-strip.executive-strip:not(.hidden){
  display:flex!important;flex-direction:column!important;gap:14px!important;width:100%!important;max-width:none!important;
  margin:0 0 18px!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;
 }
@@ -5692,16 +5692,48 @@ body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="1"],
 body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="6"]{display:none!important}
 body.sgm-hero-view main>.executive-strip #headerMetrics.headerMetrics{grid-template-columns:repeat(4,minmax(0,1fr))!important;width:100%!important;max-width:none!important}
 body.sgm-hero-view main>.executive-strip .headerMetric strong{align-self:flex-start!important;margin-left:0!important;text-align:left!important;order:0!important}
+/* V55.81 — Resultados: sem a faixa antiga; PDF e fonte dentro do cabeçalho escuro. */
+body.sgm-results-view main>.executive-strip{display:none!important}
+.sgmr-hero .sgm-hero-extra{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+.sgmr-hero .sgm-hero-pdf{display:inline-flex;align-items:center;gap:7px;cursor:pointer;background:#ffffff12;border:1px solid #ffffffaa;color:#fff;border-radius:10px;padding:10px 16px;font-weight:700;font-size:14px;user-select:none}
+.sgmr-hero .sgm-hero-pdf:hover,.sgmr-hero .sgm-hero-pdf:focus-visible{background:#ffffff26;outline:2px solid #ffffff80;outline-offset:2px}
+.sgmr-hero .sgm-hero-pdf svg{width:16px;height:16px}
+.sgmr-hero .sgm-hero-fonte{display:inline-flex;align-items:center;gap:7px;background:#ffffff14;border:1px solid #ffffff55;color:#e3f3f6;border-radius:10px;padding:9px 14px;font-weight:700;font-size:12px}
+.sgmr-hero .sgm-hero-fonte i{width:7px;height:7px;border-radius:50%;background:#7de1a2;display:inline-block}
+body.sgmr-presenting .sgmr-hero .sgm-hero-extra{display:none!important}
 @media(max-width:1060px){body.sgm-hero-view main>.executive-strip #headerMetrics.headerMetrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:650px){body.sgm-hero-view main>.executive-strip #headerMetrics.headerMetrics{grid-template-columns:1fr!important}body.sgm-hero-view main>.executive-strip .executive-strip-heading{padding:20px!important}}
 </style>
 <script id="sgm-hero-v5580-js">
 (function(){'use strict';
  // Diagnóstico (1) e Kanban (22) usam o cabeçalho escuro; o eyebrow segue o de Resultados.
- function ativo(){try{return typeof tab!=='undefined'&&(tab===1||tab===22)}catch(e){return false}}
+ // V55.81: padrão para todas as páginas; Resultados (11) usa o próprio cabeçalho escuro.
+ function aba(){try{return typeof tab!=='undefined'?tab:null}catch(e){return null}}
+ function extrasResultados(){
+  const head=document.querySelector('#content .sgmr-hero .sgmr-headrow');
+  if(!head)return;
+  let box=head.querySelector('.sgm-hero-extra');
+  if(!box){
+   box=document.createElement('div');box.className='sgm-hero-extra';
+   const pdf=document.createElement('span');pdf.className='sgm-hero-pdf';pdf.setAttribute('role','button');pdf.tabIndex=0;
+   pdf.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="7"></rect></svg> Resumo executivo (PDF)';
+   const go=e=>{e.preventDefault();document.getElementById('v33Exec')?.click()};
+   pdf.addEventListener('click',go);pdf.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')go(e)});
+   const fonte=document.createElement('span');fonte.className='sgm-hero-fonte';
+   box.append(pdf,fonte);
+   const pres=head.querySelector('.sgmr-present-btn');
+   if(pres)head.insertBefore(box,pres);else head.appendChild(box);
+  }
+  const chip=document.querySelector('main>.executive-strip .base-local-chip');
+  const txt=(chip?.textContent||'').replace(/\s+/g,' ').trim();
+  const f=box.querySelector('.sgm-hero-fonte');
+  if(f&&txt&&f.dataset.t!==txt){f.dataset.t=txt;f.innerHTML='<i aria-hidden="true"></i>';f.append(document.createTextNode(' '+txt))}
+ }
  function sync(){
-  const on=ativo();
+  const t=aba(), res=t===11, on=t!==null&&!res;
+  if(document.body.classList.contains('sgm-results-view')!==res)document.body.classList.toggle('sgm-results-view',res);
   if(document.body.classList.contains('sgm-hero-view')!==on)document.body.classList.toggle('sgm-hero-view',on);
+  if(res){extrasResultados();return}
   if(!on)return;
   const eb=document.querySelector('main>.executive-strip .executive-strip-heading .eyebrow-dark');
   if(eb&&eb.textContent!=='SGM · SEINFRA / UFG')eb.textContent='SGM · SEINFRA / UFG';
