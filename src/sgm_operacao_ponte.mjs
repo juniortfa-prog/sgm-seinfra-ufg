@@ -3637,14 +3637,37 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
   const csCanTab = v42CanTab;
   v42CanTab = n => [27,28,29].includes(n) ? true : csCanTab(n);
+  // Consultas: somente identidade e organização visual; consultas e filtros intactos.
+  const csVisualCss = `<style id="sgm-consultas-identidade-css">
+    #sgmConsultas{padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important}
+    #sgmConsultas>h2{display:none!important}
+    #sgmConsultas>.sub{margin:0 0 14px;color:#5d7587;font-size:13px;line-height:1.5}
+    #sgmConsultas .sgma-kpis{margin:12px 0 16px}
+    #sgmConsultas .sgma-tabela{border-collapse:collapse;background:white;min-width:670px}
+    #sgmConsultas .sgma-tabela th{background:#eaf2f8;text-align:left;color:#244a64;padding:11px}
+    #sgmConsultas .sgma-tabela td{padding:11px;border-top:1px solid #e4edf3;vertical-align:middle}
+    #sgmConsultas .sgma-tabela tbody tr:hover td{background:#f7fbfe}
+    #sgmConsultas label{color:#35576d;font-size:12px;font-weight:700}
+    #sgmConsultas label select,#sgmConsultas label input{min-height:38px}
+    #sgmConsultas .sgma-tabela button{white-space:nowrap}
+    @media(max-width:700px){#sgmConsultas .sgma-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+  </style>`;
   const csRenderAnterior=render;
   render=function(...args){
     if(![27,28,29].includes(tab))return csRenderAnterior.apply(this,args);
     const t=tab;tab=3;
     const resultado=csRenderAnterior.apply(this,args);
     tab=t;
+    const faixa=document.querySelector('.executive-strip');
+    if(faixa){
+      faixa.classList.add('sgm-vg-title');
+      const titulo=faixa.querySelector('.executive-strip-heading h2');
+      if(titulo)titulo.textContent=t===27?'Status de OS/OT':t===28?'Ranking de encerramento':'Localidades OS/OT';
+      const eyebrow=faixa.querySelector('.eyebrow-dark');
+      if(eyebrow)eyebrow.textContent='SEINFRA · CONSULTAS DA MANUTENÇÃO';
+    }
     const content=document.getElementById('content');
-    if(content)content.innerHTML=t===27?csStatusView():t===28?csRankingView():csLocaisView();
+    if(content)content.innerHTML=csVisualCss+(t===27?csStatusView():t===28?csRankingView():csLocaisView());
     const menu=document.querySelector('.nav-secondary');
     if(menu){
       menu.querySelectorAll('.active').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-current')});
