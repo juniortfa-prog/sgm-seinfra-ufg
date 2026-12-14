@@ -29,8 +29,8 @@ test('V55.77: programação semanal depende de confirmação e mantém OT pré-e
  assert.match(bridge,/sgmGerarSemana='1'/);
  assert.match(bridge,/const previstas=previsoesCompartilhadas\(dias\)/);
  assert.match(bridge,/tipo==='existente'/);
- assert.match(bridge,/novas:\[\],existentes/);
- assert.match(bridge,/Não há OT existentes elegíveis/);
+ assert.match(bridge,/const existentes=\[\], novas=\[\]/);
+ assert.match(bridge,/Gerar programação da semana ·/);
  assert.match(bridge,/rotasVisiveis\.some\(r=>r\.date>=hoje\(\)/);
  assert.match(bridge,/uiConfirm\(msg\)/);
  assert.match(bridge,/SGM_OP_GERAR_SEMANA/);
