@@ -207,7 +207,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   const bancoFiltros = { site: '', building: '', office: '', q: '', page: 0 };
   let encerradas = new Map();       // V55.53: os_id -> encerramento pela ficha
   let planoPorOS = new Map();       // V55.58: os_id -> dia programado
-  let estados = new Map();          // os_id -> estado de execução vindo do banco
+  let estados = new Map();          // os_id -> estado de execução do escopo operacional
+  let resultadosGlobais = new Map(); // OS globais (somente leitura)
+  let resultadosGlobaisAnteriores = new Set();
   let lotePendente = null, ultimoLote = null, transicaoPendente = null, ultimaTransicao = null;
   let aviso = 'Arraste a OT para um dia útil a partir do início. Sem roteiro no dia, ele é criado (gestor ou supervisor). Roteiro aprovado: use “Reabrir para ajuste”. Tudo é gravado no banco.';
   const canonical = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -1501,6 +1503,18 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // Situação de cada OS conforme o banco (roteiros aprovados na janela de execução).
   function aplicarExecucao() {
     if (typeof execution !== 'object') return;
+    // A situação global vem da mesma consulta institucional para TODOS os perfis.
+    // Reverte estados obsoletos após sincronizações; a edição permanece no escopo operacional.
+    for (const id of resultadosGlobaisAnteriores) {
+      if (!resultadosGlobais.has(id) && !encerradas.has(id) && !estados.has(id)) delete execution[id];
+    }
+    resultadosGlobaisAnteriores = new Set(resultadosGlobais.keys());
+    for (const item of resultadosGlobais.values()) {
+      const anterior = execution[item.os_id] || {};
+      execution[item.os_id] = { ...anterior,
+        status: item.status === 'concluida' ? 'Concluída' : 'Impedida',
+        date: item.dia || anterior.date || '' };
+    }
     for (const e of encerradas.values()) {
       execution[e.os_id] = { ...execution[e.os_id], status: 'Concluída', date: e.dia || '', hours: 0, responsible: e.por || '',
         notes: (e.tipo === 'executada' ? 'Encerrada pela ficha (feita fora da programação): ' : 'Encerrada pela ficha, sem execução: ') + (e.motivo || '') };
@@ -1546,6 +1560,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const x = dados(pacote);
     sdiRecords = x.records;
     estados = x.exec;
+    resultadosGlobais = new Map((pacote.resultadosGlobais?.items || []).map(item => [item.os_id, item]));
     // V55.53: OS encerradas pela ficha (lista do banco).
     for (const id of encerradas.keys()) if (typeof execution === 'object') delete execution[id];
     encerradas = new Map((pacote.encerradas || []).filter(e => e && typeof e.os_id === 'string').map(e => [e.os_id, e]));
