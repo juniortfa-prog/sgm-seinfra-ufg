@@ -259,3 +259,14 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [x] Acrescentados dois testes de regressão: duas OT da mesma equipe e de campi distintos e comportamento padrão sem filtro.
 - [ ] Executar `npm test`, `npm run build` e homologar visualmente filtro e PDF autenticados em preview atualizado.
 - [ ] Sem novo deploy enquanto perdurar o bloqueio diário Vercel; código apenas no PR #59 draft, sem merge nem alteração dos registros operacionais.
+
+## Homologação Planejamento → Sem localização (13/12/2026)
+- [x] Identificado problema do modelo legado: a página mostrava 334 OS arquivadas, gráficos de motivos de revisão e duplicidades, sem atuar como fila de OS que impedem a geração de OT.
+- [x] Substituído o painel por **Regularizar OS pendentes**, derivado das OS abertas da fonte oficial `bancoOS`; exibe somente registros com campus, edifício não confirmado, equipe ou oficina sem definição. Não mistura OS concluídas nem registros apenas historicamente arquivados.
+- [x] Pesquisa por OS, local e serviço; filtro pelo campo pendente; tabela simplificada com os elementos faltantes, paginação de 35.
+- [x] Ação “Corrigir local” reaproveita a RPC auditada `sgm_corrigir_local_os` e o formulário territorial já existente. A equipe continua vinculada ao campus pela regra atual.
+- [x] Ações “Concluir / cancelar” usam `sgm_encerrar_os_ficha`: `executada` para trabalho realizado e `sem_execucao` para encerramento justificado sem execução, com motivo, data e confirmação. Não equivale a excluir registro ou cancelar OT vinculada.
+- [x] Papel Gestor/Supervisor exigido para encerrar; RPC confere novamente e recusa fechamento de OS vinculada a OT aberta.
+- [ ] **PENDÊNCIA FUNCIONAL:** edição individual de oficina e equipe, além de outros atributos administrativos, requer nova API/RPC protegida e auditada, atualmente inexistente; não anunciar que esses campos já são editáveis. O catálogo e a classificação devem manter o dado original preservado e registrar versões anteriores.
+- [ ] Quando a OS for regularizada, confirmar sua saída da fila e sua elegibilidade para gerar OT no Banco de OS.
+- [ ] Homologar em banco isolado e validar preview; sem mexer nos dados de produção. A Vercel atingiu o limite diário de preview.
