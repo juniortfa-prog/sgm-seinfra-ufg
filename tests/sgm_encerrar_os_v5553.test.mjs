@@ -37,3 +37,17 @@ test('ficha e página: bloco de encerrar na ficha; gravação bloqueada no Ver c
   assert.match(op, /SGM_OP_ENCERRAR_OS: 'encerrar', SGM_OP_REABRIR_OS: 'encerrar'/);
   assert.ok(ponte.indexOf('let encerrarPendente') < ponte.indexOf('const permitido = el =>'));
 });
+
+test('V55.84: OS em OT aberta pode ser encerrada pela ficha (sai da OT; OT vazia é cancelada)', () => {
+  const m = ler('../supabase/migrations/20261214160000_sgm_v5584_encerrar_os_em_ot.sql');
+  assert.match(m, /CREATE OR REPLACE FUNCTION sgm_internal\.encerrar_os_ficha/);
+  assert.match(m, /v_role NOT IN \('gestor','supervisor'\)/);
+  assert.match(m, /DELETE FROM public\.sgm_work_order_orders/);
+  assert.match(m, /'desvincular_os'/);
+  assert.match(m, /SET state = 'cancelada'/);
+  assert.match(m, /NOT EXISTS \(SELECT 1 FROM public\.sgm_execution_entries/);
+  assert.match(m, /GRANT EXECUTE ON FUNCTION sgm_internal\.encerrar_os_ficha\(uuid, text, text, text, date\) TO authenticated/);
+  assert.ok(!/UPDATE public\.sgm_orders/.test(m), 'não mexe no registro original da OS');
+  assert.match(ponte, /else if \(ot && !pode\)/);
+  assert.match(ponte, /Ao encerrar, ela <b>sai da OT<\/b>/);
+});

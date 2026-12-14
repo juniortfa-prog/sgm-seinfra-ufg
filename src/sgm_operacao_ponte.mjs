@@ -2088,9 +2088,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       if (ehGestor()) html += '<label>Motivo da reabertura <input type="text" maxlength="500" data-sgme-motivo placeholder="Ex.: encerrada por engano"></label><button type="button" class="secondary" data-sgme-reabrir>Reabrir OS</button>';
     } else if (estados.get(r.id)?.os_state === 'concluida') {
       html += '<p>Esta OS já foi concluída pela OT.</p>';
-    } else if (ot) {
+    } else if (ot && !pode) {
       html += `<p>Esta OS está numa OT aberta (${h(ot.building || ot.title || '')}). Conclua pela página <b>Execução → Concluir OT</b> ou dentro da OT.</p>`;
     } else if (pode) {
+      // V55.84: OS em OT aberta também pode ser encerrada aqui; ela sai da OT (OT vazia é cancelada).
+      if (ot) html += `<p class="sgm-encerrar-ot">Esta OS está na OT <b>${h(ot.building || ot.title || '')}</b>. Ao encerrar, ela <b>sai da OT</b>; se a OT ficar sem nenhuma OS, a OT é cancelada.</p>`;
       html += '<p>Use para OS que não será feita (dados confusos, duplicada, já resolvida, fora do escopo) ou que já foi feita fora da programação. Fica registrado com o seu nome; o gestor pode reabrir.</p>' +
         '<label>Situação <select data-sgme-tipo><option value="sem_execucao">Não será feita</option><option value="executada">Já foi feita</option></select></label>' +
         `<label>Data <input type="date" data-sgme-dia value="${hoje()}" max="${hoje()}"></label>` +
@@ -2121,7 +2123,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if ('sgmeEncerrar' in b.dataset) {
       const tipo = caixa.querySelector('[data-sgme-tipo]')?.value || 'sem_execucao', dia = caixa.querySelector('[data-sgme-dia]')?.value || hoje();
       if (dia > hoje()) { if (msg) msg.textContent = 'A data não pode ser futura.'; return; }
-      if (!await uiConfirm(`Encerrar a OS ${row?.req || osId}? Ela sai do passivo e da programação.`)) return;
+      const naOt = otAbertaDa(osId);
+      if (!await uiConfirm(`Encerrar a OS ${row?.req || osId}? Ela sai do passivo e da programação` + (naOt ? ` e da OT ${naOt.building || naOt.title || ''}.` : '.'))) return;
       encerrarPendente = true; b.disabled = true; if (msg) msg.textContent = 'Gravando no banco…';
       enviar({ type: 'SGM_OP_ENCERRAR_OS', osId, tipo, motivo, dia });
     } else {
