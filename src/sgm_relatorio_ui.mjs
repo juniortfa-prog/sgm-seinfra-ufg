@@ -3,6 +3,11 @@ import { montarRelatorio, semanasComOT, segundaDaSemana, diasDaSemana } from './
 
 const $ = id => document.getElementById(id);
 const br = s => s.split('-').reverse().join('/');
+const siteDaOT = (ot, rows) => {
+  const obter = id => rows instanceof Map ? rows.get(id) : rows?.[id];
+  return [...new Set((ot?.os_ids ?? []).map(id => obter(id)?.site).filter(Boolean))];
+};
+const matchLocal = (ot, rows, site) => !site || siteDaOT(ot,rows).includes(site);
 // A mesma OT não pode aparecer duas vezes nas contagens da semana.
 // A função é pura para permitir teste sem navegador ou acesso ao banco.
 export function contarOtSemanais(kanban) {
@@ -36,6 +41,24 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     }
     const s = getSessao();
     const kanban = s?.pacote?.programacao?.kanban ?? [];
+    // Filtro independente da equipe: utiliza o campo de localidade de cada OS.
+    let seletorLocal = $('rLocalidade');
+    if (!seletorLocal) {
+      const oficina = $('rOficina');
+      const campo = document.createElement('label');
+      campo.textContent = 'Localidade / campus ';
+      seletorLocal = document.createElement('select');
+      seletorLocal.id = 'rLocalidade';
+      seletorLocal.name = 'localidade';
+      campo.append(seletorLocal);
+      oficina?.closest('label')?.after(campo);
+      if (!seletorLocal.isConnected) $('formRelatorio')?.prepend(campo);
+    }
+    const sites = [...new Set(kanban.flatMap(r => (r.ot ?? []).flatMap(o => siteDaOT(o, s?.rows))))]
+      .sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    const selecaoAnterior = seletorLocal.value;
+    seletorLocal.replaceChildren(opcao('', 'Todos os campi / localidades'), ...sites.map(x => opcao(x,x)));
+    seletorLocal.value = sites.includes(selecaoAnterior) ? selecaoAnterior : '';
     // Aos sábados e domingos, abrir por padrão a próxima semana operacional.
     const hojeLocal=hoje();
     const atualSemana=segundaDaSemana(hojeLocal);
@@ -74,7 +97,7 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     const rotas = s.pacote.programacao.kanban.filter(r => r.dia >= primeira && r.dia <= sexta &&
       (!$('rEquipe').value || r.equipe === $('rEquipe').value) &&
       (!$('rOficina').value || r.oficina === $('rOficina').value) &&
-      r.ot.some(o => o.state !== 'cancelada'));
+      r.ot.some(o => o.state !== 'cancelada' && matchLocal(o, s.rows, $('rLocalidade')?.value || '')));
     if (!rotas.length || (s.inicio?.aprovacaoObrigatoria !== false && rotas.some(r => r.revisao !== 'aprovado'))) {
       marcar(!rotas.length ? 'Não há OT oficialmente programada para esta semana. Programe pelo Kanban antes de emitir.' : 'PDF não liberado: os roteiros da semana ainda exigem aprovação.', true);
       return;
@@ -82,6 +105,7 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     const { html, grupos } = montarRelatorio({
       kanban: s.pacote.programacao.kanban, rows: s.rows, execucao: s.pacote.execucao,
       segunda: $('rSemana').value, equipe: $('rEquipe').value || null, oficina: $('rOficina').value || null,
+      localidade: $('rLocalidade')?.value || null,
       ocultarConcluidas: $('rOcultar').checked, geradoEm: new Date().toLocaleString('pt-BR', { dateStyle:'short', timeStyle:'short' }), liberadoEm: s.inicio?.serviceStart, semAprovacao: s.inicio?.aprovacaoObrigatoria === false,
     });
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
@@ -99,7 +123,7 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     marcar(grupos ? `Relatório aberto em nova aba (${grupos} lista${grupos > 1 ? 's' : ''}). Lá, clique em "Imprimir / Salvar em PDF".` : 'Relatório aberto: não há OT para essa escolha.');
   });
-  function abrirSelecionado({ segunda, equipe = '', oficina = '' } = {}) {
+  function abrirSelecionado({ segunda, equipe = '', oficina = '', localidade = '' } = {}) {
     marcar('');
     preencher();
     const semana = $('rSemana');
@@ -113,6 +137,8 @@ export function montarRelatorioSemana({ getSessao, hoje }) {
     $('rEquipe').value = ['Equipe 1','Equipe 2'].includes(equipe) ? equipe : '';
     const oficinas = $('rOficina');
     oficinas.value = [...oficinas.options].some(o => o.value === oficina) ? oficina : '';
+    const sites = $('rLocalidade');
+    if (sites) sites.value = [...sites.options].some(o => o.value === localidade) ? localidade : '';
     if (!dlg.open) dlg.showModal();
   }
   return { abrirSelecionado, fechar: () => { if (dlg.open) dlg.close(); } };
