@@ -11,11 +11,13 @@ test('Filtros de demandas são exibidos e aplicados exclusivamente em Resultados
  assert.match(html,/const useFilters=tab===11/);
  assert.match(html,/\$\('filters'\)\.classList\.toggle\('hidden',tab!==11\)/);
  assert.match(html,/avField\.classList\.toggle\('hidden',tab!==11\)/);
- assert.match(html,/function cut\(period=\(tab===11\?F\.period:defaults\.period\)\)/);
+ assert.match(html,/function cut\(period=F\.period\)/);
 });
-test('Indicadores gerais do cabeçalho mantêm corte fixo e não herdam filtros de Resultados',()=>{
- assert.match(html,/r\.date>=cut\(defaults\.period\)/);
- assert.match(html,/document\.querySelector\('\.headerPeriod'\)\?\.classList\.add\('hidden'\)/);
+test('V55.87: corte temporal do cabeçalho visível e válido para todas as páginas; demais filtros só em Resultados',()=>{
+ assert.match(html,/r\.date>=cut\(F\.period\)/);
+ assert.match(html,/document\.querySelector\('\.headerPeriod'\)\?\.classList\.remove\('hidden'\)/);
+ assert.match(html,/const c=cut\(F\.period\),q=norm\(useFilters\?f\.q:''\)/);
+ assert.match(html,/\(!useFilters\|\|!f\.team\|\|planTeam\(r\)===f\.team\)/);
 });
 test('Mobilização não recebe filtros de equipe ou oficina da página Resultados',()=>{
  const start=html.indexOf('function supportAllocationForDay');

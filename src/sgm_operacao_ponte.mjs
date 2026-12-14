@@ -3644,7 +3644,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   // V55.80 — Consultas: indicadores globais, rankings rastreáveis e localidades.
   // Não há comandos de gravação nesta seção; as estatísticas são do pacote oficial.
-  const cs={q:'',tipo:'OS',status:'todas',pagina:0,ranking:'equipe',localTipo:'OS',localQ:''};
+  const cs={q:'',tipo:'OS',base:'operacional',status:'todas',pagina:0,ranking:'equipe',localTipo:'OS',localQ:''};
   const csEstadosOT = new Map([['rascunho','aberta'],['programada','aberta'],
     ['em_execucao','aberta'],['concluida','concluida'],['cancelada','cancelada']]);
   const csStatusOT = o => csEstadosOT.get(itens.get(o.id)?.state) || 'aberta';
@@ -3659,11 +3659,24 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   };
   function csStatusView() {
     const filtro=canonical(cs.q);
-    const oss=(D.rows||[]).map(row=>({
+    // V55.87: mesma regra dos cartões de cima. "Base operacional" = as mesmas OS dos cartões
+    // (corte temporal escolhido no cabeçalho); "Histórico completo" = todas as OS importadas.
+    let operacionais=null, periodo='';
+    try {
+      operacionais=new Set(D.rows.filter(r=>r.div==='Predial'&&r.date>=cut()).filter(isOperational).concat(refrigRows()).map(r=>r.id));
+      periodo=F.period==='all'?'todo o histórico':'últimos '+F.period+' meses';
+    } catch { operacionais=null; }
+    const usarOper=cs.base==='operacional'&&operacionais;
+    const estadoCartao=row=>{
+      let fechada=false; try{fechada=isClosed(row)}catch{fechada=exEstadoOS(row)!=='aberta'}
+      if(!fechada)return 'aberta';
+      return encerradas.get(row.id)?.tipo==='sem_execucao'?'cancelada':'concluida';
+    };
+    const oss=(D.rows||[]).filter(row=>!usarOper||operacionais.has(row.id)).map(row=>({
       tipo:'OS',id:row.id,identificacao:row.req||row.id,
       local:row.building||row.unit||row.local||row.site||'Sem local',
       oficina:row.office||'—', equipe:row.team||'—',
-      estado:exEstadoOS(row)
+      estado:estadoCartao(row)
     }));
     const ots=Object.values(sdiRecords).map(o=>({
       tipo:'OT',id:o.id,identificacao:curto('OT',o.id),
@@ -3680,10 +3693,16 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         '<button type="button" class="secondary" data-sgcs-ot>Consultar OT</button>')+'</td></tr>').join('');
     const nA=base.filter(x=>x.estado==='aberta').length,nC=base.filter(x=>x.estado==='concluida').length,nX=base.filter(x=>x.estado==='cancelada').length;
     return `<section id="sgmConsultas" class="panel" style="padding:18px">
-      <h2>Status de OS/OT</h2><p class="sub">Situação consolidada no pacote de operação do PostgreSQL. Consultas não alteram registros.</p>
+      <h2>Status de OS/OT</h2>
+      ${cs.tipo==='OS'?`<div style="background:#f3f8fb;border:1px solid #d6e4ee;border-radius:10px;padding:10px 14px;margin:6px 0 12px;font-size:13px;color:#2b4a60;line-height:1.55">
+        ${usarOper
+          ? `<b>Base operacional · ${h(periodo)}: ${oss.length.toLocaleString('pt-BR')} OS</b> — a mesma base dos cartões de cima.<br>O cartão <b>OS concluídas</b> soma concluídas e canceladas: <b>${nC.toLocaleString('pt-BR')} + ${nX.toLocaleString('pt-BR')} = ${(nC+nX).toLocaleString('pt-BR')}</b>.`
+          : `<b>Histórico completo: ${oss.length.toLocaleString('pt-BR')} OS</b>, inclusive as anteriores ao corte temporal. Por isso os números são maiores que os dos cartões de cima.`}
+      </div>`:''}
       <div class="sgma-kpis"><div class="sgma-kpi"><span>ABERTAS</span><b>${nA}</b></div>
         <div class="sgma-kpi"><span>CONCLUÍDAS</span><b>${nC}</b></div><div class="sgma-kpi"><span>CANCELADAS</span><b>${nX}</b></div></div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
+        <label>Base <select data-sgcs-filter="base"><option value="operacional" ${cs.base==='operacional'?'selected':''}>Base operacional (igual aos cartões)</option><option value="historico" ${cs.base==='historico'?'selected':''}>Histórico completo</option></select></label>
         <label>Tipo <select data-sgcs-filter="tipo"><option value="OS" ${cs.tipo==='OS'?'selected':''}>OS</option><option value="OT" ${cs.tipo==='OT'?'selected':''}>OT</option></select></label>
         <label>Status <select data-sgcs-filter="status">${[['todas','Todos'],['aberta','Abertas'],['concluida','Concluídas'],['cancelada','Canceladas']].map(([v,t])=>'<option value="'+v+'" '+(v===cs.status?'selected':'')+'>'+t+'</option>').join('')}</select></label>
         <label>Pesquisa <input type="search" data-sgcs-search value="${h(cs.q)}" placeholder="Número, equipe ou prédio"></label>
