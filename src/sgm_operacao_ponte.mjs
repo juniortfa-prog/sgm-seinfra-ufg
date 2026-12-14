@@ -3955,7 +3955,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
           ${marcadores(missing)}</td>
         <td><div class="sgmt-actions">
           <button class="action" type="button" data-v40-link="${h(row.id)}">Corrigir local</button>
-          <button class="secondary" type="button" data-sgmt-close="${h(row.id)}">Concluir / cancelar</button>
+          <button class="secondary" type="button" data-sgmt-close="${h(row.id)}" ${['Gestor','Supervisor'].includes(papelRotulo)?'':'disabled title="Apenas gestor ou supervisor podem encerrar OS"'}>Concluir / cancelar</button>
         </div></td>
       </tr>`).join('')||'<tr><td colspan="5">Nenhuma OS aberta com essa pendência.</td></tr>'}
       </tbody></table></div>
