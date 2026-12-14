@@ -33,7 +33,7 @@ BEGIN
   IF p_user_id IS NULL OR p_user_id = v_actor THEN
     RAISE EXCEPTION 'SGM: nao e permitido modificar o proprio acesso' USING ERRCODE = '42501';
   END IF;
-  IF p_role NOT IN ('supervisor','encarregado','colaborador','secretaria_os','tecnico')
+  IF p_role IS NULL OR p_role NOT IN ('supervisor','encarregado','colaborador','secretaria_os','tecnico')
      OR jsonb_typeof(v_scopes) IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'SGM: perfil ou escopos invalidos' USING ERRCODE = '22023';
   END IF;
@@ -88,6 +88,11 @@ BEGIN
   FROM public.sgm_operational_scopes s
   WHERE s.campaign_id = p_campaign_id
     AND s.user_id = p_user_id AND s.active;
+  -- Encerrar vínculos de ronda quando a pessoa deixar o perfil Técnico.
+  IF v_atual.role = 'tecnico' AND p_role <> 'tecnico' THEN
+    UPDATE public.sgm_area_tecnicos SET fim = now(), encerrado_por = v_actor
+      WHERE user_id = p_user_id AND fim IS NULL;
+  END IF;
   UPDATE public.sgm_profiles SET role = p_role WHERE user_id = p_user_id;
   UPDATE public.sgm_operational_scopes
     SET active = false, valid_to = current_date
