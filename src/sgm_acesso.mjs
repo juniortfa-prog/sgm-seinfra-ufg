@@ -151,3 +151,28 @@ export async function precisaTrocarSenha(client) {
   const r = await client.rpc('sgm_meu_acesso');
   return !r.error && r.data?.must_change_password === true;
 }
+
+/** Gestor administra perfil e equipes/oficinas de conta já aprovada.
+ * Não permite conceder nem alterar Gestor; o PostgreSQL repete a verificação
+ * e grava evento de auditoria. */
+export async function alterarPerfilEscopos(client, campaignId, userId, perfil, escopos) {
+  if (!UUID.test(campaignId ?? '') || !UUID.test(userId ?? '')) throw Error('Usuário ou campanha inválidos.');
+  if (!['supervisor','encarregado','colaborador','secretaria_os','tecnico'].includes(perfil))
+    throw Error('O perfil Gestor não pode ser atribuído nesta tela.');
+  if (!Array.isArray(escopos) || escopos.length > 40) throw Error('Lista de escopos inválida.');
+  const duplicados=new Set();
+  for (const escopo of escopos) {
+    if (!EQUIPES.includes(escopo?.team) || !OFICINAS.includes(escopo?.office))
+      throw Error('Selecione equipe e oficina válidas.');
+    const id=escopo.team+'|'+escopo.office;
+    if (duplicados.has(id)) throw Error('Escopo duplicado.');
+    duplicados.add(id);
+  }
+  if (perfil==='tecnico' && escopos.length) throw Error('Técnico utiliza a vinculação por área.');
+  if (perfil!=='tecnico' && !escopos.length) throw Error('Escolha ao menos uma equipe e oficina.');
+  const { data, error } = await client.rpc('sgm_alterar_perfil_escopos', {
+    p_campaign_id:campaignId,p_user_id:userId,p_role:perfil,p_scopes:escopos,
+  });
+  if (error) throw mensagemDoBanco(error,'Não foi possível alterar perfil e escopos.');
+  return data;
+}

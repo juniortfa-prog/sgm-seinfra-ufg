@@ -1,0 +1,55 @@
+name: SGM — regressão não destrutiva
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/sgm-regressao.yml'
+  push:
+    branches:
+      - feat/sgm-fluxo-simplificado-etapa1-20261213
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/sgm-regressao.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes-e-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Executar regressão completa
+        run: npm test
+
+      - name: Compilar Vite
+        run: npm run build
+
+      - name: Resumo de homologação
+        if: always()
+        run: |
+          echo "## SGM — Validação automática" >> "$GITHUB_STEP_SUMMARY"
+          echo "Testes e build locais do runner; sem credenciais do banco e sem gravações no PostgreSQL." >> "$GITHUB_STEP_SUMMARY"
+          echo "Resultado de CI não substitui homologação autenticada no navegador." >> "$GITHUB_STEP_SUMMARY"

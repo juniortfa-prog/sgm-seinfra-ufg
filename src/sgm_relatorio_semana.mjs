@@ -21,22 +21,34 @@ export const nomeDia = dia => `${NOMES_DIA[utc(dia).getUTCDay()]}, ${br(dia, fal
 
 // Semanas que têm OT nos roteiros (para o seletor), em ordem.
 export function semanasComOT(kanban) {
-  return [...new Set((kanban ?? []).filter(r => r.ot?.length).map(r => segundaDaSemana(r.dia)))].sort();
+  return [...new Set((kanban ?? []).filter(r => r.ot?.some(o => o.state !== 'cancelada'))
+    .map(r => segundaDaSemana(r.dia)))].sort();
 }
 
 // Separa por equipe → oficina → dia → OT. "Todas" = null.
-export function selecionar(kanban, { segunda, equipe = null, oficina = null }) {
+// Localidade é identificada pelas OS vinculadas à OT, jamais pela equipe,
+// pois uma mesma equipe pode atender outros campi e localidades.
+export function selecionar(kanban, { segunda, equipe = null, oficina = null, localidade = null, rows = null }) {
+  const buscarOS = id => rows instanceof Map ? rows.get(id) : rows?.[id];
+  const daLocalidade = ot => !localidade || (ot.os_ids ?? []).some(id => buscarOS(id)?.site === localidade);
   const dias = new Set(diasDaSemana(segunda));
   const grupos = new Map();
+  const vistas = new Set();
   for (const r of kanban ?? []) {
     if (!dias.has(r.dia) || !r.ot?.length) continue;
     if (equipe && r.equipe !== equipe) continue;
     if (oficina && r.oficina !== oficina) continue;
+    const ots = [...r.ot].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)).filter(o => {
+      if (o.state === 'cancelada' || !o.work_order_id || vistas.has(o.work_order_id) || !daLocalidade(o)) return false;
+      vistas.add(o.work_order_id);
+      return true;
+    });
+    if (!ots.length) continue;
     const k = `${r.equipe}|${r.oficina}`;
     if (!grupos.has(k)) grupos.set(k, { equipe: r.equipe, oficina: r.oficina, dias: new Map() });
     const g = grupos.get(k);
     if (!g.dias.has(r.dia)) g.dias.set(r.dia, []);
-    g.dias.get(r.dia).push({ roteiro: r, ots: [...r.ot].filter(o => o.state !== 'cancelada').sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)) });
+    g.dias.get(r.dia).push({ roteiro: r, ots });
   }
   return [...grupos.values()].sort((a, b) => a.equipe.localeCompare(b.equipe) || a.oficina.localeCompare(b.oficina, 'pt-BR'));
 }
@@ -53,11 +65,11 @@ function linhaOS(id, row, ex) {
     + `<td>${esc(row.local || row.unit)}</td><td>${esc(row.service)}</td><td>${esc(desc)}</td><td>${res}</td></tr>`;
 }
 
-export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe = null, oficina = null, ocultarConcluidas = false, geradoEm, liberadoEm, semAprovacao = false }) {
+export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe = null, oficina = null, localidade = null, ocultarConcluidas = false, geradoEm, liberadoEm, semAprovacao = false }) {
   const exec = new Map((execucao ?? []).map(e => [`${e.work_order_id}|${e.os_id}`, e]));
   const feita = (o, id) => exec.get(`${o.work_order_id}|${id}`)?.os_state === 'concluida';
   const osDe = o => (o.os_ids ?? []).filter(id => !(ocultarConcluidas && feita(o, id)));
-  const grupos = selecionar(kanban, { segunda, equipe, oficina });
+  const grupos = selecionar(kanban, { segunda, equipe, oficina, localidade, rows });
   const sexta = diasDaSemana(segunda)[4];
   const periodo = `${br(segunda, false)} a ${br(sexta)}`;
   const busca = id => rows instanceof Map ? rows.get(id) : rows?.[id];
@@ -86,7 +98,7 @@ export function montarRelatorio({ kanban, rows, execucao = [], segunda, equipe =
       <p class="sub">Siga a ordem dos dias. Ao executar, anote o resultado e o responsável — a baixa no sistema será feita depois.</p>
       ${corpo}</section>`;
   }).filter((_, i) => grupos[i] && [...grupos[i].dias.values()].some(l => l.some(x => x.ots.some(o => osDe(o).length))));
-  const rotulo = `${equipe ?? 'Todas as equipes'} · ${oficina ?? 'todas as oficinas'}`;
+  const rotulo = `${equipe ?? 'Todas as equipes'} · ${oficina ?? 'todas as oficinas'}${localidade ? ' · ' + localidade : ''}`;
   const vazio = `<section><h1>SEINFRA/UFG · SGM</h1><p class="sub">Nenhuma OT programada para ${esc(rotulo)} na semana de ${periodo}.</p></section>`;
   return {
     grupos: secoes.length,
