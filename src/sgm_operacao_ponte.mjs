@@ -252,7 +252,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // gravavam no navegador). A interface só mostra e PEDE; quem lê e grava no banco é a página
   // principal, que confere o perfil gestor. Todo texto vindo do banco é escapado aqui.
   const adm = { secao: 'acessos', acessos: null, areas: null, msg: '', erro: false, senha: null,
-    area: '', cat: '', busca: '', ajuda: false, novoAberto: false, ocupado: false, pedido: { acessos: false, areas: false } };
+    area: '', cat: '', busca: '', ajuda: false, novoAberto: false, editarUsuario: null, ocupado: false, pedido: { acessos: false, areas: false } };
   const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dataBr = iso => { const t = String(iso ?? '').slice(0, 10).split('-'); return t.length === 3 ? `${t[2]}/${t[1]}/${t[0]}` : ''; };
   const normA = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -322,11 +322,39 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const esc = (u.scopes || []).filter(x => x.active).map(x => `${x.team} · ${x.office}`);
       const acoes = u.is_self ? '<small>Sua conta</small>'
         : `<button type="button" class="sgma-link ${u.active ? 'sgma-perigo' : ''}" data-sgma-ativo="${h(u.user_id)}" data-ativar="${u.active ? '0' : '1'}">${u.active ? 'Desativar' : 'Reativar'}</button>` +
-          `<button type="button" class="sgma-link" data-sgma-senha="${h(u.user_id)}">Redefinir senha</button>`;
+          `<button type="button" class="sgma-link" data-sgma-senha="${h(u.user_id)}">Redefinir senha</button>` +
+          (u.role==='gestor'?'':`<button type="button" class="sgma-link" data-sgma-editar-usuario="${h(u.user_id)}">Alterar perfil / equipe / oficina</button>`);
       return `<tr class="${u.active ? '' : 'sgma-inativo'}"><td><b>${h(u.full_name)}</b><small>${h(u.email)}</small></td><td>${h(perfis[u.role] || u.role)}${u.active ? '' : '<small>Desativado</small>'}</td>` +
         `<td>${u.role === 'gestor' ? 'Todas as equipes e oficinas' : u.role === 'tecnico' ? 'Serviços gerais · área em Áreas de manutenção' : h(esc.join(' | ') || 'Sem equipe/oficina nesta campanha')}</td><td class="sgma-acoes">${acoes}</td></tr>`;
     }).join('');
-    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th>Usuário</th><th>Perfil</th><th>Equipe / oficina</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+    const pessoa = usuarios.find(u=>u.user_id===adm.editarUsuario);
+    if (pessoa && pessoa.role !== 'gestor' && !pessoa.is_self) {
+      const escolhas = Object.entries(perfis).filter(([id])=>id!=='gestor'&&
+        (/[^@]+@ufg[.]br$/i.test(pessoa.email)||['colaborador','tecnico','supervisor'].includes(id)));
+      const atuais = new Set((pessoa.scopes||[]).filter(x=>x.active).map(s=>s.team+'|'+s.office));
+      html += `<section class="sgma-cartao" id="sgmaEditarUsuario" data-sgma-usuario="${h(pessoa.user_id)}"
+        style="border:1px solid #a9c8da;background:#f3f9fc;border-radius:12px;padding:17px;margin:15px 0">
+        <div class="sgma-head"><div><span class="sectionlabel">GESTÃO DE ACESSOS</span>
+          <h3 style="margin:5px 0">Alterar acesso de ${h(pessoa.full_name)}</h3>
+          <small>${h(pessoa.email)}</small></div></div>
+        <p class="sub">Escolha o perfil e marque as combinações de equipes e oficinas autorizadas.
+          Alterações só terão efeito depois de salvar e serão registradas na auditoria.</p>
+        <label class="sgma-campo">Perfil<select data-sgma-edit-perfil>
+          ${escolhas.map(([v,nome])=>'<option value="'+h(v)+'" '+(v===pessoa.role?'selected':'')+'>'+h(nome)+'</option>').join('')}
+        </select></label>
+        <div data-sgma-edit-grade ${pessoa.role==='tecnico'?'hidden style="display:none"':''}>
+          <p class="sub" style="margin:12px 0 8px">Equipes e oficinas permitidas (é possível marcar mais de uma combinação):</p>
+          ${grade('editar-'+pessoa.user_id,atuais)}
+        </div>
+        <p class="sub" data-sgma-edit-tec ${pessoa.role==='tecnico'?'':'hidden style="display:none"'}>
+          Técnico de manutenção utiliza vínculo de área, sem equipe/oficina neste cadastro.</p>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0">
+          <button type="button" class="action" data-sgma-salvar-usuario>Salvar alterações</button>
+          <button type="button" class="secondary" data-sgma-cancelar-usuario>Cancelar</button>
+        </div>
+      </section>`;
+    }
+    html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th>Usuário</th><th>Perfil</th><th>Equipe / oficina</th><th>Ações</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
     return `<div id="sgmAdmin">${html}</div>`;
   }
 
@@ -476,6 +504,35 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       if (!adm[adm.secao]) adm.pedido[adm.secao] = false;   // sem dados (ex.: falha anterior): tenta de novo
       tab = adm.secao === 'areas' ? 31 : 19; render(); window.scrollTo(0, 0); return;
     }
+    if ('sgmaEditarUsuario' in d){
+      const pessoa=adm.acessos?.usuarios?.find(u=>u.user_id===d.sgmaEditarUsuario);
+      if(!pessoa||pessoa.is_self||pessoa.role==='gestor'){
+        marcarMsg('Perfil Gestor não pode ser alterado nesta tela.',true);return;
+      }
+      adm.editarUsuario=pessoa.user_id;adm.msg='';render();
+      document.getElementById('sgmaEditarUsuario')?.scrollIntoView({block:'nearest'});return;
+    }
+    if ('sgmaCancelarUsuario' in d){adm.editarUsuario=null;adm.msg='';render();return;}
+    if ('sgmaSalvarUsuario' in d){
+      const painel=document.getElementById('sgmaEditarUsuario');
+      const perfil=painel?.querySelector('[data-sgma-edit-perfil]')?.value||'';
+      const pessoa=adm.acessos?.usuarios?.find(u=>u.user_id===adm.editarUsuario);
+      if(!pessoa||pessoa.is_self||pessoa.role==='gestor'||perfil==='gestor'){
+        marcarMsg('Perfil Gestor não pode ser alterado aqui.',true);return;
+      }
+      const escopos=perfil==='tecnico'?[]:
+        [...(painel?.querySelectorAll('[data-sgma-escopo]:checked')||[])].map(x=>({
+          team:x.dataset.team,office:x.dataset.office,
+        }));
+      if(perfil!=='tecnico'&&!escopos.length){
+        marcarMsg('Selecione pelo menos uma equipe e uma oficina.',true);return;
+      }
+      armar(alvo,'Confirmar alterações',()=>{
+        marcarMsg('Atualizando perfil e equipes/oficinas no PostgreSQL…');
+        pedirAdmin('editar_perfil',{user_id:pessoa.user_id,perfil,escopos});
+      });
+      return;
+    }
     if ('sgmaAjuda' in d) { adm.ajuda = !adm.ajuda; alvo.setAttribute('aria-expanded', String(adm.ajuda)); mostrar(document.querySelector('#sgmAdmin .sgma-ajuda-texto'), adm.ajuda); return; }
     if ('sgmaCat' in d) { adm.cat = adm.cat === d.sgmaCat ? '' : d.sgmaCat; aplicarFiltroAreas(); return; }
     if ('sgmaLimpar' in d) { adm.cat = ''; adm.area = ''; adm.busca = ''; aplicarFiltroAreas(); return; }
@@ -544,6 +601,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   document.addEventListener('change', ev => {
     if (!ev.target.closest?.('#sgmAdmin')) return;
     if (ev.target.matches('[data-sgma-filtrosel]')) { adm.area = ev.target.value; aplicarFiltroAreas(); return; }
+    if(ev.target.matches('[data-sgma-edit-perfil]')){
+      const painel=ev.target.closest('#sgmaEditarUsuario'),tec=ev.target.value==='tecnico';
+      const grade=painel?.querySelector('[data-sgma-edit-grade]'),nota=painel?.querySelector('[data-sgma-edit-tec]');
+      if(grade){grade.hidden=tec;grade.style.display=tec?'none':'';}
+      if(nota){nota.hidden=!tec;nota.style.display=tec?'':'none';}
+      return;
+    }
     if (ev.target.matches('[data-sgma-perfil]')) {
       const c = ev.target.closest('[data-sgma-pedido]'), tec = ev.target.value === 'tecnico';
       const esc = c?.querySelector('[data-sgma-escopos]'), nota = c?.querySelector('[data-sgma-nota-tec]');
@@ -565,6 +629,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (m.dados) adm[m.secao] = m.dados;
     if (m.erro) { adm.pedido[m.secao] = m.dados ? true : adm.pedido[m.secao]; marcarMsg(String(m.erro), true); }
     else if (m.mensagem) marcarMsg(String(m.mensagem));
+    if(!m.erro && m.secao==='acessos' && /Perfil e escopos de/.test(m.mensagem||'')) adm.editarUsuario=null;
     if (m.senha && m.secao === 'acessos') adm.senha = m.senha;
     if (m.novo) adm.novoAberto = false;
     if (!naAdmin() || adm.secao !== m.secao) return;
