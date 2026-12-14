@@ -270,3 +270,12 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [ ] **PENDÊNCIA FUNCIONAL:** edição individual de oficina e equipe, além de outros atributos administrativos, requer nova API/RPC protegida e auditada, atualmente inexistente; não anunciar que esses campos já são editáveis. O catálogo e a classificação devem manter o dado original preservado e registrar versões anteriores.
 - [ ] Quando a OS for regularizada, confirmar sua saída da fila e sua elegibilidade para gerar OT no Banco de OS.
 - [ ] Homologar em banco isolado e validar preview; sem mexer nos dados de produção. A Vercel atingiu o limite diário de preview.
+
+## Homologação Execução → Finalizar OS (13/12/2026)
+- [x] Gestor validou pesquisa, filtros por situação/equipe/oficina, abertura de ficha completa e paginação (3.276 OS encontradas no teste relatado; 41 páginas).
+- [x] Adicionado filtro **Campus / localidade** a partir do campo `site` real de cada OS, independente da equipe e da oficina.
+- [x] Ajustada a sub-renderização que herdava cabeçalho da tela OT: título **Finalizar OS**, identificação `SEINFRA · EXECUÇÃO DA MANUTENÇÃO` e estilo do Resumo do Plano.
+- [x] Filtros compactados em cartão responsivo; tabela com coluna de ação curta e botão "Abrir ficha →" próximo aos dados, preservando a ficha e as RPC de baixa existentes.
+- [x] Sintaxe JS parseada sem erro; nenhuma gravação executada no PostgreSQL e nenhuma alteração na produção.
+- [ ] Homologação visual e funcional com preview atualizado, especialmente cabeçalho, campo Campus e abertura da ficha.
+- [ ] Funcionalidades de baixa/encerramento permanecem pendentes de testes em base isolada.
