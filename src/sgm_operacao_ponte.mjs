@@ -3860,6 +3860,174 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       workOrderId:id,date:dia,expectedRevision:it.revision,semRoteiro:!it.routeId
     }});
   },true);
+
+  // TELA "SEM LOCALIZAÇÃO" — fila de saneamento operacional, não o antigo
+  // demonstrativo estático de OS arquivadas/duplicadas.
+  const tri={q:'',problema:'todas',page:0,os:null,acao:'',mensagem:''};
+  const triMissing = row => {
+    const site=String(row.site||'').trim();
+    const building=String(row.building||'').trim();
+    const team=String(row.team||'').trim();
+    const office=String(row.office||'').trim();
+    return {
+      site:!site||/confirmar|indefinid|não informad|nao informad/i.test(site),
+      building:!building||/confirmar|indefinid|não informad|nao informad|sem local/i.test(building),
+      team:!team||/sem equipe|a definir|confirmar/i.test(team),
+      office:!office||/a definir|não identificad|nao identificad/i.test(office),
+    };
+  };
+  function triView(){
+    const rows=new Map((D.rows||[]).map(row=>[row.id,row]));
+    const abertas=new Map(bancoOS.map(item=>[item.os_id,item]));
+    const criticas=[...abertas.keys()].map(id=>rows.get(id)).filter(Boolean)
+      .map(row=>({row,missing:triMissing(row)}))
+      .filter(x=>Object.values(x.missing).some(Boolean) && !encerradas.has(x.row.id));
+    const numeros={all:criticas.length,site:criticas.filter(x=>x.missing.site).length,
+      building:criticas.filter(x=>x.missing.building).length,
+      team:criticas.filter(x=>x.missing.team).length,
+      office:criticas.filter(x=>x.missing.office).length};
+    const q=canonical(tri.q);
+    const filtradas=criticas.filter(({row,missing})=>
+      (tri.problema==='todas'||missing[tri.problema]) &&
+      (!q||canonical([row.req,row.id,row.site,row.building,row.unit,row.local,
+        row.office,row.team,row.service,row.desc].join(' ')).includes(q)));
+    const n=35,pages=Math.max(1,Math.ceil(filtradas.length/n));
+    tri.page=Math.max(0,Math.min(tri.page,pages-1));
+    const pagina=filtradas.slice(tri.page*n,(tri.page+1)*n);
+    const rotulo={site:'Campus não identificado',building:'Prédio não identificado',
+      team:'Equipe a definir',office:'Oficina a definir'};
+    const marcadores=m=>Object.keys(rotulo).filter(k=>m[k])
+      .map(k=>'<span class="sgmt-tag">'+rotulo[k]+'</span>').join('');
+    return `<style id="sgm-tri-css">
+      #sgm-tri{padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important}
+      #sgm-tri .sgmt-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+      #sgm-tri .sgmt-head h2{font-size:20px;margin:0;color:#183d57}
+      #sgm-tri .sgmt-lead{font-size:13px;color:#536e82;margin:6px 0 14px}
+      #sgm-tri .sgmt-counter{border:1px solid #dbbca4;background:#fff7ed;border-radius:12px;
+        display:inline-flex;gap:14px;align-items:center;padding:12px 18px;margin:0 0 12px}
+      #sgm-tri .sgmt-counter strong{font-size:32px;line-height:1;color:#ac531d}
+      #sgm-tri .sgmt-counter span{font-weight:700;color:#674d3a}
+      #sgm-tri .sgmt-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;
+        background:#fff;border:1px solid #d7e4ed;border-radius:10px;padding:13px;margin:0 0 14px}
+      #sgm-tri .sgmt-filters label{display:grid;gap:5px;font-size:12px;font-weight:700;flex:1 1 230px}
+      #sgm-tri .sgmt-filters input,#sgm-tri .sgmt-filters select{width:100%;min-height:38px}
+      #sgm-tri .sgmt-table-wrap{overflow:auto;max-height:70vh;background:#fff;border:1px solid #dce7ef;border-radius:11px}
+      #sgm-tri table{border-collapse:collapse;width:100%;min-width:850px;font-size:12.5px}
+      #sgm-tri th{position:sticky;top:0;background:#eaf2f8;color:#244760;padding:11px;text-align:left}
+      #sgm-tri td{border-top:1px solid #e7edf2;vertical-align:top;padding:12px}
+      #sgm-tri td small{display:block;color:#647d90;margin-top:4px}
+      #sgm-tri .sgmt-tag{display:inline-block;padding:4px 7px;margin:2px;
+        border-radius:99px;background:#fff1dc;color:#97510e;font-weight:700;font-size:10px}
+      #sgm-tri .sgmt-actions{display:flex;flex-wrap:wrap;gap:6px}
+      #sgm-tri .sgmt-actions button{white-space:nowrap;font-size:12px}
+      #sgm-tri .sgmt-pager{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:12px}
+      #sgm-tri .sgmt-modal{margin:16px 0;padding:18px;border:1px solid #accddd;
+        border-radius:12px;background:#eff8fc}
+      #sgm-tri .sgmt-modal textarea{width:100%;min-height:75px;margin:7px 0 10px}
+      #sgm-tri .sgmt-modal select,#sgm-tri .sgmt-modal input{min-height:38px;margin:6px}
+    </style>
+    <section id="sgm-tri" class="panel">
+      <div class="sgmt-head"><h2>Regularizar OS pendentes</h2></div>
+      <p class="sgmt-lead">Somente OS abertas com campus, prédio, equipe ou oficina sem definição. Corrija os dados para liberar o planejamento e a geração de OT.</p>
+      <div class="sgmt-counter"><strong>${numeros.all}</strong><span>OS aguardando regularização</span></div>
+      <div class="sgmt-filters">
+        <label>Pesquisar OS / local / serviço<input type="search" data-sgmt-search
+          placeholder="Nº OS, prédio, descrição..." value="${h(tri.q)}"></label>
+        <label>Informação pendente<select data-sgmt-filter>
+          ${[['todas','Todas as pendências'],['site','Campus / localidade'],
+          ['building','Prédio / edifício'],['team','Equipe'],['office','Oficina']]
+          .map(([k,label])=>'<option value="'+k+'" '+(tri.problema===k?'selected':'')+'>'+
+          h(label)+' · '+(k==='todas'?numeros.all:numeros[k])+'</option>').join('')}
+        </select></label>
+      </div>
+      <p class="sgmt-lead">${filtradas.length} OS encontradas · Página ${tri.page+1} de ${pages}.</p>
+      ${tri.mensagem?'<p role="status">'+h(tri.mensagem)+'</p>':''}
+      <div class="sgmt-table-wrap"><table><thead><tr>
+        <th>OS</th><th>Localidade / prédio</th><th>Equipe / oficina</th>
+        <th>Serviço e pendências</th><th>Ações</th>
+      </tr></thead><tbody>
+      ${pagina.map(({row,missing})=>`<tr>
+        <td><b>${h(row.req||row.id)}</b><small>${h(row.id)}</small></td>
+        <td>${h(row.site||'Campus não informado')}<small>${h(row.building||row.unit||row.local||'Prédio não informado')}</small></td>
+        <td>${h(row.team||'Equipe a definir')}<small>${h(row.office||'Oficina a definir')}</small></td>
+        <td><b>${h(row.service||'Serviço não informado')}</b>
+          <small>${h(String(row.desc||'').slice(0,220))}</small>
+          ${marcadores(missing)}</td>
+        <td><div class="sgmt-actions">
+          <button class="action" type="button" data-v40-link="${h(row.id)}">Corrigir local</button>
+          <button class="secondary" type="button" data-sgmt-close="${h(row.id)}">Concluir / cancelar</button>
+        </div></td>
+      </tr>`).join('')||'<tr><td colspan="5">Nenhuma OS aberta com essa pendência.</td></tr>'}
+      </tbody></table></div>
+      <div class="sgmt-pager">
+        <button class="secondary" type="button" data-sgmt-page="-1" ${tri.page===0?'disabled':''}>Anterior</button>
+        <span>Página ${tri.page+1} de ${pages}</span>
+        <button class="secondary" type="button" data-sgmt-page="1" ${tri.page>=pages-1?'disabled':''}>Próxima</button>
+      </div>
+      ${tri.os ? `<div class="sgmt-modal" aria-label="Encerramento administrativo da OS">
+        <h3>OS ${h(rows.get(tri.os)?.req||tri.os)} — conclusão ou encerramento</h3>
+        <p>Esta ação grava a baixa no PostgreSQL. OS pertencentes a OT aberta devem ser concluídas pela própria OT.</p>
+        <label>Tipo de encerramento<select data-sgmt-tipo>
+          <option value="executada" ${tri.acao==='executada'?'selected':''}>Concluída — serviço realizado</option>
+          <option value="sem_execucao" ${tri.acao==='sem_execucao'?'selected':''}>Sem execução — cancelamento justificado</option>
+        </select></label>
+        <label>Data<input type="date" data-sgmt-dia max="${hoje()}" value="${hoje()}"></label>
+        <label>Justificativa obrigatória<textarea data-sgmt-motivo maxlength="500" placeholder="Registre o motivo (5 a 500 caracteres)."></textarea></label>
+        <div class="sgmt-actions">
+          <button class="action" type="button" data-sgmt-confirm ${pendente?'disabled':''}>Confirmar encerramento</button>
+          <button class="secondary" type="button" data-sgmt-cancel>Voltar</button>
+        </div>
+      </div>` : ''}
+    </section>`;
+  }
+  const triRenderAnterior=render;
+  render=function(...args){
+    const resultado=triRenderAnterior.apply(this,args);
+    if(tab!==6)return resultado;
+    const conteudo=document.getElementById('content');
+    if(conteudo)conteudo.innerHTML=triView();
+    return resultado;
+  };
+  document.addEventListener('input',ev=>{
+    const input=ev.target.closest?.('[data-sgmt-search]');
+    if(!input||tab!==6)return;
+    const inicio=input.selectionStart,fim=input.selectionEnd;
+    tri.q=input.value;tri.page=0;render();
+    const outro=document.querySelector('[data-sgmt-search]');
+    outro?.focus({preventScroll:true});
+    try{outro?.setSelectionRange(inicio,fim)}catch{}
+  },true);
+  document.addEventListener('change',ev=>{
+    if(tab!==6||!ev.target.matches?.('[data-sgmt-filter],[data-sgmt-tipo]'))return;
+    ev.stopImmediatePropagation();
+    if(ev.target.hasAttribute('data-sgmt-filter')){tri.problema=ev.target.value;tri.page=0;render();}
+    else tri.acao=ev.target.value;
+  },true);
+  document.addEventListener('click',async ev=>{
+    if(tab!==6)return;
+    const b=ev.target.closest?.('[data-sgmt-page],[data-sgmt-close],[data-sgmt-cancel],[data-sgmt-confirm]');
+    if(!b)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(b.hasAttribute('data-sgmt-page')){tri.page=Math.max(0,tri.page+Number(b.dataset.sgmtPage));render();return;}
+    if(b.hasAttribute('data-sgmt-cancel')){tri.os=null;render();return;}
+    if(b.hasAttribute('data-sgmt-close')){
+      tri.os=b.dataset.sgmtClose;tri.acao='executada';render();
+      document.querySelector('.sgmt-modal')?.scrollIntoView({block:'nearest'});return;
+    }
+    if(pendente||!['Gestor','Supervisor'].includes(papelRotulo))return;
+    const motivo=document.querySelector('[data-sgmt-motivo]')?.value.trim()||'';
+    const dia=document.querySelector('[data-sgmt-dia]')?.value||'';
+    const tipo=document.querySelector('[data-sgmt-tipo]')?.value||'executada';
+    if(motivo.length<5||motivo.length>500||!dia||dia>hoje()){
+      tri.mensagem='Informe justificativa de 5 a 500 caracteres e data válida.';render();return;
+    }
+    const row=(D.rows||[]).find(r=>r.id===tri.os);
+    if(!await uiConfirm('Encerrar a OS '+(row?.req||tri.os)+' como '+(tipo==='executada'?'concluída':'sem execução')+'?'))return;
+    pendente=true;tri.mensagem='Gravando no PostgreSQL…';
+    enviar({type:'SGM_OP_ENCERRAR_OS',osId:tri.os,tipo,motivo,dia});
+    tri.os=null;render();
+  },true);
+
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
