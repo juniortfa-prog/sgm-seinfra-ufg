@@ -1973,7 +1973,7 @@ function bindRefrigeration(){
  });
 }
 
-function render(){document.body.classList.toggle('sgm-diag-view',tab===1);if(window.__sgmV55Ready===true)v55SyncTerritory();if(typeof v42CanTab==='function'&&!v42CanTab(tab))tab=([18,17,15,9,16,8].find(x=>v42CanTab(x))??16);persistState();filtered=filter();const avField=$('archiveView')?.closest('.field');if(avField)avField.classList.toggle('hidden',tab!==11);document.querySelector('.headerPeriod')?.classList.add('hidden');updateHeader();document.querySelector('.executive-strip')?.classList.toggle('hidden',[16,17,18,19,20,21].includes(tab));{const es=document.querySelector('.executive-strip');if(es){es.classList.toggle('v33-compact',![8,1,11].includes(tab));const h=es.querySelector('h2');if(h)h.textContent=[8,1,11].includes(tab)?'Resumo da manutenção':tabs[tab];}}$('filters').classList.toggle('hidden',tab!==11);// V26 — navegação por grupos operacionais para gestores e encarregados.
+function render(){document.body.classList.toggle('sgm-diag-view',false);if(window.__sgmV55Ready===true)v55SyncTerritory();if(typeof v42CanTab==='function'&&!v42CanTab(tab))tab=([18,17,15,9,16,8].find(x=>v42CanTab(x))??16);persistState();filtered=filter();const avField=$('archiveView')?.closest('.field');if(avField)avField.classList.toggle('hidden',tab!==11);document.querySelector('.headerPeriod')?.classList.add('hidden');updateHeader();document.querySelector('.executive-strip')?.classList.toggle('hidden',[16,17,18,19,20,21].includes(tab));{const es=document.querySelector('.executive-strip');if(es){es.classList.toggle('v33-compact',![8,1,11].includes(tab));const h=es.querySelector('h2');if(h)h.textContent=[8,1,11].includes(tab)?'Resumo da manutenção':tabs[tab];}}$('filters').classList.toggle('hidden',tab!==11);// V26 — navegação por grupos operacionais para gestores e encarregados.
 const navEl=$('nav');
 const navGroups=[
  {label:'Visão geral',first:8,items:[[8,'Resumo do plano'],[1,'Diagnóstico'],[11,'Resultados']]},
@@ -5539,7 +5539,7 @@ body.sgm-diag-view #v52Help{display:none!important}
    return active?String(active.dataset.tab)==='1':/^Diagnóstico geral$/i.test(document.querySelector('.executive-strip-heading h2')?.textContent.trim()||'');
  }
  function sync(){
-   const on=isDiag();
+   const on=false; // V55.80: cabeçalho substituído por sgm-hero-v5580 (isDiag preservado)
    if(document.body.classList.contains('sgm-diag-view')!==on)document.body.classList.toggle('sgm-diag-view',on);
    if(!on)return;
    const heading=document.querySelector('.executive-strip-heading');
@@ -5624,6 +5624,92 @@ function sync(){
 document.addEventListener('click',e=>{if(e.target.closest('.sgm-diag-to-results')){e.preventDefault();document.querySelector('.nav-secondary button[data-tab="11"]')?.click()}});
 let pending=false;new MutationObserver(()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;sync()})}).observe(document.body,{subtree:true,childList:true});
 sync();
+})();
+</script>
+<style id="sgm-hero-v5580">
+/* V55.80 — Cabeçalho no padrão de Resultados para Diagnóstico (tab 1) e Kanban (tab 22).
+   Só visual: não altera cálculos, dados nem permissões. */
+body.sgm-hero-view main>.executive-strip.executive-strip{
+ display:flex!important;flex-direction:column!important;gap:14px!important;width:100%!important;max-width:none!important;
+ margin:0 0 18px!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;
+}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading{
+ position:relative!important;overflow:hidden!important;box-sizing:border-box!important;width:100%!important;max-width:none!important;
+ display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;
+ min-height:150px!important;margin:0!important;padding:26px 32px!important;border:0!important;border-radius:16px!important;
+ background:linear-gradient(105deg,#0b2f4c 0%,#123f66 55%,#13707d 100%)!important;color:#fff!important;box-shadow:0 8px 18px #082c401c!important;
+}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading::after{
+ content:""!important;position:absolute!important;right:-70px!important;top:-120px!important;width:340px!important;height:340px!important;
+ border:56px solid #ffffff0c!important;border-radius:50%!important;pointer-events:none!important;display:block!important;
+}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading>div{position:relative!important;z-index:1!important}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading>div:first-child{flex:1 1 320px!important;min-width:0!important}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading .eyebrow-dark{
+ display:block!important;color:#bcd6e6!important;font-size:12px!important;font-weight:800!important;letter-spacing:1.6px!important;
+}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading h2{
+ color:#fff!important;font-size:clamp(30px,3vw,42px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:-.8px!important;margin:8px 0 0!important;
+}
+body.sgm-hero-view main>.executive-strip .v33-strip-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;flex-wrap:wrap!important;gap:12px!important}
+body.sgm-hero-view main>.executive-strip .v33-strip-actions button{
+ background:#ffffff12!important;border:1px solid #ffffffaa!important;color:#fff!important;border-radius:10px!important;padding:10px 16px!important;font-weight:700!important;
+}
+body.sgm-hero-view main>.executive-strip .v33-strip-actions button:hover{background:#ffffff26!important}
+body.sgm-hero-view main>.executive-strip .base-local-chip{
+ background:#ffffff14!important;border:1px solid #ffffff55!important;color:#e3f3f6!important;border-radius:10px!important;padding:9px 14px!important;font-weight:700!important;
+}
+body.sgm-hero-view main>.executive-strip .base-local-dot{background:#7de1a2!important}
+body.sgm-hero-view main>.executive-strip .headerMetrics{
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px!important;width:100%!important;max-width:none!important;margin:0!important;
+}
+body.sgm-hero-view main>.executive-strip .headerMetric{
+ position:relative!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;text-align:left!important;
+ gap:4px!important;min-height:150px!important;padding:20px 22px!important;border-radius:14px!important;
+ background:#fff!important;border:1px solid #dfe8ef!important;box-shadow:0 4px 14px #11334a10!important;
+}
+body.sgm-hero-view main>.executive-strip .headerMetric::before,body.sgm-hero-view main>.executive-strip .headerMetric::after{display:none!important}
+body.sgm-hero-view main>.executive-strip .headerMetric .hmIcon{display:flex!important}
+body.sgm-hero-view main>.executive-strip .headerMetric>span:not(.v39-hint){
+ font-size:12px!important;color:#5f7686!important;font-weight:800!important;letter-spacing:.6px!important;text-transform:uppercase!important;
+}
+body.sgm-hero-view main>.executive-strip .headerMetric strong{
+ color:#173e55!important;font-size:clamp(32px,3vw,44px)!important;line-height:1.15!important;font-weight:800!important;margin:8px 0 2px!important;letter-spacing:-1px!important;
+}
+body.sgm-hero-view main>.executive-strip .headerMetric small{display:block!important;color:#5d7383!important;font-size:13px!important}
+body.sgm-hero-view main>.executive-strip .headerMetric .v39-hint{display:block!important;color:#126f86!important;font-size:13px!important;font-weight:700!important;margin-top:auto!important;padding-top:10px!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="2"]{background:linear-gradient(135deg,#0c3954,#155d84)!important;border-color:#0c3954!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="2"] strong,
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="2"] span,
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="2"] small,
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="2"] .v39-hint{color:#fff!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="4"]{background:#edf9f4!important;border-color:#cce9dc!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="4"] strong{color:#087c66!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="5"]{background:#fff8ee!important;border-color:#f1e2c8!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="5"] strong{color:#93621e!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="0"],
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="1"],
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="6"]{display:none!important}
+body.sgm-hero-view main>.executive-strip #headerMetrics.headerMetrics{grid-template-columns:repeat(4,minmax(0,1fr))!important;width:100%!important;max-width:none!important}
+body.sgm-hero-view main>.executive-strip .headerMetric strong{align-self:flex-start!important;margin-left:0!important;text-align:left!important;order:0!important}
+@media(max-width:1060px){body.sgm-hero-view main>.executive-strip #headerMetrics.headerMetrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:650px){body.sgm-hero-view main>.executive-strip #headerMetrics.headerMetrics{grid-template-columns:1fr!important}body.sgm-hero-view main>.executive-strip .executive-strip-heading{padding:20px!important}}
+</style>
+<script id="sgm-hero-v5580-js">
+(function(){'use strict';
+ // Diagnóstico (1) e Kanban (22) usam o cabeçalho escuro; o eyebrow segue o de Resultados.
+ function ativo(){try{return typeof tab!=='undefined'&&(tab===1||tab===22)}catch(e){return false}}
+ function sync(){
+  const on=ativo();
+  if(document.body.classList.contains('sgm-hero-view')!==on)document.body.classList.toggle('sgm-hero-view',on);
+  if(!on)return;
+  const eb=document.querySelector('main>.executive-strip .executive-strip-heading .eyebrow-dark');
+  if(eb&&eb.textContent!=='SGM · SEINFRA / UFG')eb.textContent='SGM · SEINFRA / UFG';
+  const h2=document.querySelector('main>.executive-strip .executive-strip-heading h2');
+  if(h2&&tab===1&&h2.textContent!=='Diagnóstico geral')h2.textContent='Diagnóstico geral';
+ }
+ let p=false;new MutationObserver(()=>{if(p)return;p=true;requestAnimationFrame(()=>{p=false;sync()})}).observe(document.body,{subtree:true,childList:true});
+ sync();
 })();
 </script>
 </body></html>
