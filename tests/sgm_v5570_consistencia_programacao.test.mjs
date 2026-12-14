@@ -19,10 +19,11 @@ test('V55.70: proposta não é OT gravada; programação exige ação do gestor 
   assert.match(bridge,/Programar OT existente/);
   assert.match(bridge,/propostas não são OT gravadas|Propostas não são OT gravadas/i);
 });
-test('V55.70: relatório mostra OS antes da aprovação, mas bloqueia PDF',()=>{
-  assert.match(bridge,/const imprimirLiberado = filtradas.length>0 && filtradas.every/);
-  assert.match(bridge,/PDF disponível somente após/);
-  assert.match(relatorio,/rotas\.some\(r => r\.revisao !== 'aprovado'\)/);
+test('V55.77: relatório imprime somente OT oficiais, respeitando configuração de aprovação',()=>{
+  assert.match(bridge,/const imprimirLiberado = rotasOficiais.length>0/);
+  assert.match(bridge,/semAprov \|\| rotasOficiais.every/);
+  assert.match(bridge,/Relatório liberado com as OT oficialmente programadas/);
+  assert.match(relatorio,/s\.inicio\?\.aprovacaoObrigatoria !== false && rotas\.some/);
   assert.match(relatorio,/PDF não liberado/);
 });
 test('V55.70: script de interface injetado permanece com sintaxe válida',()=>{
@@ -31,4 +32,24 @@ test('V55.70: script de interface injetado permanece com sintaxe válida',()=>{
  const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
  assert.equal(scripts.length,1);
  assert.doesNotThrow(()=>new Function(scripts[0][1]));
+});
+
+test('Sem localização tem fila operacional e não exibe arquivo legado como ação principal',()=>{
+  assert.match(bridge,/Regularizar OS pendentes/);
+  assert.match(bridge,/new Map\(bancoOS\.map\(item=>\[item\.os_id,item\]\)\)/);
+  assert.match(bridge,/row\.buildingConfirmed!==true/);
+  assert.match(bridge,/data-v40-link=/);
+  assert.match(bridge,/data-sgmt-close=/);
+  assert.match(bridge,/SGM_OP_ENCERRAR_OS/);
+});
+
+test('Finalizar OT oferece todas as situações com seleção restrita às aptas',()=>{
+  assert.match(bridge,/const concluida=it.state==='concluida',cancelada=it.state==='cancelada'/);
+  assert.match(bridge,/\['todas','Todas as OT'\]/);
+  assert.match(bridge,/\['criada','Criadas'\]/);
+  assert.match(bridge,/\['planejada','Planejadas'\]/);
+  assert.match(bridge,/\['encerrada','Encerradas'\]/);
+  assert.match(bridge,/x\.apta\?'':'disabled'/);
+  assert.match(bridge,/SGM_OP_CONCLUIR_OTS/);
+  assert.match(bridge,/data-sgmc-page/);
 });

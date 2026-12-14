@@ -5,16 +5,18 @@ import { readFileSync } from 'node:fs';
 const bridge = readFileSync(new URL('../src/sgm_operacao_ponte.mjs', import.meta.url), 'utf8');
 const report = readFileSync(new URL('../src/sgm_relatorio_ui.mjs', import.meta.url), 'utf8');
 
-test('V55.68: prévia de quatro semanas distingue OT existente, agendada e nova proposta', () => {
+test('V55.76: prévia de quatro semanas mostra OT reais e fila permanente', () => {
   assert.match(bridge, /function resumoHorizonte\(\)/);
   assert.match(bridge, /const rotasFuturas = new Set\(\)/);
   assert.match(bridge, /rotasFuturas\.has\(ot\.id\)/);
   assert.match(bridge, /v53OTActiveCount\(ot\)/);
   assert.match(bridge, /planoOriginal\(\)\.all/);
   assert.match(bridge, /for \(const proposta of propostas\(\)\)/);
-  assert.match(bridge, /Em roteiro = OT registrada nessa semana/);
-  assert.match(bridge, /OT existentes a programar/);
-  assert.match(bridge, /Novas OT propostas/);
+  assert.match(bridge, /Visão por semana · OT já registradas no PostgreSQL/);
+  assert.match(bridge, /Fila A programar/);
+  assert.match(bridge, /fila permanente|coluna A programar é permanente/i);
+  assert.match(bridge, /Gerar programação da semana · .*? OT/);
+  assert.match(bridge, /const previstas=previsoesCompartilhadas\(dias\)/);
 });
 
 test('V55.68: abrir a semana no Kanban não grava proposta ou altera roteiro', () => {

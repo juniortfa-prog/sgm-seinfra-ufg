@@ -1251,6 +1251,15 @@ td,th{font-variant-numeric:tabular-nums}
 @media(max-width:1050px){.v542-shell{grid-template-columns:185px minmax(0,1fr)}}
 @media(max-width:700px){.v542-shell{display:block}.v542-aside{margin-bottom:14px}.v563-hero{padding:19px 17px!important}.v563-hero-side{width:100%;min-width:0}.v563-hero-date{font-size:22px}.v563-checkpoint>.v47-start{padding:17px!important}}
 @media print{.v563-hero-side>.action{display:none}}
+</style><style id="sgm-simplificado-nav-interno">#fixedShell .nav-secondary button[data-tab="3"]{display:none!important}</style><style id="sgm-simplificado-ocultar-legados">
+/* As páginas antigas mantêm os endereços internos, fora da navegação principal. */
+.nav-secondary[aria-label="Páginas de Execução"] button[data-tab="15"],
+.nav-secondary[aria-label="Páginas de Execução"] button[data-tab="10"],
+.nav-secondary[aria-label="Páginas de Execução"] button[data-tab="20"],
+.nav-secondary[aria-label="Páginas de Execução"] button[data-tab="17"],
+.nav-secondary[aria-label="Páginas de Execução"] button[data-tab="18"],
+.nav-secondary[aria-label="Páginas de Execução"] button[data-sgmr-pagina],
+.nav-secondary[aria-label="Páginas de Consultas"] button[data-tab="11"]{display:none!important}
 </style>
 <!-- SGM DIAGNOSTICO VISUAL V55.80 - FALLBACK CSS SEM JS -->
 <style id="sgm-diag-fallback-v5580">
@@ -1371,7 +1380,7 @@ function v557Final(o){
  return '<div class="sub v557-wait">Conferida; aguardando finalização pela Secretaria de OS.</div>';
 }
 </script><script id="data" type="application/json">{"rows":[],"sites":[],"staff":[],"raw":0,"reqoffice":0,"refdate":"2026-11-09","latest":"2026-11-06","histrefs":0,"sources":[]}</script><script>
-'use strict';/* V55.79 — número da versão exibido nas telas: altere SOMENTE aqui. */const SGM_VERSAO='V55.79';try{document.title+=' · '+SGM_VERSAO;document.addEventListener('DOMContentLoaded',()=>{for(const el of document.querySelectorAll('[data-sgm-versao-rodape]'))el.textContent=el.textContent.replace(/^Versão [V\d.]+/,'SGM '+SGM_VERSAO)})}catch(e){}/* V53: consolidação da V52; correção do passivo dinâmico, cache e aprovação; dados e PDF preservados. */const D=JSON.parse(document.getElementById('data').textContent);/* V55.8 — Refrigeração é oficina comum da manutenção: mesma programação, GUT original e filtros. A divisão de origem fica em sourceDiv. */for(const r of D.rows){if(r.office==='Refrigeração'&&r.div==='Equipamentos'){r.sourceDiv=r.div;r.div='Predial';}}const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const fmt=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:1});const dt=s=>s?s.split('-').reverse().join('/'):'—';const frontLabel=n=>'Frente '+String(n).padStart(2,'0');const uniq=a=>[...new Set(a)].sort((a,b)=>a.localeCompare(b,'pt-BR'));const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);const count=(a,f)=>a.filter(f).length;const group=(a,f)=>{const m=new Map();for(const x of a){let k=f(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x)}return [...m.entries()]};const rankP={'Crítica':0,'Alta':1,'Média':2,'Baixa':3,'Muito baixa':4,'Sem nota':5};const sortRows=(a,b)=>v543Tier(a)-v543Tier(b)||Number(!!v543Emergency(b))-Number(!!v543Emergency(a))||rankP[a.priority]-rankP[b.priority]||(b.gut||0)-(a.gut||0)||a.first.localeCompare(b.first);const tag=p=>`<span class="tag ${p==='Crítica'?'crit':p==='Alta'?'high':p==='Média'?'medium':p==='Baixa'?'low':''}">${esc(p)}</span>`;const tbl=(head,rows)=>`<div class="tablewrap"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${head.length}" class="empty">Nenhum registro para os filtros selecionados.</td></tr>`}</tbody></table></div>`;const kpi=(label,n,sub)=>`<div class="kpi"><div class="label">${esc(label)}</div><strong>${esc(typeof n==='number'?fmt(n):n)}</strong><small>${esc(sub||'')}</small></div>`;const panel=(title,html)=>`<section class="panel"><h2>${esc(title)}</h2>${html}</section>`;const foldStateV38={};
+'use strict';/* Número da versão exibido nas telas: altere SOMENTE aqui. */const SGM_VERSAO='V55.80';try{document.title+=' · '+SGM_VERSAO;document.addEventListener('DOMContentLoaded',()=>{for(const el of document.querySelectorAll('[data-sgm-versao-rodape]'))el.textContent=el.textContent.replace(/^Versão [V\d.]+/,'SGM '+SGM_VERSAO)})}catch(e){}/* V53: consolidação da V52; correção do passivo dinâmico, cache e aprovação; dados e PDF preservados. */const D=JSON.parse(document.getElementById('data').textContent);/* V55.8 — Refrigeração é oficina comum da manutenção: mesma programação, GUT original e filtros. A divisão de origem fica em sourceDiv. */for(const r of D.rows){if(r.office==='Refrigeração'&&r.div==='Equipamentos'){r.sourceDiv=r.div;r.div='Predial';}}const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const fmt=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:1});const dt=s=>s?s.split('-').reverse().join('/'):'—';const frontLabel=n=>'Frente '+String(n).padStart(2,'0');const uniq=a=>[...new Set(a)].sort((a,b)=>a.localeCompare(b,'pt-BR'));const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);const count=(a,f)=>a.filter(f).length;const group=(a,f)=>{const m=new Map();for(const x of a){let k=f(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x)}return [...m.entries()]};const rankP={'Crítica':0,'Alta':1,'Média':2,'Baixa':3,'Muito baixa':4,'Sem nota':5};const sortRows=(a,b)=>v543Tier(a)-v543Tier(b)||Number(!!v543Emergency(b))-Number(!!v543Emergency(a))||rankP[a.priority]-rankP[b.priority]||(b.gut||0)-(a.gut||0)||a.first.localeCompare(b.first);const tag=p=>`<span class="tag ${p==='Crítica'?'crit':p==='Alta'?'high':p==='Média'?'medium':p==='Baixa'?'low':''}">${esc(p)}</span>`;const tbl=(head,rows)=>`<div class="tablewrap"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${head.length}" class="empty">Nenhum registro para os filtros selecionados.</td></tr>`}</tbody></table></div>`;const kpi=(label,n,sub)=>`<div class="kpi"><div class="label">${esc(label)}</div><strong>${esc(typeof n==='number'?fmt(n):n)}</strong><small>${esc(sub||'')}</small></div>`;const panel=(title,html)=>`<section class="panel"><h2>${esc(title)}</h2>${html}</section>`;const foldStateV38={};
 function foldIsOpenV38(id,defaultOpen=false){
   if(Object.prototype.hasOwnProperty.call(foldStateV38,id))return foldStateV38[id];
   try{const saved=localStorage.getItem('seinfra_v38_fold_'+id);if(saved!==null)return saved==='1'}catch(_){}
@@ -1425,7 +1434,7 @@ function v548BarsWithTotal(a,key){
    (counted!==a.length?`<div class="note warn">Atenção: ${fmt(a.length-counted)} OS sem classificação. Conferir dados.</div>`:'');
 }
 function jump(o){Object.assign(F,o);page=0;tab=11;makeFilters();render()}
-function overview(a){let s=summary(a),raw=sum(a,r=>r.count);let html=`<div class="kpis">${kpi('Demandas consolidadas',fmt(s.n),'Demandas abertas no recorte')}${kpi('Registros associados',fmt(raw),fmt(raw-s.n)+' registros redundantes')}${kpi('Críticas',fmt(s.crit),'Indícios a validar')}${kpi('Funcionalidade essencial',fmt(s.essential),'Condições de uso')}${kpi('Sem localização',fmt(D.rows.filter(r=>r.archive.length&&r.div==='Predial'&&r.date>=cut()).length),'OS sem campo Local informado')}</div>`;html+=`<div class="v548-balance-shortcut"><div><strong>Onde está o demonstrativo completo das OS?</strong><small>Consulte a tabela Situação × Predial × Refrigeração × Total, com todas as demandas e pendências conciliadas.</small></div><button type="button" class="action" id="v548-open-balance">Ver Balanço e resultados ↗</button></div>`;html+=note('Os quantitativos representam ocorrências consolidadas ainda abertas, não peças ou serviços confirmados em campo. As conclusões registradas neste sistema saem do passivo e continuam disponíveis em Execução → Acompanhamento e Visão geral → Resultados. A base original de novembro já excluiu finalizadas, avaliadas e canceladas no sistema de origem.');html+=`<div class="columns">${panel('Passivo por oficina',v548BarsWithTotal(a,r=>r.office))}${panel('Distribuição por prioridade',`<p class="v33-hint">Prioridade pela matriz GUT, com o mesmo critério para todas as oficinas, inclusive refrigeração.</p>`+v548BarsWithTotal(a,r=>r.priority))}</div>`;html+=panel('Comparativo territorial',tbl(['Equipe / localidade','Demandas','Críticas','Funcionalidade','Altas','GUT acumulada'],groupRank(a,r=>r.team+' · '+r.site).map(g=>[esc(g.k),fmt(g.n),fmt(g.crit),fmt(g.essential),fmt(g.high),fmt(g.gut)])));html+=`<div class="columns">${panel('Serviços por categoria',v548BarsWithTotal(a,r=>r.category))}${panel('Status da base',v548BarsWithTotal(a,r=>r.status))}</div>`;html+=panel('Atenção da gestão',`<div class="kpis" style="grid-template-columns:repeat(3,1fr)">${kpi('Aguardam material',fmt(s.material),'Separadas do cronograma executável')}${kpi('GUT sem nota',fmt(s.unknown),'Triagem técnica necessária')}${kpi('Possível repetição',fmt(count(a,r=>r.duplicate)),'Ocorrências mantidas para revisão')}</div>`);return html}
+function overview(a){let s=summary(a),raw=sum(a,r=>r.count);let html='';html+=note('Os quantitativos representam ocorrências consolidadas ainda abertas, não peças ou serviços confirmados em campo. As conclusões registradas neste sistema saem do passivo e continuam disponíveis em Execução → Acompanhamento e Visão geral → Resultados. A base original de novembro já excluiu finalizadas, avaliadas e canceladas no sistema de origem.');html+=`<div class="columns">${panel('Passivo por oficina',v548BarsWithTotal(a,r=>r.office))}${panel('Distribuição por prioridade',`<p class="v33-hint">Prioridade pela matriz GUT, com o mesmo critério para todas as oficinas, inclusive refrigeração.</p>`+v548BarsWithTotal(a,r=>r.priority))}</div>`;html+=panel('Comparativo territorial',tbl(['Equipe / localidade','Demandas','Críticas','Funcionalidade','Altas','GUT acumulada'],groupRank(a,r=>r.team+' · '+r.site).map(g=>[esc(g.k),fmt(g.n),fmt(g.crit),fmt(g.essential),fmt(g.high),fmt(g.gut)])));html+=`<div class="columns">${panel('Serviços por categoria',v548BarsWithTotal(a,r=>r.category))}${panel('Status da base',v548BarsWithTotal(a,r=>r.status))}</div>`;return html}
 function ranking(a){let mode=expanded?'unit':'building';let gs=groupRank(a,r=>[r.team,r.site,r.office,mode==='unit'?r.unit:r.building].join(' | '));return panel('Ranking de atendimento por oficina e localidade',`<div class="row space"><div class="sub">Ordem: críticas → funcionalidade essencial → altas → soma GUT → volume. Clique na localidade para consultar as demandas.</div><button class="secondary" id="toggleRank">${expanded?'Agrupar por edifício':'Agrupar por unidade'}</button></div>${tbl(['Ordem','Equipe','Localidade','Oficina','Edifício / unidade','Demandas','Críticas','Essenciais','Altas','GUT'],gs.map((g,i)=>{let r=g.r[0],b=mode==='unit'?r.unit:r.building;return [i+1,esc(r.team),esc(r.site),esc(r.office),`<button class="link" data-group="${esc(g.k)}">${esc(b)}</button>`,fmt(g.n),fmt(g.crit),fmt(g.essential),fmt(g.high),fmt(g.gut)]}))}${note('O sufixo “edifício a confirmar” indica agrupamento por unidade requisitante, não a identificação de um único prédio físico. O local original é preservado em cada demanda.')}`)}
 function demands(a){let r=a.filter(x=>!revOnly||x.duplicate||x.gut===null||x.review||x.team==='Sem equipe'||!x.buildingConfirmed||x.locconf!=='Local explícito'&&x.locconf!=='Edifício identificado').sort(sortRows);let pages=Math.max(1,Math.ceil(r.length/35));page=Math.min(page,pages-1);let x=r.slice(page*35,page*35+35);return panel('Matriz GUT e base de demandas',`<div class="row space"><span class="sub">${fmt(r.length)} ocorrências · 35 por página · clique na requisição para detalhes.</span><label class="inlinecheck"><input type="checkbox" id="revOnly" ${revOnly?'checked':''}> Somente casos para revisão</label></div>${tbl(['Requisição','Abertura','Equipe / campus','Oficina','Unidade / edifício','Local e descrição','Categoria','G / U / T','GUT','Prioridade','Status'],x.map(r=>[`<button class="link" data-id="${r.id}">${esc(r.req)}</button><br><span class="sub">${esc(r.id)} · ${r.count} reg.</span>`,dt(r.date),esc(r.team)+'<br>'+esc(r.site),esc(r.office),esc(r.unit)+'<br><span class="sub">'+esc(r.building)+'</span>',esc(r.local)+'<br><span class="sub">'+esc(r.desc.slice(0,145))+(r.desc.length>145?'…':'')+'</span>',esc(r.category),r.g===null?'—':`${r.g} / ${r.u} / ${r.t}`,r.gut??'—',tag(r.priority),esc(r.status)+(isOperational(r)?'<br>'+execTag(executionStatus(r)):'')]))}<div class="pagination"><button class="secondary" id="prev" ${page===0?'disabled':''}>Anterior</button><span>${page+1} / ${pages}</span><button class="secondary" id="next" ${page>=pages-1?'disabled':''}>Próxima</button></div>`)}
 function cap(team,office){let c=caps[team+'|'+office];if(!c)return {qty:0,front:1,fronts:0,productive:0};let fronts=Math.floor(c.qty/c.front),productive=fronts*c.front*(9.8-settings.lunch)*settings.productivity/100*(1-settings.reserve/100);return {...c,fronts,productive}}
@@ -1964,15 +1973,15 @@ function bindRefrigeration(){
  });
 }
 
-function render(){document.body.classList.toggle('sgm-diag-view',tab===1);if(window.__sgmV55Ready===true)v55SyncTerritory();if(typeof v42CanTab==='function'&&!v42CanTab(tab))tab=([18,17,15,9,16,8].find(x=>v42CanTab(x))??16);persistState();filtered=filter();const avField=$('archiveView')?.closest('.field');if(avField)avField.classList.toggle('hidden',tab!==11);document.querySelector('.headerPeriod')?.classList.add('hidden');updateHeader();document.querySelector('.executive-strip')?.classList.toggle('hidden',[16,17,18,19,20,21].includes(tab));{const es=document.querySelector('.executive-strip');if(es){es.classList.toggle('v33-compact',![8,1,11].includes(tab));const h=es.querySelector('h2');if(h)h.textContent=[8,1,11].includes(tab)?'Resumo da manutenção':tabs[tab];}}$('filters').classList.toggle('hidden',tab!==11);// V26 — navegação por grupos operacionais para gestores e encarregados.
+function render(){document.body.classList.toggle('sgm-diag-view',false);if(window.__sgmV55Ready===true)v55SyncTerritory();if(typeof v42CanTab==='function'&&!v42CanTab(tab))tab=([18,17,15,9,16,8].find(x=>v42CanTab(x))??16);persistState();filtered=filter();const avField=$('archiveView')?.closest('.field');if(avField)avField.classList.toggle('hidden',tab!==11);document.querySelector('.headerPeriod')?.classList.add('hidden');updateHeader();document.querySelector('.executive-strip')?.classList.toggle('hidden',[16,17,18,19,20,21].includes(tab));{const es=document.querySelector('.executive-strip');if(es){es.classList.toggle('v33-compact',![8,1,11].includes(tab));const h=es.querySelector('h2');if(h)h.textContent=[8,1,11].includes(tab)?'Resumo da manutenção':tabs[tab];}}$('filters').classList.toggle('hidden',tab!==11);// V26 — navegação por grupos operacionais para gestores e encarregados.
 const navEl=$('nav');
 const navGroups=[
  {label:'Visão geral',first:8,items:[[8,'Resumo do plano'],[1,'Diagnóstico'],[11,'Resultados']]},
- {label:'Planejamento',first:0,items:[[0,'Mobilização'],[22,'Kanban'],[24,'Banco de OS'],[12,'Calendário'],[9,'Semanal OT'],[14,'Viagens']]},
- {label:'Cadastramento',first:4,items:[[4,'Profissionais'],[5,'Por edifício']]},
- {label:'Execução',first:15,items:[[17,'Agenda diária · distribuição'],[15,'Ordens de trabalho'],[18,'Minhas OT'],[10,'Acompanhamento da Execução'],[20,'Pendências']]},
- {label:'Consultas',first:2,items:[[2,'Locais e oficinas'],[3,'OS e prioridades'],[6,'Sem localização'],[7,'Critérios'],[21,'Fluxos de trabalho'],[16,'Manual do sistema']]},
- {label:'Administração',first:19,items:[[19,'Painel administrativo']]}
+ {label:'Planejamento',first:0,items:[[0,'Mobilização'],[24,'Banco de OS'],[22,'Kanban'],[12,'Calendário'],[32,'Alterar data OS/OT'],[9,'Semanal OT · PDF'],[14,'Viagens'],[6,'Sem localização']]},
+ {label:'Execução',first:25,items:[[25,'Finalizar OS'],[26,'Finalizadas OS/OT'],[15,'Ordens de trabalho'],[10,'Acompanhamento'],[20,'Pendências'],[17,'Agenda diária'],[18,'Minhas OT']]},
+ {label:'Consultas',first:27,items:[[27,'Status de OS/OT'],[28,'Ranking de encerramento'],[29,'Localidades OS/OT'],[3,'Base de apoio'],[11,'Resultados gerais']]},
+ {label:'Cadastramento',first:4,items:[[4,'Profissionais'],[31,'Localidades · edifícios'],[19,'Acessos']]},
+ {label:'Manuais',first:30,items:[[30,'Fluxos rápidos'],[16,'Manual geral do sistema']]}
 ].map(g=>({...g,items:g.items.filter(([i])=>v42CanTab(i))})).filter(g=>g.items.length).map(g=>({...g,first:g.items[0][0]}));
 const navGroup=navGroups.find(g=>g.items.some(([i])=>i===tab))||navGroups[0];
 navEl.innerHTML=`<div class="nav-primary" aria-label="Etapas da gestão">${navGroups.map(g=>`<button type="button" data-tab="${g.first}" class="${g===navGroup?'active':''}" ${g===navGroup?'aria-current="true"':''}>${V35_NAV_ICONS[g.label]||''}<span>${esc(g.label)}</span><small>${g.items.length} ${g.items.length===1?'página':'páginas'}</small></button>`).join('')}</div>`+
@@ -3558,15 +3567,16 @@ function v545Board(){
    Number(v564PendenteDeDiaAnterior(b.id))-Number(v564PendenteDeDiaAnterior(a.id))||
    v545Tier(a)-v545Tier(b)||String(a.id).localeCompare(String(b.id)));
  const dateFmt=d=>dt(d).slice(0,5);
- const toDisplay=waiting.slice(0,v545ShowAll?100:16);
+ // Fila completa disponível em todas as semanas; sem ocultar as OT excedentes.
+  const toDisplay=waiting;
   let h=`<section class="v545-flow" aria-label="Fluxo de gestão operacional"><span>01 · <b>Conferir OS</b></span><b>→</b><span>02 · <b>Formar / conferir OT</b></span><b>→</b><span class="active">03 · <b>Programar no Kanban</b></span><b>→</b><span>04 · <b>Aprovar roteiro</b></span><b>→</b><span>05 · <b>Executar</b></span></section>`;
  h+=`<div class="v545-controls"><div class="v545-week"><button type="button" class="secondary" data-v545-week="-1" ${v545Week<=0?'disabled':''} aria-label="Semana anterior">‹</button><strong>${dt(days[0])} a ${dt(days[4])}</strong><button type="button" class="secondary" data-v545-week="1" aria-label="Próxima semana">›</button><button type="button" class="secondary" data-v545-week="0">Semana inicial</button></div><label>Equipe<select id="v545-team"><option value="">Todas</option>${V42_TEAMS.map(t=>`<option value="${esc(t)}" ${v545Team===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label><label>Oficina<select id="v545-office"><option value="">Todas</option>${V42_OFFICES.map(t=>`<option value="${esc(t)}" ${v545Office===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label><label class="v545-search">Buscar OT, prédio ou OS<input type="search" id="v545-search" value="${esc(v545Search)}" placeholder="Digite e pressione Enter para buscar"></label><button type="button" class="secondary" data-v545-search="1">Buscar</button></div>`;
  // OT com data passada deixa a coluna do dia e volta somente à fila A programar,
  // mantendo o roteiro original no histórico e sem encerrar automaticamente as OS.
  const visible=placements.filter(p=>matchingIds.has(p.item.otId)&&p.route.date>=dataAtual);
- h+=`<div class="v545-metrics"><span><b>${active.length}</b> OT no recorte</span><span><b>${waiting.length}</b> OT aguardando programação</span><span><b>${visible.length}</b> atendimentos nesta semana</span><span><b>${visible.filter(p=>p.route.review!=='Aprovado').length}</b> aguardando aprovação</span><span class="v545-legend">● H1 institucional &nbsp; ● H2 emergência &nbsp; ● H3 passivo</span></div>`;
+ h+=`<div class="v545-metrics"><span><b>${active.length}</b> OT no recorte</span><span><b>${waiting.length}</b> OT sem data futura · fila permanente</span><span><b>${visible.length}</b> atendimentos nesta semana</span><span><b>${visible.filter(p=>p.route.review!=='Aprovado').length}</b> aguardando aprovação</span><span class="v545-legend">● H1 institucional &nbsp; ● H2 emergência &nbsp; ● H3 passivo</span></div>`;
  if(!v545CanEdit())h+='<div class="note warn">Seu perfil permite apenas consultar a programação no Kanban. Para modificar os cartões, solicite permissão ao gestor.</div>';
- h+=`<div class="v545-board" aria-label="Quadro de programação semanal"><section class="v545-column backlog" data-v545-drop="" aria-label="OT ainda não programadas"><header><b>📥 A programar</b><em>${waiting.length}</em></header><p>OT sem data futura, incluindo serviços que permaneceram pendentes após o dia previsto. ${v545CanEdit()?'Para OT de roteiro aprovado, reabra o roteiro antes de remarcar.':'Consulte antes de encaminhar.'}</p><div class="v545-column-body">${toDisplay.map(o=>v545Card(o)).join('')||'<div class="v545-empty">Nenhuma OT aguardando neste recorte.</div>'}</div>${waiting.length>16?`<button class="secondary v545-more" type="button" data-v545-more="1">${v545ShowAll?'Mostrar menos':'Mostrar até 100 OT'} · ${waiting.length}</button>`:''}</section>`;
+ h+=`<div class="v545-board" aria-label="Quadro de programação semanal"><section class="v545-column backlog" data-v545-drop="" aria-label="OT ainda não programadas"><header><b>📥 A programar</b><em>${waiting.length}</em></header><p>Fila permanente: OTs sem data futura e saldos pendentes de dias anteriores, também disponíveis nas próximas semanas. ${v545CanEdit()?'Para OT de roteiro aprovado, reabra o roteiro antes de remarcar.':'Consulte antes de encaminhar.'}</p><div class="v545-column-body">${toDisplay.map(o=>v545Card(o)).join('')||'<div class="v545-empty">Nenhuma OT aguardando neste recorte.</div>'}</div></section>`;
  const daynames=['Segunda','Terça','Quarta','Quinta','Sexta'];
  days.forEach((day,i)=>{
   const rows=visible.filter(p=>p.route.date===day).sort((a,b)=>a.item.start.localeCompare(b.item.start)||v545Tier(sdiRecords[a.item.otId])-v545Tier(sdiRecords[b.item.otId]));
@@ -4108,10 +4118,40 @@ v42State.users=v42State.users||[];window.__sgmV55Ready=true;v55SyncTerritory();
 
 render();
 
-</script><footer class="v33-footer"><div><b>SEINFRA · Universidade Federal de Goiás</b><span>Secretaria de Infraestrutura · Gestão da Manutenção</span></div><div><span>Fonte: exportação do sistema de OS da UFG (base de 09/11/2026) · OS concluídas preservadas no histórico local</span><span data-sgm-versao-rodape>Versão 55.14 · registros de execução salvos neste navegador — exporte o backup periodicamente</span></div></footer><script id="seinfra-v52-enhance">
+</script><footer class="v33-footer"><div><b>SEINFRA · Universidade Federal de Goiás</b><span>Secretaria de Infraestrutura · Gestão da Manutenção</span></div><div><span>Fonte: exportação do sistema de OS da UFG (base de 09/11/2026) · OS concluídas preservadas no histórico local</span><span data-sgm-versao-rodape>Versão 55.14 · registros de execução salvos neste navegador — exporte o backup periodicamente</span></div></footer><style id="sgm-visao-geral-titulos-css">
+/* Visão Geral: identidade de cabeçalho do Resumo do Plano para Diagnóstico e Resultados.
+   Mantém botões de PDF/fonte, sem modificar os cards ou filtros de Resultados. */
+.executive-strip.sgm-vg-title .executive-strip-heading {
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:16px!important;margin-bottom:14px!important;
+}
+.executive-strip.sgm-vg-title .executive-strip-heading>div {min-width:0}
+.executive-strip.sgm-vg-title .eyebrow-dark {
+  display:block!important;font-size:10px!important;font-weight:800!important;
+  color:#2784bf!important;letter-spacing:1.45px!important;
+}
+.executive-strip.sgm-vg-title .executive-strip-heading h2 {
+  font-size:24px!important;line-height:1.2!important;
+  font-weight:760!important;color:#102036!important;
+  letter-spacing:-.2px!important;margin:3px 0 0!important;
+}
+.executive-strip.sgm-vg-title .base-local-chip {flex-shrink:0}
+/* Subabas do Planejamento: restaura hierarquia do título sem interferir nos filtros ou KPIs operacionais. */
+.executive-strip.sgm-planning-title .executive-strip-heading {
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+}
+.executive-strip.sgm-planning-title .eyebrow-dark {display:block!important}
+.executive-strip.sgm-planning-title.v52-titleonly {padding-top:8px!important;padding-bottom:8px!important}
+
+@media(max-width:700px){
+  .executive-strip.sgm-vg-title .executive-strip-heading {
+    flex-direction:column!important;align-items:flex-start!important;gap:10px!important;
+  }
+}
+</style><script id="seinfra-v52-enhance">
 (function(){
  var PRI={'crítica':'#b53432','alta':'#d9731a','média':'#d9a516','baixa':'#3f8fc0','muito baixa':'#8fb0c6','sem nota':'#b4c0c9'};
- var TITLES={'1':'Diagnóstico geral','11':'Resultados'};
+ var TITLES={'1':'Diagnóstico geral','11':'Resultados da manutenção'};
  function activeTab(){var b=document.querySelector('.nav-secondary button.active[data-tab]');return b?b.dataset.tab:null}
  function enhance(){
   var t=activeTab();
@@ -4660,11 +4700,24 @@ function v52Header(){
 }
 
 /* ---------- faixa de indicadores e título padrão ---------- */
-const FULL=[8,1],COMPACT=[0,23,12,22,9,4,5,13,14];
+const FULL=[8,1,11],COMPACT=[0,23,12,22,9,4,5,13,14];
+// Padronização do cabeçalho: o Resumo do Plano é a referência visual.
+const SGM_PLANNING_TABS=[0,24,22,12,32,9,14,6];
+const SGM_PLANNING_TITLES={
+  0:'Mobilização',24:'Banco de OS',22:'Kanban',
+  12:'Calendário',32:'Alterar data OS/OT',
+  9:'Semanal OT',14:'Viagens',6:'Sem localização'
+};
 function v52Strip(){
   const es=document.querySelector('.executive-strip');if(!es||es.classList.contains('hidden'))return;
+  const planejamento=SGM_PLANNING_TABS.includes(tab);
   es.classList.toggle('v52-titleonly',!FULL.includes(tab)&&!COMPACT.includes(tab));
-  const h=es.querySelector('h2');if(h)h.textContent=tab===8?'Resumo da manutenção':tabs[tab];
+  es.classList.toggle('sgm-vg-title',FULL.includes(tab)||planejamento);
+  es.classList.toggle('sgm-planning-title',planejamento);
+  const eyebrow=es.querySelector('.eyebrow-dark');
+  if(eyebrow)eyebrow.textContent=planejamento?'SEINFRA · PLANEJAMENTO DA MANUTENÇÃO':'SEINFRA · CONTROLE DE ATENDIMENTOS';
+  const titles={8:'Resumo da manutenção',1:'Diagnóstico geral',11:'Resultados da manutenção'};
+  const h=es.querySelector('h2');if(h)h.textContent=SGM_PLANNING_TITLES[tab]??titles[tab]??tabs[tab];
 }
 
 let busy=false;
@@ -5486,7 +5539,7 @@ body.sgm-diag-view #v52Help{display:none!important}
    return active?String(active.dataset.tab)==='1':/^Diagnóstico geral$/i.test(document.querySelector('.executive-strip-heading h2')?.textContent.trim()||'');
  }
  function sync(){
-   const on=isDiag();
+   const on=false; // V55.80: cabeçalho substituído por sgm-hero-v5580 (isDiag preservado)
    if(document.body.classList.contains('sgm-diag-view')!==on)document.body.classList.toggle('sgm-diag-view',on);
    if(!on)return;
    const heading=document.querySelector('.executive-strip-heading');
@@ -5571,6 +5624,92 @@ function sync(){
 document.addEventListener('click',e=>{if(e.target.closest('.sgm-diag-to-results')){e.preventDefault();document.querySelector('.nav-secondary button[data-tab="11"]')?.click()}});
 let pending=false;new MutationObserver(()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;sync()})}).observe(document.body,{subtree:true,childList:true});
 sync();
+})();
+</script>
+<style id="sgm-hero-v5580">
+/* V55.80 — Cabeçalho no padrão de Resultados para Diagnóstico (tab 1) e Kanban (tab 22).
+   Só visual: não altera cálculos, dados nem permissões. */
+body.sgm-hero-view main>.executive-strip.executive-strip{
+ display:flex!important;flex-direction:column!important;gap:14px!important;width:100%!important;max-width:none!important;
+ margin:0 0 18px!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;
+}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading{
+ position:relative!important;overflow:hidden!important;box-sizing:border-box!important;width:100%!important;max-width:none!important;
+ display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;
+ min-height:150px!important;margin:0!important;padding:26px 32px!important;border:0!important;border-radius:16px!important;
+ background:linear-gradient(105deg,#0b2f4c 0%,#123f66 55%,#13707d 100%)!important;color:#fff!important;box-shadow:0 8px 18px #082c401c!important;
+}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading::after{
+ content:""!important;position:absolute!important;right:-70px!important;top:-120px!important;width:340px!important;height:340px!important;
+ border:56px solid #ffffff0c!important;border-radius:50%!important;pointer-events:none!important;display:block!important;
+}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading>div{position:relative!important;z-index:1!important}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading>div:first-child{flex:1 1 320px!important;min-width:0!important}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading .eyebrow-dark{
+ display:block!important;color:#bcd6e6!important;font-size:12px!important;font-weight:800!important;letter-spacing:1.6px!important;
+}
+body.sgm-hero-view main>.executive-strip .executive-strip-heading h2{
+ color:#fff!important;font-size:clamp(30px,3vw,42px)!important;line-height:1.15!important;font-weight:800!important;letter-spacing:-.8px!important;margin:8px 0 0!important;
+}
+body.sgm-hero-view main>.executive-strip .v33-strip-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;flex-wrap:wrap!important;gap:12px!important}
+body.sgm-hero-view main>.executive-strip .v33-strip-actions button{
+ background:#ffffff12!important;border:1px solid #ffffffaa!important;color:#fff!important;border-radius:10px!important;padding:10px 16px!important;font-weight:700!important;
+}
+body.sgm-hero-view main>.executive-strip .v33-strip-actions button:hover{background:#ffffff26!important}
+body.sgm-hero-view main>.executive-strip .base-local-chip{
+ background:#ffffff14!important;border:1px solid #ffffff55!important;color:#e3f3f6!important;border-radius:10px!important;padding:9px 14px!important;font-weight:700!important;
+}
+body.sgm-hero-view main>.executive-strip .base-local-dot{background:#7de1a2!important}
+body.sgm-hero-view main>.executive-strip .headerMetrics{
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px!important;width:100%!important;max-width:none!important;margin:0!important;
+}
+body.sgm-hero-view main>.executive-strip .headerMetric{
+ position:relative!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;text-align:left!important;
+ gap:4px!important;min-height:150px!important;padding:20px 22px!important;border-radius:14px!important;
+ background:#fff!important;border:1px solid #dfe8ef!important;box-shadow:0 4px 14px #11334a10!important;
+}
+body.sgm-hero-view main>.executive-strip .headerMetric::before,body.sgm-hero-view main>.executive-strip .headerMetric::after{display:none!important}
+body.sgm-hero-view main>.executive-strip .headerMetric .hmIcon{display:flex!important}
+body.sgm-hero-view main>.executive-strip .headerMetric>span:not(.v39-hint){
+ font-size:12px!important;color:#5f7686!important;font-weight:800!important;letter-spacing:.6px!important;text-transform:uppercase!important;
+}
+body.sgm-hero-view main>.executive-strip .headerMetric strong{
+ color:#173e55!important;font-size:clamp(32px,3vw,44px)!important;line-height:1.15!important;font-weight:800!important;margin:8px 0 2px!important;letter-spacing:-1px!important;
+}
+body.sgm-hero-view main>.executive-strip .headerMetric small{display:block!important;color:#5d7383!important;font-size:13px!important}
+body.sgm-hero-view main>.executive-strip .headerMetric .v39-hint{display:block!important;color:#126f86!important;font-size:13px!important;font-weight:700!important;margin-top:auto!important;padding-top:10px!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="2"]{background:linear-gradient(135deg,#0c3954,#155d84)!important;border-color:#0c3954!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="2"] strong,
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="2"] span,
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="2"] small,
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="2"] .v39-hint{color:#fff!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="4"]{background:#edf9f4!important;border-color:#cce9dc!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="4"] strong{color:#087c66!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="5"]{background:#fff8ee!important;border-color:#f1e2c8!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="5"] strong{color:#93621e!important}
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="0"],
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="1"],
+body.sgm-hero-view main>.executive-strip .headerMetric[data-v39-kpi="6"]{display:none!important}
+body.sgm-hero-view main>.executive-strip #headerMetrics.headerMetrics{grid-template-columns:repeat(4,minmax(0,1fr))!important;width:100%!important;max-width:none!important}
+body.sgm-hero-view main>.executive-strip .headerMetric strong{align-self:flex-start!important;margin-left:0!important;text-align:left!important;order:0!important}
+@media(max-width:1060px){body.sgm-hero-view main>.executive-strip #headerMetrics.headerMetrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:650px){body.sgm-hero-view main>.executive-strip #headerMetrics.headerMetrics{grid-template-columns:1fr!important}body.sgm-hero-view main>.executive-strip .executive-strip-heading{padding:20px!important}}
+</style>
+<script id="sgm-hero-v5580-js">
+(function(){'use strict';
+ // Diagnóstico (1) e Kanban (22) usam o cabeçalho escuro; o eyebrow segue o de Resultados.
+ function ativo(){try{return typeof tab!=='undefined'&&(tab===1||tab===22)}catch(e){return false}}
+ function sync(){
+  const on=ativo();
+  if(document.body.classList.contains('sgm-hero-view')!==on)document.body.classList.toggle('sgm-hero-view',on);
+  if(!on)return;
+  const eb=document.querySelector('main>.executive-strip .executive-strip-heading .eyebrow-dark');
+  if(eb&&eb.textContent!=='SGM · SEINFRA / UFG')eb.textContent='SGM · SEINFRA / UFG';
+  const h2=document.querySelector('main>.executive-strip .executive-strip-heading h2');
+  if(h2&&tab===1&&h2.textContent!=='Diagnóstico geral')h2.textContent='Diagnóstico geral';
+ }
+ let p=false;new MutationObserver(()=>{if(p)return;p=true;requestAnimationFrame(()=>{p=false;sync()})}).observe(document.body,{subtree:true,childList:true});
+ sync();
 })();
 </script>
 </body></html>

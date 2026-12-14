@@ -109,10 +109,22 @@ export function validarBancoOS(payload, campaignId) {
   }
   const vistos = new Set();
   for (const item of payload.items) {
+    const historico = item?.schedule_history;
     if (!item || !nonempty(item.os_id) || vistos.has(item.os_id) ||
         !['pendente', 'programada', 'em_execucao', 'nao_executada'].includes(item.progress_state) ||
         (item.work_order_id != null && !nonempty(item.work_order_id)) ||
-        (item.work_order_state != null && !['rascunho', 'programada', 'em_execucao', 'concluida', 'cancelada'].includes(item.work_order_state))) {
+        (item.work_order_state != null && !['rascunho', 'programada', 'em_execucao', 'concluida', 'cancelada'].includes(item.work_order_state)) ||
+        (item.planned_for != null && !datePattern.test(item.planned_for)) ||
+        (item.days_late != null && (!Number.isInteger(item.days_late) || item.days_late < 0)) ||
+        (historico != null && (!item.work_order_id || typeof historico.incomplete !== 'boolean' ||
+          (historico.original_planned_for != null && !datePattern.test(historico.original_planned_for)) ||
+          !Number.isSafeInteger(historico.reschedule_count) || historico.reschedule_count < 0 ||
+          !Array.isArray(historico.changes) || historico.changes.some(m => !m ||
+            (m.from != null && !datePattern.test(m.from)) ||
+            (m.to != null && !datePattern.test(m.to)) ||
+            typeof m.recorded_at !== 'string' || !Number.isFinite(Date.parse(m.recorded_at)) ||
+            (m.days_late_at_change != null &&
+              (!Number.isSafeInteger(m.days_late_at_change) || m.days_late_at_change < 0)))))) {
       throw Error('SGM: OS duplicada ou situação inconsistente no Banco de OS');
     }
     vistos.add(item.os_id);

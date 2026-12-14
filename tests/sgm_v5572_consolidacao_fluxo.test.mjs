@@ -16,8 +16,8 @@ test('V55.72: Calendário barra aprovação para semana com propostas ainda não
 });
 test('V55.72: Semanal OT mostra pendências e mantém PDF bloqueado sem aprovação',()=>{
  assert.match(ponte,/roteirosPendentes/);
- assert.match(ponte,/PDF disponível somente após/);
- assert.match(ui,/rotas.some\(r => r.revisao !== 'aprovado'\)/);
+ assert.match(ponte,/A impressão exige OT programadas/);
+ assert.match(ui,/s.inicio\?\.aprovacaoObrigatoria !== false && rotas.some\(r => r.revisao !== 'aprovado'\)/);
 });
 test('V55.72: PDF identifica revisão de cada roteiro e data/hora de emissão',()=>{
  assert.match(relatorio,/Rastreabilidade dos roteiros/);
