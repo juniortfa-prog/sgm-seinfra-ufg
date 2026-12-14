@@ -3771,6 +3771,16 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const selected=tab;tab=12;
     const result=reagRenderAnterior.apply(this,args);
     tab=selected;
+    // A renderização interna usa o Calendário como base, mas deve restaurar
+    // a identidade visual da aba real "Alterar data OS/OT".
+    const faixa=document.querySelector('.executive-strip');
+    if(faixa){
+      faixa.classList.add('sgm-vg-title','sgm-planning-title');
+      const titulo=faixa.querySelector('.executive-strip-heading h2');
+      if(titulo)titulo.textContent='Alterar data OS/OT';
+      const subtitulo=faixa.querySelector('.eyebrow-dark');
+      if(subtitulo)subtitulo.textContent='SEINFRA · PLANEJAMENTO DA MANUTENÇÃO';
+    }
     const c=document.getElementById('content');
     if(c)c.innerHTML=reagView();
     const menu=document.querySelector('.nav-secondary');
