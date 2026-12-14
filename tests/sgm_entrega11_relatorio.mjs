@@ -62,3 +62,24 @@ test('Banco de OS preserva a data atual e o atraso histórico como campos distin
   assert.throws(()=>validarBancoOS({...payload,items:[{...item,
     schedule_history:{...history,reschedule_count:-1}}]},'qa'),/inconsistente/);
 });
+
+test('Filtro de localidade considera o campus real das OS, mesmo com a mesma equipe',()=>{
+  const dados=[roteiro('2026-12-14',[ot('A'),ot('B')])];
+  const rows={
+    'A-OS':{site:'Campus Colemar',req:'A-OS',service:'Elétrica'},
+    'B-OS':{site:'Campus Samambaia',req:'B-OS',service:'Elétrica'}
+  };
+  const grupos=selecionar(dados,{segunda:'2026-12-14',localidade:'Campus Colemar',rows});
+  assert.deepEqual(grupos[0].dias.get('2026-12-14')[0].ots.map(x=>x.work_order_id),['A']);
+  const {html}=montarRelatorio({kanban:dados,rows,segunda:'2026-12-14',
+    localidade:'Campus Samambaia',geradoEm:'14/12/2026'});
+  assert.match(html,/B-OS/);
+  assert.doesNotMatch(html,/A-OS/);
+  assert.match(html,/Campus Samambaia/);
+});
+test('Sem filtro de localidade todas as OT oficiais são preservadas',()=>{
+  const dados=[roteiro('2026-12-14',[ot('A'),ot('B')])];
+  const rows={'A-OS':{site:'Campus Colemar'},'B-OS':{site:'Campus Samambaia'}};
+  const grupos=selecionar(dados,{segunda:'2026-12-14',rows});
+  assert.deepEqual(grupos[0].dias.get('2026-12-14')[0].ots.map(x=>x.work_order_id),['A','B']);
+});
