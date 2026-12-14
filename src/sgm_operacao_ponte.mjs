@@ -3060,7 +3060,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       @media(max-width:1150px){#content .sgmb-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
       @media(max-width:700px){#content .sgmb-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#content .sgmb-head h2{font-size:21px}}
     </style>
-    <section class="sgmb-head"><div><span class="sectionlabel">PLANEJAMENTO</span><h2>OS pendentes</h2></div></section>
+    <!-- V55.83: título "PLANEJAMENTO · OS pendentes" retirado; o nome da página já está na faixa escura. -->
     <div class="sgmb-summary">
       <button type="button" class="sgmb-overdue ${bancoFiltros.situacao==='atrasadas'?'ativo':''}" data-sgmb-only-overdue aria-pressed="${bancoFiltros.situacao==='atrasadas'?'true':'false'}" title="Mostrar somente OS pendentes cuja data programada já venceu">
         <b>${atrasadas.length}</b><span>OS ATRASADAS</span><small>${bancoFiltros.situacao==='atrasadas'?'Mostrando somente atrasadas · clique para voltar':'Clique para ver e reprogramar'}</small>
