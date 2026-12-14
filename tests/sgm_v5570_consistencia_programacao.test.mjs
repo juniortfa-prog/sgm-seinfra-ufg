@@ -42,3 +42,14 @@ test('Sem localização tem fila operacional e não exibe arquivo legado como a�
   assert.match(bridge,/data-sgmt-close=/);
   assert.match(bridge,/SGM_OP_ENCERRAR_OS/);
 });
+
+test('Finalizar OT oferece todas as situações com seleção restrita às aptas',()=>{
+  assert.match(bridge,/const concluida=it.state==='concluida',cancelada=it.state==='cancelada'/);
+  assert.match(bridge,/\['todas','Todas as OT'\]/);
+  assert.match(bridge,/\['criada','Criadas'\]/);
+  assert.match(bridge,/\['planejada','Planejadas'\]/);
+  assert.match(bridge,/\['encerrada','Encerradas'\]/);
+  assert.match(bridge,/x\.apta\?'':'disabled'/);
+  assert.match(bridge,/SGM_OP_CONCLUIR_OTS/);
+  assert.match(bridge,/data-sgmc-page/);
+});
