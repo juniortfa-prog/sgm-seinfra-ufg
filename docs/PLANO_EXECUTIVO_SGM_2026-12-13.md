@@ -239,3 +239,13 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [ ] Validar comportamento real do arraste em navegador autenticado; **não** afirmar resolvido sem homologação de arrastar, soltar, recarregar e conferir data no Calendário.
 - [ ] Gerar programação semanal fictícia no banco **isolado**, verificando idempotência, falha parcial, filtros, ausência de duplicidade, segunda a sexta e aprovação do roteiro.
 - [ ] Preview Vercel ainda não atualizado devido ao limite diário de deploy; alterações apenas no GitHub, PR #59 draft. Produção não alterada.
+
+## Homologação Planejamento → Alterar data OS/OT (14/12/2026)
+- [x] Cabeçalho padronizado ao modelo da Visão Geral; tratamento especial porque a subaba 32 usa uma sub-renderização do Calendário e poderia herdar título “Calendário”.
+- [x] Número da OT clicável para expandir relação integral das OS associadas, com número e descrição do serviço.
+- [x] Filtros de Equipe, Localidade, Oficina, Situação e busca por OT/OS/prédio/serviço.
+- [x] Visão padrão contempla **todas as OT carregadas do PostgreSQL**, inclusive concluídas/canceladas somente para consulta. Contagem e paginação de 40 sem truncamento artificial em 100.
+- [x] Layout de controles e tabela reorganizado; botão de data preserva regras do backend, revisão do roteiro e prevenção de escrita em OT concluída/cancelada.
+- [ ] Conferir se a consulta inicial carrega todo o acervo pretendido: a página não pode exibir OT que o endpoint de origem não retornou; 87 é possível total de OT atualmente carregadas, não prova cobertura histórica integral.
+- [ ] Validação funcional autenticada (filtros, detalhamento e alteração em ambiente isolado), CI e preview atualizados ainda pendentes. Limite diário Vercel impediu novo preview.
+- [ ] Alterações apenas em PR #59 draft, sem publicação em produção.
