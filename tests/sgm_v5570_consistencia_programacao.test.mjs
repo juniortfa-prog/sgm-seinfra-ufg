@@ -33,3 +33,12 @@ test('V55.70: script de interface injetado permanece com sintaxe válida',()=>{
  assert.equal(scripts.length,1);
  assert.doesNotThrow(()=>new Function(scripts[0][1]));
 });
+
+test('Sem localização tem fila operacional e não exibe arquivo legado como ação principal',()=>{
+  assert.match(bridge,/Regularizar OS pendentes/);
+  assert.match(bridge,/new Map\(bancoOS\.map\(item=>\[item\.os_id,item\]\)\)/);
+  assert.match(bridge,/row\.buildingConfirmed!==true/);
+  assert.match(bridge,/data-v40-link=/);
+  assert.match(bridge,/data-sgmt-close=/);
+  assert.match(bridge,/SGM_OP_ENCERRAR_OS/);
+});
