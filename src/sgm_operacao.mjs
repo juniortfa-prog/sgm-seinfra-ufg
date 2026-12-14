@@ -99,6 +99,27 @@ async function recarregar(tipo = 'SGM_OP_PROGRAMACAO_ATUALIZADA') {
   atualizarAprovacao();
 }
 
+// V55.85 — Barra de cima: saudação para quem está usando, no lugar dos números da programação.
+let nomeUsuario = '';
+async function carregarNomeUsuario() {
+  try {
+    const { data } = await client.auth.getUser();
+    const u = data?.user;
+    const bruto = String(u?.user_metadata?.full_name || u?.email?.split('@')[0] || '').replace(/[._\-0-9]+/g, ' ').trim();
+    const primeiro = bruto.split(/\s+/)[0] || '';
+    nomeUsuario = primeiro ? primeiro.charAt(0).toLocaleUpperCase('pt-BR') + primeiro.slice(1).toLocaleLowerCase('pt-BR') : '';
+  } catch { nomeUsuario = ''; }
+}
+function saudacao() {
+  const h = new Date().getHours();
+  const periodo = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  return `${periodo}${nomeUsuario ? ', ' + nomeUsuario : ''}! Bom trabalho.`;
+}
+function saudar() {
+  avisar(saudacao());
+  const e = $('estado'); if (e && resumo()) e.title = resumo();   // os números continuam no balão ao passar o mouse
+}
+
 function resumo() {
   const p = sessao?.pacote;
   if (!p) return '';
@@ -116,7 +137,7 @@ async function executar(rotulo, acao, alvo = 'kanban') {
   try {
     const mensagem = await acao();
     try { await recarregar(); } catch { avisar(`${mensagem} Recarregue a página para conferir.`); postar({ type: 'SGM_OP_RESULTADO', alvo, ok: true, mensagem }); return; }
-    avisar(`${mensagem} · ${resumo()}`);
+    avisar(mensagem);
     postar({ type: 'SGM_OP_RESULTADO', alvo, ok: true, mensagem });
   } catch (error) {
     const mensagem = limpar(error.message);
@@ -259,7 +280,7 @@ window.addEventListener('message', ev => {
     return;
   }
   if (m.type === 'SGM_OP_FRAME_PRONTO') postar({ type: 'SGM_OP_PROGRAMACAO', pacote: s.pacote });
-  else if (m.type === 'SGM_OP_PRONTO') avisar(`${rolesV55[s.role]} · ${resumo()} · gravação no banco (nuvem).`);
+  else if (m.type === 'SGM_OP_PRONTO') saudar();
   else if (m.type === 'SGM_OP_ERRO') avisar(`A interface não conseguiu montar a programação: ${m.mensagem}`, true);
   else if (m.type === 'SGM_OP_ABRIR_LINK') abrirLinkExterno(m.url);
   // V55.44 — aba Administração da interface (Acessos e Áreas): só o gestor; o banco confere de novo.
@@ -433,8 +454,8 @@ $('aprovar').addEventListener('click', () => {
 $('atualizar').addEventListener('click', () => {
   if (ocupado) return;
   // V55.46: OS criada pela ronda entra na base: remonta a interface com a base nova.
-  if (sessao?.baseNova) { void recarregarBase().then(() => avisar(`Atualizado com as OS novas · ${resumo()}`)).catch(e => avisar(limpar(e.message), true)); return; }
-  void recarregar().then(() => avisar(`Atualizado · ${resumo()}`)).catch(e => avisar(limpar(e.message), true));
+  if (sessao?.baseNova) { void recarregarBase().then(() => avisar('Atualizado com as OS novas.')).catch(e => avisar(limpar(e.message), true)); return; }
+  void recarregar().then(() => saudar()).catch(e => avisar(limpar(e.message), true));
 });
 
 // V55.48 — "Ver como": troca só a tela (perfil e escopo da pessoa); a sessão continua a do gestor.
@@ -456,7 +477,7 @@ async function trocarTela(role, alvo, rotulo) {
     if (sessao !== s) return;
     await montarInterface({ role, base: s.base }, { tentativa: s.geracao, campaignId: s.campaignId, periodo: s.periodo, pacote, inicio: s.inicio, verComo: alvo });
     $('perfil').textContent = alvo ? `Gestor · vendo como ${rolesV55[role] ?? role}` : rolesV55[role];
-    avisar(alvo ? `Tela de ${alvo.nome} · ${resumo()}` : `De volta ao perfil Gestor · ${resumo()}`);
+    if (alvo) avisar(`Vendo a tela de ${alvo.nome}.`); else saudar();
   } catch (e) { avisar(limpar(e.message), true); }
   finally { ocupado = false; atualizarAprovacao(); }
 }
@@ -480,6 +501,7 @@ $('voltarGestor').addEventListener('click', () => { if (sessao?.verComo) void tr
 
 // Monta (ou remonta) a interface V55 no iframe isolado. Devolve false se a sessão mudou no meio.
 async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote, inicio, verComo: alvo = null }) {
+  if (!nomeUsuario) await carregarNomeUsuario();
   const { default: template } = await import('../referencia/SGM_V55_14_interface_sem_dados.html?raw');
   if (tentativa !== geracao) return false;
   const canal = crypto.randomUUID();
@@ -560,9 +582,9 @@ async function observar() {
     if (mudou) {
       postar({ type: 'SGM_OP_PROGRAMACAO_ATUALIZADA', pacote });
       atualizarAprovacao();
-      avisar(`Dados sincronizados às ${ultimaSincronizacao.toLocaleTimeString('pt-BR')} · ${resumo()}`);
+      saudar();
     } else if (recuperou) {
-      avisar(`Conexão restabelecida · sincronizado às ${ultimaSincronizacao.toLocaleTimeString('pt-BR')} · ${resumo()}`);
+      saudar();
     }
   } catch (error) {
     if (sessao !== s || ocupado) return;
@@ -604,7 +626,7 @@ form.addEventListener('submit', async ev => {
     $('perfil').textContent = rolesV55[aberto.role];
     ultimaSincronizacao = new Date();
     sincronizacaoComErro = false;
-    avisar(`Abrindo a interface · ${resumo()}`);
+    avisar('Abrindo o SGM…');
     solicitacao?.mostrarLink(false);
     void painel.contar();
     void campo.contar();
