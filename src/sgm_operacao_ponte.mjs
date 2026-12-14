@@ -96,10 +96,18 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content #sgmAdmin input[type=checkbox]{width:auto;margin:0}
     #content .sgma-grade{width:auto}
     #content .sgma-grade td{min-width:90px}
-    #content .sgma-acoes{white-space:nowrap;text-align:right;width:1%}
-    #content .sgma-link{background:none;border:0;padding:4px 6px;color:#0067ac;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
-    #content .sgma-link:hover{text-decoration:underline}
+    #content .sgma-acoes{white-space:normal;text-align:right;width:320px;min-width:265px}
+    #content .sgma-acoes-grupo{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
+    #content .sgma-acoes .sgma-link{display:inline-flex;justify-content:center;align-items:center;gap:5px;min-height:31px;padding:5px 10px;border:1px solid #cad9e4;border-radius:7px;background:#fff;color:#34556d;font:inherit;font-size:12px;font-weight:650;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,box-shadow .15s}
+    #content .sgma-acoes .sgma-link:hover{background:#edf5fa;border-color:#91b5cb;text-decoration:none}
+    #content .sgma-acoes .sgma-link:focus-visible{outline:2px solid #0a6599;outline-offset:2px}
+    #content .sgma-acoes .sgma-editar-acesso{background:#0c6495;border-color:#0c6495;color:#fff;font-weight:750}
+    #content .sgma-acoes .sgma-editar-acesso:hover{background:#084e78;border-color:#084e78;color:#fff}
+    #content .sgma-acoes .sgma-perigo{background:#fff;border-color:#e9c6c0;color:#a0342b!important}
+    #content .sgma-acoes .sgma-perigo:hover{background:#fff1ee;border-color:#d59a90}
     #content .sgma-acoes .action{padding:5px 12px;font-size:12.5px}
+    @media(max-width:1100px){#content .sgma-acoes{min-width:190px;width:250px}#content .sgma-acoes-grupo{justify-content:flex-start}}
+
     #content .sgma-bloco{margin:0 0 12px}
     #content .sgma-bloco h3{font-size:15px;margin:0 0 8px}
     #content .sgma-kpi--perigo b{color:#b3261e}
@@ -321,9 +329,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const linhas = usuarios.map(u => {
       const esc = (u.scopes || []).filter(x => x.active).map(x => `${x.team} · ${x.office}`);
       const acoes = u.is_self ? '<small>Sua conta</small>'
-        : `<button type="button" class="sgma-link ${u.active ? 'sgma-perigo' : ''}" data-sgma-ativo="${h(u.user_id)}" data-ativar="${u.active ? '0' : '1'}">${u.active ? 'Desativar' : 'Reativar'}</button>` +
-          `<button type="button" class="sgma-link" data-sgma-senha="${h(u.user_id)}">Redefinir senha</button>` +
-          (u.role==='gestor'?'':`<button type="button" class="sgma-link" data-sgma-editar-usuario="${h(u.user_id)}">Alterar perfil / equipe / oficina</button>`);
+        : `<div class="sgma-acoes-grupo">` +
+          (u.role==='gestor'?'':`<button type="button" class="sgma-link sgma-editar-acesso" data-sgma-editar-usuario="${h(u.user_id)}" title="Alterar perfil, equipe e oficina de ${h(u.full_name)}" aria-label="Editar acesso de ${h(u.full_name)}">Editar acesso</button>`) +
+          `<button type="button" class="sgma-link" data-sgma-senha="${h(u.user_id)}" title="Redefinir a senha de ${h(u.full_name)}" aria-label="Redefinir senha de ${h(u.full_name)}">Senha</button>` +
+          `<button type="button" class="sgma-link ${u.active ? 'sgma-perigo' : ''}" data-sgma-ativo="${h(u.user_id)}" data-ativar="${u.active ? '0' : '1'}" title="${u.active?'Desativar':'Reativar'} acesso de ${h(u.full_name)}" aria-label="${u.active?'Desativar':'Reativar'} acesso de ${h(u.full_name)}">${u.active ? 'Desativar' : 'Reativar'}</button></div>`;
       return `<tr class="${u.active ? '' : 'sgma-inativo'}"><td><b>${h(u.full_name)}</b><small>${h(u.email)}</small></td><td>${h(perfis[u.role] || u.role)}${u.active ? '' : '<small>Desativado</small>'}</td>` +
         `<td>${u.role === 'gestor' ? 'Todas as equipes e oficinas' : u.role === 'tecnico' ? 'Serviços gerais · área em Áreas de manutenção' : h(esc.join(' | ') || 'Sem equipe/oficina nesta campanha')}</td><td class="sgma-acoes">${acoes}</td></tr>`;
     }).join('');
