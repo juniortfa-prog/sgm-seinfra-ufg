@@ -212,8 +212,10 @@ window.addEventListener('message', ev => {
     const segunda = typeof m.segunda === 'string' ? m.segunda : '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(segunda) ||
         !['', 'Equipe 1', 'Equipe 2'].includes(m.equipe) ||
-        typeof m.oficina !== 'string' || m.oficina.length > 100) return;
-    relatorio.abrirSelecionado({ segunda, equipe: m.equipe, oficina: m.oficina });
+        typeof m.oficina !== 'string' || m.oficina.length > 100 ||
+        (m.localidade != null && (typeof m.localidade !== 'string' || m.localidade.length > 160))) return;
+    relatorio.abrirSelecionado({ segunda, equipe: m.equipe, oficina: m.oficina,
+      localidade: m.localidade || '' });
     return;
   }
   if (m.type === 'SGM_OP_APROVAR_SEMANA') {
