@@ -1289,25 +1289,25 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const novasSemOT=bancoOS.filter(os=>!os.work_order_id && indice.get(os.os_id)?.sgmNova === true).length;
       const inicioSemana=days[0],fimSemana=days[4];
       const atrasado=fimSemana < hoje();
-      const quantidade=propostasExistentes.length;
+      const quantidade=propostasExistentes.length+propostasNovas.length;
       info.innerHTML='<div style="font-weight:800;font-size:14px;margin-bottom:5px">Programação semanal · '+
         esc(dt(inicioSemana))+' a '+esc(dt(fimSemana))+'</div>'+
         '<div><b>'+disponiveis.length+' OT</b> sem data futura, na fila permanente <b>A programar</b> · '+
         '<b>'+propostasNovas.length+'</b> propostas de novas OT (criação somente pelo Banco de OS) · '+
         '<b>'+propostasExistentes.length+'</b> OT existentes elegíveis para programação nesta semana.</div>'+
-        '<small>O botão abaixo programa apenas OT existentes, sem criar novas OT. Sugestões não são agendamentos confirmados; OT sem data continua em A programar e pode ser arrastada manualmente. '+
+        '<small>O botão da semana cria OT a partir de OS sem vínculo e programa OT existentes, mediante confirmação. Sugestões não são agendamentos confirmados; OT sem data continua em A programar e pode ser arrastada manualmente. '+
         (buscaAtiva?'Pesquisa ativa: limpe a busca para habilitar a programação em lote. A faixa resume o escopo de equipe/oficina, não o resultado da pesquisa. ':'')+
         (novasSemOT?novasSemOT+' OS cadastradas recentemente ainda aguardam OT e também podem ser tratadas pelo Banco de OS. ':'')+
         'Não cria OT duplicada para uma OS já vinculada.</small>';
       if(ehGestor()) {
         const b=document.createElement('button');
         b.className='action';b.type='button';b.dataset.sgmGerarSemana='1';
-        b.textContent='Programar '+quantidade+' OT existentes nesta semana';
-        b.disabled=Boolean(pendente||atrasado||buscaAtiva||quantidade===0||propostasExistentes.length>300);
+        b.textContent='Gerar programação da semana · '+quantidade+' OT';
+        b.disabled=Boolean(pendente||atrasado||buscaAtiva||quantidade===0||propostasExistentes.length>300||propostasNovas.length>300);
         b.style.cssText='display:block;margin-top:10px';
         info.append(b);
-        if(propostasExistentes.length>300) {
-          const alerta=document.createElement('small');alerta.textContent='Lote acima do limite de 300 OT existentes. Divida a programação em partes.';info.append(alerta);
+        if(propostasExistentes.length>300||propostasNovas.length>300) {
+          const alerta=document.createElement('small');alerta.textContent='Lote acima do limite de 300 OT novas ou 300 existentes. Divida a programação em partes.';info.append(alerta);
         }
       }
       barra.append(info);
@@ -1356,10 +1356,22 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const segunda=dias[0];
     if(dias[4]<hoje()) {informar('Não é permitido gerar programação de uma semana encerrada.',{erro:true});return;}
     const previstas=previsoesCompartilhadas(dias);
-    const existentes=[];
-    const otVistas=new Set();
+    const existentes=[], novas=[];
+    const otVistas=new Set(), osNovasVistas=new Set();
     for(const p of previstas) {
       if(!dias.includes(p.dia) || isClosedDay(p.dia))continue;
+      if(p.tipo==='nova') {
+        if((v545Team && p.team!==v545Team) || (v545Office && p.office!==v545Office)) continue;
+        const ids=(p.osIds||[]).filter(id=>{
+          if(osNovasVistas.has(id)||!bancoOS.some(os=>os.os_id===id&&!os.work_order_id))return false;
+          osNovasVistas.add(id);return true;
+        });
+        if(ids.length && ['Equipe 1','Equipe 2'].includes(p.team)) novas.push({
+          team:p.team,office:p.office,location_label:p.building||'Local não identificado',
+          title:(p.office+' · '+(p.building||'Local não identificado')).slice(0,240),
+          os_ids:ids,planned_for:p.dia,
+        });
+      }
       if(p.tipo==='existente') {
         // O lote deve respeitar os mesmos filtros exibidos no Kanban.
         if((v545Team && p.team!==v545Team) || (v545Office && p.office!==v545Office)) continue;
@@ -1370,25 +1382,25 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         existentes.push({workOrderId:p.otId,date:p.dia,expectedRevision:info.revision});
       }
     }
-    if(existentes.length===0){
-      informar('Não há OT existentes elegíveis à programação automática nesta semana. As pendências continuam em A programar.');
+    if(existentes.length===0 && novas.length===0){
+      informar('Não há OT ou OS elegíveis à programação automática nesta semana. As pendências continuam no Banco de OS e em A programar.');
       return;
     }
-    if(existentes.length>300){
-      informar('Lote acima do máximo de 300 OT existentes. Divida a programação.',{erro:true});
+    if(existentes.length>300 || novas.length>300){
+      informar('Lote acima de 300 OT novas ou 300 OT existentes. Divida a programação.',{erro:true});
       return;
     }
     const quebra = String.fromCharCode(10);
     const escopo = [v545Team, v545Office].filter(Boolean).join(' / ') || 'Todas as equipes e oficinas';
     const msg='Programar OT existentes de '+dt(segunda)+' a '+dt(dias[4])+' ('+escopo+')?'+quebra+quebra+
-      existentes.length+' OT existentes a programar.'+quebra+quebra+
-      'A operação GRAVARÁ somente datas de OT já existentes no PostgreSQL institucional; não criará OT. '+
+      novas.length+' OT novas a criar e '+existentes.length+' OT existentes a programar.'+quebra+quebra+
+      'Esta operação GRAVARÁ OT, vínculos de OS e datas no PostgreSQL institucional. '+
       'As OT já programadas permanecem intactas; as demais pendências continuam em A programar. '+
       'O Calendário e a impressão usarão somente a programação gravada. Confirmar?';
     const ok=typeof uiConfirm==='function' ? await uiConfirm(msg):confirm(msg);
     if(!ok||pendente||tab!==22)return;
     pendente=true;informar('Programando OT existentes e conferindo vínculos no PostgreSQL…',{processando:true});
-    enviar({type:'SGM_OP_GERAR_SEMANA',segunda,novas:[],existentes});
+    enviar({type:'SGM_OP_GERAR_SEMANA',segunda,novas,existentes});
   },true);
 
   // O antigo lote de geração de OT era incompatível com o Banco de OS.
@@ -1522,6 +1534,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         !['concluida','cancelada'].includes(item.state) && (item.routeId || podeCriarRoteiro()));
       card.setAttribute('draggable', String(movivel && !pendente));
       card.dataset.sgmMovivel = movivel ? '1' : '0';
+      card.title = movivel ? 'Arraste esta OT para um dia útil' :
+        item?.review==='aprovado'&&!semAprov ? 'Roteiro aprovado: reabra para ajustar a data' :
+        !podeMover() ? 'Seu perfil não permite movimentar OT' : 'OT indisponível para movimentação';
       const barra = card.querySelector('.v545-card-actions');
       if (desfazivel(card.dataset.v545Card) && barra && !barra.querySelector('[data-sgm-desfazer-ot]')) {
         const x = document.createElement('button'); x.type = 'button'; x.className = 'secondary';
@@ -1791,6 +1806,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const item = card && itens.get(card.dataset.v545Card);
     if (tab !== 22 || !item || pendente || card.dataset.sgmMovivel !== '1') { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
     arrastando = card.dataset.v545Card;
+    ev.stopImmediatePropagation(); // Evita que o handler legado faça movimentação apenas local.
     ev.dataTransfer?.setData('text/plain', 'SGM-OT');
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
   }, true);
