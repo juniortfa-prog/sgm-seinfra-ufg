@@ -1392,14 +1392,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     const quebra = String.fromCharCode(10);
     const escopo = [v545Team, v545Office].filter(Boolean).join(' / ') || 'Todas as equipes e oficinas';
-    const msg='Programar OT existentes de '+dt(segunda)+' a '+dt(dias[4])+' ('+escopo+')?'+quebra+quebra+
+    const msg='Gerar programação semanal de '+dt(segunda)+' a '+dt(dias[4])+' ('+escopo+')?'+quebra+quebra+
       novas.length+' OT novas a criar e '+existentes.length+' OT existentes a programar.'+quebra+quebra+
       'Esta operação GRAVARÁ OT, vínculos de OS e datas no PostgreSQL institucional. '+
       'As OT já programadas permanecem intactas; as demais pendências continuam em A programar. '+
       'O Calendário e a impressão usarão somente a programação gravada. Confirmar?';
     const ok=typeof uiConfirm==='function' ? await uiConfirm(msg):confirm(msg);
     if(!ok||pendente||tab!==22)return;
-    pendente=true;informar('Programando OT existentes e conferindo vínculos no PostgreSQL…',{processando:true});
+    pendente=true;informar('Gerando e programando OT no PostgreSQL…',{processando:true});
     enviar({type:'SGM_OP_GERAR_SEMANA',segunda,novas,existentes});
   },true);
 
