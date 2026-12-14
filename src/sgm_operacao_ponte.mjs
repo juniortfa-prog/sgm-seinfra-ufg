@@ -3389,12 +3389,27 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const all=[...oss,...ots].filter(x=>(exOs.finalTipo==='todos'||exOs.finalTipo===x.tipo) &&
       (!q||canonical([x.num,x.local,x.situacao].join(' ')).includes(q)));
     const page=exPaginacao(all,exOs.finalPage);
-    return `<section id="sgmFinalizadas" class="panel" style="padding:18px">
-      <h2>Finalizadas OS/OT</h2><p class="sub">Consulta de encerramentos. OS encerrada pela ficha pode ser reaberta pelo Gestor, com justificativa. O Gestor pode reabrir OS ou OT com motivo registrado e confirmação. A gravação é auditada e mantém o histórico.</p>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0">
-        <label>Pesquisar <input type="search" data-sgex-final="q" value="${h(exOs.finalQ)}" placeholder="Número ou local"></label>
+    return `<style id="sgm-finalizadas-style">
+      #sgmFinalizadas{padding:0!important;border:none!important;box-shadow:none!important;background:transparent!important}
+      #sgmFinalizadas .sgmf-intro{font-size:13px;color:#5c7385;margin:0 0 12px}
+      #sgmFinalizadas .sgmf-filtros{display:flex;flex-wrap:wrap;gap:12px;background:#fff;border:1px solid #d9e6ef;border-radius:12px;padding:14px;margin:0 0 12px}
+      #sgmFinalizadas .sgmf-filtros label{flex:1 1 220px;display:grid;gap:5px;font-size:12px;font-weight:700;color:#35566e}
+      #sgmFinalizadas .sgmf-filtros input,#sgmFinalizadas .sgmf-filtros select{width:100%;min-height:38px}
+      #sgmFinalizadas .sgmf-resumo{font-weight:750;color:#1a4765;margin:10px 0}
+      #sgmFinalizadas .sgmf-tablewrap{overflow:auto;background:#fff;border:1px solid #dce6ef;border-radius:11px}
+      #sgmFinalizadas .sgmf-tablewrap .sgma-tabela{border-collapse:collapse;min-width:760px}
+      #sgmFinalizadas .sgmf-tablewrap th{background:#eaf2f8;color:#244760;padding:11px;text-align:left;position:sticky;top:0}
+      #sgmFinalizadas .sgmf-tablewrap td{border-top:1px solid #e9eff3;padding:11px;vertical-align:middle}
+      #sgmFinalizadas .sgmf-tablewrap th:last-child,#sgmFinalizadas .sgmf-tablewrap td:last-child{width:175px}
+      #sgmFinalizadas .sgmf-tablewrap td:last-child button{font-size:12px;margin:2px}
+      #sgmFinalizadas .sgmf-paginacao{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+      #sgmFinalizadas .sgmf-paginacao>div{display:flex;gap:8px;align-items:center}
+    </style><section id="sgmFinalizadas" class="panel">
+      <p class="sgmf-intro">Consulte os encerramentos e, quando autorizado, solicite reabertura com justificativa. O histórico permanece auditado.</p>
+      <div class="sgmf-filtros">
+        <label>Pesquisar OS, OT ou local <input type="search" data-sgex-final="q" value="${h(exOs.finalQ)}" placeholder="Número ou local"></label>
         <label>Tipo <select data-sgex-final="tipo"><option value="todos">OS e OT</option><option value="OS" ${exOs.finalTipo==='OS'?'selected':''}>OS</option><option value="OT" ${exOs.finalTipo==='OT'?'selected':''}>OT</option></select></label>
-      </div><b>${all.length} registros</b>
+      </div><div class="sgmf-resumo">${all.length} registros encontrados</div>
       <p class="sgma-msg" role="status">${h(exOs.msg)}</p>
       ${exOs.reabrir ? `<div style="padding:12px;border:1px solid #c4d9e5;background:#f1f8fb;border-radius:8px;margin:8px 0">
         <b>Reabrir ${h(exOs.reabrir.tipo)} ${h(exOs.reabrir.num)}</b>
@@ -3403,12 +3418,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         <button type="button" class="action" data-sgex-confirmar ${exOs.ocupado?'disabled':''}>Confirmar reabertura</button>
         <button type="button" class="secondary" data-sgex-cancelar>Cancelar</button>
       </div>` : ''}
-      <div style="overflow:auto;margin:12px 0"><table class="sgma-tabela" style="width:100%"><thead><tr><th>Tipo</th><th>Identificação</th><th>Local</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
+      <div class="sgmf-tablewrap"><table class="sgma-tabela" style="width:100%"><thead><tr><th>Tipo</th><th>Identificação</th><th>Local</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
         ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${h(x.num)}</td><td>${h(x.local)}</td><td>${h(x.situacao)}</td>
           <td>${x.tipo==='OS'?'<button type="button" class="secondary" data-sgex-open="'+h(x.id)+'">Abrir ficha</button>':''}
           ${ehGestor() && (x.tipo==='OT'?x.temOs:(x.otId&&x.situacao==='concluida'))?'<button type="button" class="secondary" data-sgex-reabrir="'+h(x.tipo+'|'+x.id)+'">Reabrir</button>':x.tipo==='OT'?'<small>'+(x.temOs?'Consulta':'OT sem OS vinculada')+'</small>':''}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro encontrado.</td></tr>'}
       </tbody></table></div>
-      <div style="display:flex;gap:9px;align-items:center"><button class="secondary" data-sgex-final-page="-1" ${exOs.finalPage<=0?'disabled':''}>Anterior</button><span>Página ${Math.min(exOs.finalPage,page.paginas-1)+1} de ${page.paginas}</span><button class="secondary" data-sgex-final-page="1" ${exOs.finalPage>=page.paginas-1?'disabled':''}>Próxima</button></div></section>`;
+      <div class="sgmf-paginacao"><span>Página ${Math.min(exOs.finalPage,page.paginas-1)+1} de ${page.paginas}</span><div><button class="secondary" data-sgex-final-page="-1" ${exOs.finalPage<=0?'disabled':''}>Anterior</button><button class="secondary" data-sgex-final-page="1" ${exOs.finalPage>=page.paginas-1?'disabled':''}>Próxima</button></div></div></section>`;
   }
   // Reabertura auditada: envio ao host, com confirmação, token único e revisão da OT.
   document.addEventListener('input',ev=>{
