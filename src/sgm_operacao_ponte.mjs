@@ -740,42 +740,56 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   // V55.50 — Execução → "Concluir OT": várias OT de uma vez (secretaria, encarregado, supervisor, gestor).
   // Lista as OT abertas de roteiros liberados até hoje; a gravação passa pela página principal e o banco confere o escopo.
-  const cot = { pagina: false, sel: new Set(), dia: '', equipe: '', oficina: '', data: '', resp: '', confirmar: false, ocupado: false, msg: '', erro: false, ajuda: false };
+  const cot = { pagina: false, sel: new Set(), dia: '', equipe: '', oficina: '', site:'', situacao:'todas', q:'', page:0, data: '', resp: '', confirmar: false, ocupado: false, msg: '', erro: false, ajuda: false };
   const podeConcluirOT = () => ['Gestor', 'Supervisor', 'Encarregado', 'Secretaria de OS'].includes(papelRotulo);
   const dataBrCurta = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '—';
   function otsParaConcluir() {
     const lista = [];
     for (const [id, it] of itens) {
-      const o = sdiRecords[id];
-      if (!o || !it.routeId || ['concluida', 'cancelada'].includes(it.state)) continue;
-      if (!semAprov && it.review !== 'aprovado') continue;
-      if (!o.date || o.date > hoje()) continue;
-      const abertas = (o.rows || []).filter(os => estados.get(os)?.os_state !== 'concluida').length;
-      lista.push({ id, dia: o.date, equipe: it.team, oficina: it.office, local: o.building || '', titulo: o.title || '', total: (o.rows || []).length, abertas });
+      const o = sdiRecords[id]; if(!o)continue;
+      const concluida=it.state==='concluida',cancelada=it.state==='cancelada';
+      const apta=!concluida&&!cancelada&&!!it.routeId&&(semAprov||it.review==='aprovado')&&!!o.date&&o.date<=hoje();
+      const abertas=(o.rows||[]).filter(os=>estados.get(os)?.os_state!=='concluida').length;
+      const situacao=concluida?'encerrada':cancelada?'cancelada':!it.routeId||!o.date?'criada':o.date>hoje()?'planejada':apta?'programada':'planejada';
+      lista.push({id,dia:o.date||'',equipe:it.team||'',oficina:it.office||'',
+        site:o.site||'',local:o.building||'',titulo:o.title||'',numero:curto('OT',id),
+        total:(o.rows||[]).length,abertas,apta,situacao});
     }
-    return lista.sort((a, b) => a.dia.localeCompare(b.dia) || a.equipe.localeCompare(b.equipe) || a.oficina.localeCompare(b.oficina) || a.local.localeCompare(b.local));
+    return lista.sort((a,b)=>(a.dia||'9999').localeCompare(b.dia||'9999')||
+      a.equipe.localeCompare(b.equipe)||a.oficina.localeCompare(b.oficina)||a.local.localeCompare(b.local));
   }
   function viewConcluirOT() {
     const todas = otsParaConcluir();
-    for (const id of [...cot.sel]) if (!todas.some(x => x.id === id)) cot.sel.delete(id);
-    const vis = todas.filter(x => (!cot.dia || x.dia === cot.dia) && (!cot.equipe || x.equipe === cot.equipe) && (!cot.oficina || x.oficina === cot.oficina));
+    for (const id of [...cot.sel]) if (!todas.some(x => x.id === id && x.apta)) cot.sel.delete(id);
+    const vis = todas.filter(x=>(!cot.dia||x.dia===cot.dia)&&(!cot.equipe||x.equipe===cot.equipe)&&(!cot.oficina||x.oficina===cot.oficina)&&(!cot.site||x.site===cot.site)&&(cot.situacao==='todas'||x.situacao===cot.situacao||cot.situacao==='aptas'&&x.apta)&&(!cot.q||canonical([x.id,x.numero,x.titulo,x.local,x.site,x.oficina,x.equipe].join(' ')).includes(canonical(cot.q))));
+    const pages=Math.max(1,Math.ceil(vis.length/40));cot.page=Math.min(cot.page,pages-1);const pagina=vis.slice(cot.page*40,(cot.page+1)*40);
     const opc = (lista, atual, rot) => `<option value="">${rot}</option>` + [...new Set(lista)].sort().map(v => `<option value="${h(v)}" ${v === atual ? 'selected' : ''}>${h(v.length === 10 && v[4] === '-' ? dataBrCurta(v) : v)}</option>`).join('');
     const nSel = cot.sel.size, nOs = todas.filter(x => cot.sel.has(x.id)).reduce((n, x) => n + x.abertas, 0);
     const data = cot.data || hoje();
-    let html = `<div id="sgmConcluir"><div class="sgma-head"><div><span class="sectionlabel">EXECUÇÃO</span><h2>Concluir OT <button type="button" class="sgma-ajuda" data-sgmc-ajuda aria-expanded="${cot.ajuda}" aria-label="O que é esta página">?</button></h2></div></div>` +
-      `<p class="sgma-ajuda-texto" ${cot.ajuda ? '' : 'hidden style="display:none"'}>Marque as OT cujo serviço já foi feito e clique em Concluir. Todas as OS ainda abertas dessas OT ficam concluídas (baixa) na data escolhida, no seu nome. A OT concluída sai do Kanban. Aparecem só as OT de roteiros liberados, até hoje, das equipes e oficinas do seu acesso.</p>` +
+    let html = `<div id="sgmConcluir"><div class="sgma-head"><div><span class="sectionlabel">EXECUÇÃO</span><h2>Finalizar OT <button type="button" class="sgma-ajuda" data-sgmc-ajuda aria-expanded="${cot.ajuda}" aria-label="O que é esta página">?</button></h2></div></div>` +
+      `<p class="sgma-ajuda-texto" ${cot.ajuda ? '' : 'hidden style="display:none"'}>Marque as OT cujo serviço já foi feito e clique em Concluir. Todas as OS ainda abertas dessas OT ficam concluídas (baixa) na data escolhida, no seu nome. A OT concluída sai do Kanban. Todas as OT carregadas estão disponíveis para consulta. Apenas as OT liberadas e com data até hoje podem ser selecionadas para conclusão.</p>` +
       `<p id="sgmcMsg" class="sgma-msg" role="status" data-erro="${cot.erro}">${h(cot.msg)}</p>` +
-      `<div class="sgma-kpis"><button type="button" class="sgma-kpi" disabled><span>OT ABERTAS</span><b>${todas.length}</b></button>` +
-      `<button type="button" class="sgma-kpi" disabled><span>OS ABERTAS</span><b>${todas.reduce((n, x) => n + x.abertas, 0)}</b></button>` +
+      `<div class="sgma-kpis"><button type="button" class="sgma-kpi" disabled><span>TODAS AS OT</span><b>${todas.length}</b></button>` +
+      `<button type="button" class="sgma-kpi" disabled><span>APTAS À CONCLUSÃO</span><b>${todas.filter(x=>x.apta).length}</b></button>` +
       `<button type="button" class="sgma-kpi ${nSel ? 'sgma-kpi--alerta' : ''}" disabled><span>SELECIONADAS</span><b>${nSel}</b></button></div>` +
-      `<div class="sgma-filtros"><label class="sgma-campo">Dia <select data-sgmc-f="dia">${opc(todas.map(x => x.dia), cot.dia, 'Todos os dias')}</select></label>` +
+      `<div class="sgma-filtros">
+      <label class="sgma-campo">Situação <select data-sgmc-f="situacao">
+        ${[['todas','Todas as OT'],['criada','Criadas'],['planejada','Planejadas'],
+        ['programada','Programadas'],['aptas','Aptas à conclusão'],
+        ['encerrada','Encerradas'],['cancelada','Canceladas']].map(([v,l])=>
+          '<option value="'+v+'" '+(cot.situacao===v?'selected':'')+'>'+l+'</option>').join('')}
+      </select></label>
+      <label class="sgma-campo">Pesquisar OT <input data-sgmc-search type="search" value="${h(cot.q)}" placeholder="OT, prédio ou serviço"></label>
+      <label class="sgma-campo">Campus <select data-sgmc-f="site">${opc(todas.map(x=>x.site),cot.site,'Todos os campi')}</select></label>
+      <label class="sgma-campo">Dia <select data-sgmc-f="dia">${opc(todas.map(x => x.dia), cot.dia, 'Todos os dias')}</select></label>` +
       `<label class="sgma-campo">Equipe <select data-sgmc-f="equipe">${opc(todas.map(x => x.equipe), cot.equipe, 'Todas')}</select></label>` +
       `<label class="sgma-campo">Oficina <select data-sgmc-f="oficina">${opc(todas.map(x => x.oficina), cot.oficina, 'Todas')}</select></label>` +
-      `<button type="button" class="secondary" data-sgmc-todas>${vis.length && vis.every(x => cot.sel.has(x.id)) ? 'Desmarcar as visíveis' : 'Marcar as visíveis'} (${vis.length})</button></div>`;
+      `<button type="button" class="secondary" data-sgmc-todas>${pagina.filter(x=>x.apta).length && pagina.filter(x=>x.apta).every(x=>cot.sel.has(x.id)) ? 'Desmarcar aptas nesta página' : 'Marcar aptas nesta página'} (${pagina.filter(x=>x.apta).length})</button></div>`;
     html += `<div class="sgma-tabelacartao"><table class="sgma-tabela"><thead><tr><th></th><th>Dia</th><th>Equipe · oficina</th><th>Local</th><th>OS abertas</th></tr></thead><tbody>` +
-      (vis.length ? vis.map(x => `<tr><td><input type="checkbox" data-sgmc-ot="${h(x.id)}" aria-label="Concluir ${h(x.local)}" ${cot.sel.has(x.id) ? 'checked' : ''}></td><td>${h(dataBrCurta(x.dia))}</td>` +
-        `<td>${h(x.equipe)} · ${h(x.oficina)}</td><td><b>${h(x.local)}</b><small>${h(x.titulo)}</small></td><td>${x.abertas} de ${x.total}</td></tr>`).join('')
+      (pagina.length ? pagina.map(x => `<tr><td><input type="checkbox" data-sgmc-ot="${h(x.id)}" aria-label="Concluir ${h(x.local)}" ${x.apta?'':'disabled'} ${cot.sel.has(x.id) ? 'checked' : ''}></td><td>${h(dataBrCurta(x.dia))}</td>` +
+        `<td>${h(x.equipe)} · ${h(x.oficina)}</td><td><b>${h(x.local)}</b><small>${h(x.titulo)}</small></td><td>${x.abertas} de ${x.total}<small>${h(x.situacao)} ${x.apta?'· apta à conclusão':'· somente consulta'}</small></td></tr>`).join('')
         : `<tr><td colspan="5"><small>Nenhuma OT aberta com esses filtros.</small></td></tr>`) + `</tbody></table></div>`;
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0"><span>${vis.length} OT encontradas · Página ${cot.page+1} de ${pages}</span><div><button class="secondary" type="button" data-sgmc-page="-1" ${cot.page===0?'disabled':''}>Anterior</button> <button class="secondary" type="button" data-sgmc-page="1" ${cot.page>=pages-1?'disabled':''}>Próxima</button></div></div>`;
     html += `<div class="sgma-filtros" style="margin-top:12px"><label class="sgma-campo">Data da conclusão <input type="date" data-sgmc-data value="${h(data)}" max="${h(hoje())}"></label>` +
       `<label class="sgma-campo">Responsável / frente (opcional) <input type="text" maxlength="200" data-sgmc-resp value="${h(cot.resp)}" placeholder="Nome de quem executou"></label>` +
       (cot.confirmar && nSel
@@ -815,6 +829,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const d = alvo.dataset;
     if (alvo.matches('input[type=checkbox]')) {
       ev.stopImmediatePropagation();
+      if (!otsParaConcluir().some(x=>x.id===d.sgmcOt&&x.apta))return;
       if (alvo.checked) cot.sel.add(d.sgmcOt); else cot.sel.delete(d.sgmcOt);
       cot.confirmar = false; render(); return;
     }
@@ -822,11 +837,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (d.sgmcPagina) { tab = 15; cot.pagina = true; rnd.pagina = ''; rnd.aberto = null; cot.msg = ''; cot.erro = false; cot.confirmar = false; render(); window.scrollTo(0, 0); return; }
     if ('sgmcAjuda' in d) { cot.ajuda = !cot.ajuda; render(); return; }
     if ('sgmcTodas' in d) {
-      const vis = otsParaConcluir().filter(x => (!cot.dia || x.dia === cot.dia) && (!cot.equipe || x.equipe === cot.equipe) && (!cot.oficina || x.oficina === cot.oficina));
+      const vis = [...document.querySelectorAll('#sgmConcluir input[data-sgmc-ot]:not(:disabled)')].map(el=>({id:el.dataset.sgmcOt}));
       const todasMarcadas = vis.length && vis.every(x => cot.sel.has(x.id));
       for (const x of vis) { if (todasMarcadas) cot.sel.delete(x.id); else cot.sel.add(x.id); }
       cot.confirmar = false; render(); return;
     }
+    if ('sgmcPage' in d) { cot.page=Math.max(0,cot.page+Number(d.sgmcPage));render();return; }
     if ('sgmcCancelar' in d) { cot.confirmar = false; render(); return; }
     if ('sgmcConcluir' in d) { if (cot.sel.size) { cot.confirmar = true; render(); } return; }
     if ('sgmcConfirmar' in d) {
@@ -840,10 +856,19 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   document.addEventListener('change', ev => {
     if (!ev.target.closest?.('#sgmConcluir')) return;
     const t = ev.target;
-    if (t.matches('[data-sgmc-f]')) { cot[t.dataset.sgmcF] = t.value; cot.confirmar = false; render(); }
+    if (t.matches('[data-sgmc-f]')) { cot[t.dataset.sgmcF] = t.value;cot.page=0;cot.confirmar = false; render(); }
     else if (t.matches('[data-sgmc-data]')) { cot.data = t.value; cot.confirmar = false; render(); }
     else if (t.matches('[data-sgmc-resp]')) { cot.resp = t.value; }
   }, true);
+  document.addEventListener('input', ev => {
+    const inp=ev.target.closest?.('#sgmConcluir [data-sgmc-search]');
+    if(!inp)return;
+    const s=inp.selectionStart,e=inp.selectionEnd;
+    cot.q=inp.value;cot.page=0;render();
+    const novo=document.querySelector('#sgmConcluir [data-sgmc-search]');
+    novo?.focus({preventScroll:true});
+    try{novo?.setSelectionRange(s,e)}catch{}
+  },true);
   function receberConcluir(m) {
     cot.ocupado = false; cot.confirmar = false;
     if (m.ok) cot.sel.clear();
