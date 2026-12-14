@@ -2321,6 +2321,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const style = document.createElement('style');
       style.id = 'sgmResultStyle';
       style.textContent = `
+        /* A página Resultados possui título e indicadores próprios.
+           Oculta somente nela a faixa genérica e filtros de demandas duplicados. */
+        body.sgm-resultados-sem-duplicacao .executive-strip,
+        body.sgm-resultados-sem-duplicacao #filters{display:none!important}
+        body.sgm-resultados-sem-duplicacao #content.sgm-results-ui .sgmr-hero{margin-top:0}
         #content.sgm-results-ui{--sgmr-blue:#175b89;--sgmr-navy:#143a55;--sgmr-green:#147968;--sgmr-line:#e2e9f0}
         #content.sgm-results-ui .sgmr-hero{margin:10px 0 20px;padding:25px 28px;border-radius:17px;background:linear-gradient(115deg,#123653 0%,#174e73 64%,#206d81 100%);color:#fff;box-shadow:0 12px 26px rgba(20,58,85,.13);position:relative;overflow:hidden}
         #content.sgm-results-ui .sgmr-hero:after{content:'';position:absolute;right:-75px;top:-120px;width:310px;height:310px;border-radius:50%;border:55px solid rgba(255,255,255,.045);pointer-events:none}
@@ -2847,10 +2852,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const renderAnteriorDia = render;
     render = function (...args) {
       const resultado = renderAnteriorDia.apply(this, args);
+      // A aba Resultados tem seu próprio cabeçalho e KPIs: sem a faixa duplicada.
+      // Ao navegar para qualquer outra aba, volta imediatamente ao layout normal.
+      document.body.classList.toggle('sgm-resultados-sem-duplicacao', tab === 11);
       if (tab === 11) sgmdInserir();
       else document.getElementById('content')?.classList.remove('sgm-results-ui');
       return resultado;
     };
+    document.body.classList.toggle('sgm-resultados-sem-duplicacao', tab === 11);
     if (tab === 11) sgmdInserir();
   } catch (e) { console.error('SGM V55.60: falha ao instalar o painel de Resultados', e); }
   try {
