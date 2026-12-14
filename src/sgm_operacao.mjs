@@ -102,7 +102,11 @@ async function recarregar(tipo = 'SGM_OP_PROGRAMACAO_ATUALIZADA') {
 function resumo() {
   const p = sessao?.pacote;
   if (!p) return '';
-  return `${p.programacao.otTotal} OT em ${p.programacao.rotaTotal} roteiros · ${p.semRoteiro.length} OT a programar`;
+  const g=p.resultadosGlobais;
+  const ot=Number.isInteger(g?.ot_total)?g.ot_total:p.programacao.otTotal;
+  const rotas=Number.isInteger(g?.route_total)?g.route_total:p.programacao.rotaTotal;
+  const semRoteiro=Number.isInteger(g?.sem_roteiro_total)?g.sem_roteiro_total:p.semRoteiro.length;
+  return `${ot} OT em ${rotas} roteiros · ${semRoteiro} OT a programar`;
 }
 
 async function executar(rotulo, acao, alvo = 'kanban') {
