@@ -301,3 +301,14 @@ no navegador para validar os fluxos e a impressão de ponta a ponta.
 - [x] Títulos internos duplicados removidos da apresentação, espaçamento/tabelas harmonizados e melhor resposta mobile. Sem alterações no PostgreSQL ou regras operacionais.
 - [ ] Conferir visualmente em preview atualizado (deploy indisponível no momento); produção segue inalterada.
 - [ ] Avançar ao menu Cadastramento: Profissionais, Localidades/Edifícios e Acessos.
+
+## Homologação Cadastramento → Acessos (13/12/2026)
+- [x] Solicitado editar usuários já aprovados: trocar perfil entre Supervisor, Encarregado, Colaborador e Secretaria de OS; alterar combinações de Equipe 1/Equipe 2 e Oficina. Também preservado perfil Técnico da Ronda, vinculado por Área.
+- [x] Interface: botão “Alterar perfil / equipe / oficina” somente nas contas diferentes da própria e não Gestor; formulário com perfil e matriz multi-equipe/multi-oficina; botão de confirmação de duas etapas.
+- [x] Cliente e host: RPC `sgm_alterar_perfil_escopos`; atualiza dados carregados do PostgreSQL após sucesso; não faz edição local fictícia.
+- [x] Segurança na migration: só Gestor autenticado pode editar; proibido editar próprio acesso ou contas Gestor e proibido atribuir Gestor; e-mail particular não pode adquirir perfis incompatíveis; escopos obrigatórios/validados; revoga permissões anteriores; audita valores anteriores e novos em `sgm_access_events`.
+- [x] Ao sair do perfil Técnico, revoga vínculo de áreas da ronda; ao entrar como Técnico, utiliza vínculo de áreas (sem equipe/oficina).
+- [x] Criada migration `20261214002000_sgm_alterar_perfil_escopos.sql` no PR, sem aplicar ao banco operacional.
+- [x] Criados testes automatizados em `tests/sgm_edicao_acessos.test.mjs` (validação de perfil, equipe, oficina e chamada RPC).
+- [ ] Executar testes e revisão de segurança/SQL em banco isolado, incluindo RLS/perfis reais; migration ainda **não aplicada à produção**.
+- [ ] Publicar preview atualizado, testar a matriz, confirmar atualização entre sessões/perfis. Não publicar nem aplicar migration sem homologação.
