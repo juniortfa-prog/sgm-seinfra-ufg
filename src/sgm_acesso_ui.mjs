@@ -29,8 +29,21 @@ export function montarSolicitacao(getClient, formEntrar) {
     if (tec) $('sEquipe').value = '';
   };
   $('sPerfil').addEventListener('change', ajustarPerfil);
+  // V55.90: o perfil Acompanhamento só é pedido pelo link do Painel de Resultados
+  // (#solicitar-acompanhamento): ali o perfil fica fixo e os textos falam só do painel.
+  const opAcomp = $('sPerfil').querySelector('option[value="acompanhamento"]');
+  if (opAcomp) opAcomp.hidden = true;
+  const fixarAcompanhamento = () => {
+    for (const o of $('sPerfil').options) o.hidden = o.value !== 'acompanhamento';
+    $('sPerfil').value = 'acompanhamento'; $('sPerfil').disabled = true;
+    form.querySelector('h2').textContent = 'Solicitar acesso ao Painel de Resultados';
+    form.querySelector('p.dica').textContent = 'Use o seu e-mail institucional @ufg.br. O acesso é só para consultar os resultados da manutenção. Depois de enviar, aguarde a aprovação da gestão da SEINFRA; você entrará no painel com este e-mail e esta senha.';
+    form.querySelector('label[for="sEmail"]').textContent = 'E-mail institucional (@ufg.br)';
+    form.querySelector('label[for="sPerfil"]').textContent = 'Perfil';
+  };
   const abrirCom = perfil => {
-    if (perfil && [...$('sPerfil').options].some(o => o.value === perfil)) $('sPerfil').value = perfil;
+    if (perfil === 'acompanhamento') fixarAcompanhamento();
+    else if (perfil && [...$('sPerfil').options].some(o => o.value === perfil && !o.hidden)) $('sPerfil').value = perfil;
     ajustarPerfil(); mostrar(true);
   };
   $('btSolicitar').addEventListener('click', () => { marcar(msg, ''); mostrar(true); });
@@ -62,6 +75,7 @@ export function montarSolicitacao(getClient, formEntrar) {
       await solicitarAcesso(getClient(), dados);
       $('sSenha').value = $('sSenha2').value = '';
       form.reset();
+      if ($('sPerfil').disabled) $('sPerfil').value = 'acompanhamento';   // V55.90: perfil fixo continua fixo
       mostrar(false);
       $('email').value = dados.email.trim().toLowerCase();
       marcar($('status'), dados.perfil === 'acompanhamento'

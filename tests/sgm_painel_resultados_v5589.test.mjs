@@ -35,3 +35,12 @@ test('V55.89 página /painel/: chama só a RPC agregada e só abre para acompanh
   assert.match(ler('../vite.config.mjs'), /'painel\/index\.html'/);
   assert.match(ler('../index.html'), /href="\/painel\/"/);
 });
+
+test('V55.90 pedido pelo link do painel: perfil Acompanhamento fixo; fora do link ele não aparece', () => {
+  const ui = ler('../src/sgm_acesso_ui.mjs');
+  assert.match(ui, /if \(opAcomp\) opAcomp\.hidden = true;/);
+  assert.match(ui, /if \(perfil === 'acompanhamento'\) fixarAcompanhamento\(\);/);
+  assert.match(ui, /\$\('sPerfil'\)\.value = 'acompanhamento'; \$\('sPerfil'\)\.disabled = true;/);
+  assert.match(ui, /Solicitar acesso ao Painel de Resultados/);
+  assert.match(ler('../src/sgm_operacao.mjs'), /colaborador\|tecnico\|acompanhamento/);
+});
