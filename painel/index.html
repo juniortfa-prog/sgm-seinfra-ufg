@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b1f33">
+  <title>SGM · Painel da Reitoria</title>
+  <link rel="stylesheet" href="../src/sgm_tokens.css">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font:16px/1.5 var(--font-sans);background:var(--fundo);color:var(--tinta)}
+    button{font:inherit;cursor:pointer}
+    /* Entrada */
+    .entrada{min-height:100dvh;display:flex;flex-direction:column}
+    .entrada__arte{background:var(--marinho);color:var(--superficie);padding:34px 22px 72px}
+    .entrada__arte .sobre{margin:0 0 10px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--barra-suave);font-weight:700}
+    .entrada__arte h1{margin:0;font:800 34px/1.1 var(--font-sans);letter-spacing:-.02em}
+    .entrada__arte p{margin:10px 0 0;color:var(--barra-tinta);max-width:30rem}
+    .entrada__caixa{max-width:440px;width:calc(100% - 28px);margin:-48px auto 28px;background:var(--superficie);border:1px solid var(--linha);border-radius:14px;padding:20px 18px 18px;box-shadow:0 18px 40px -26px rgb(11 47 79 / .55)}
+    .orgaos{display:flex;align-items:center;gap:12px;margin-bottom:14px}.orgaos img{height:28px;width:auto}.orgaos .seinfra{height:24px}.orgaos span{width:1px;height:26px;background:var(--linha)}
+    label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+    input{width:100%;font:inherit;padding:12px;border:1px solid var(--borda-controle);border-radius:8px}
+    input:focus{outline:2px solid var(--ufg-azul);border-color:var(--ufg-azul)}
+    .principal{width:100%;margin-top:18px;padding:14px;border:0;border-radius:8px;background:var(--ufg-azul);color:var(--superficie);font-weight:700;font-size:17px}
+    .ajuda{margin-top:16px;border-top:1px solid var(--superficie-2);padding-top:12px;font-size:13.5px;color:var(--tinta-suave)}.ajuda a{color:var(--ufg-azul);font-weight:600}
+    #msgLogin{font-size:14px;min-height:1.2em;margin:8px 0 0}#msgLogin[data-erro="true"]{color:var(--perigo)}
+    .senha-caixa{position:relative}.senha-caixa input{padding-right:2.8rem}
+    .senha-olho{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:2.3rem;height:2.1rem;border:0;background:transparent;color:var(--tinta-suave);opacity:.6}
+    .senha-olho.ativo{opacity:1;background:var(--sucesso-suave)}
+    .troca-senha h2{font-size:18px;margin:0 0 6px}.troca-senha .regras{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--tinta-suave)}
+    .troca-senha .regras li.ok{color:var(--sucesso);font-weight:600}.troca-msg[data-erro="true"]{color:var(--perigo)}
+    /* Painel */
+    header{position:sticky;top:0;z-index:5;background:var(--marinho);color:var(--superficie);padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 10px rgb(11 47 79 / .25)}
+    header .logo{font:800 18px/1 var(--font-sans)}header .logo em{font-style:normal;font-weight:600;color:var(--ufg-azul-suave);font-size:.82em;margin-left:4px}
+    header .esp{flex:1}
+    header button{background:rgb(255 255 255 / .14);color:var(--superficie);border:1px solid rgb(255 255 255 / .35);border-radius:8px;padding:6px 10px;font-size:13px}
+    main{max-width:880px;margin:0 auto;padding:12px 12px 32px}
+    .topo{background:linear-gradient(105deg,#0b2f4c 0%,#123f66 55%,#13707d 100%);color:#fff;border-radius:16px;padding:18px 18px 16px;margin-bottom:12px}
+    .topo small{display:block;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#bcd6e6;font-weight:800}
+    .topo h1{margin:4px 0 2px;font-size:26px;letter-spacing:-.5px}
+    .topo p{margin:0;color:#d5e7f0;font-size:13.5px}
+    .topo .linha{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+    .topo .atualizar{background:#ffffff14;border:1px solid #ffffff88;color:#fff;border-radius:10px;padding:8px 12px;font-weight:700;font-size:14px}
+    .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+    .kpi{background:var(--superficie);border:1px solid var(--linha);border-radius:14px;padding:14px}
+    .kpi span{display:block;font-size:11.5px;font-weight:800;letter-spacing:.5px;color:var(--tinta-suave);text-transform:uppercase}
+    .kpi b{display:block;font-size:32px;line-height:1.15;color:var(--tinta-forte);letter-spacing:-.5px}
+    .kpi small{color:var(--tinta-suave);font-size:12.5px}
+    .kpi.azul{background:linear-gradient(135deg,#0c3954,#155d84);border-color:#0c3954}.kpi.azul span,.kpi.azul b,.kpi.azul small{color:#fff}
+    .kpi.verde{background:#edf9f4;border-color:#cce9dc}.kpi.verde b{color:#087c66}
+    .kpi.ambar{background:#fff8ee;border-color:#f1e2c8}.kpi.ambar b{color:#93621e}
+    .bloco{background:var(--superficie);border:1px solid var(--linha);border-radius:14px;padding:14px 14px 12px;margin-bottom:12px}
+    .bloco h2{margin:0 0 2px;font-size:17px;color:var(--tinta-forte)}.bloco .sub{margin:0 0 10px;font-size:13px;color:var(--tinta-suave)}
+    .progresso{height:12px;border-radius:999px;background:var(--superficie-2);overflow:hidden;display:flex}
+    .progresso i{display:block;height:100%}
+    .barra{margin:10px 0}
+    .barra .rot{display:flex;justify-content:space-between;gap:8px;font-size:14px}.barra .rot b{font-weight:700;color:var(--tinta-forte);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .barra .rot span{color:var(--tinta-suave);white-space:nowrap;font-size:13px}
+    .barra .progresso{height:9px;margin-top:4px}
+    .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--tinta-suave);margin-top:8px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+    .semanas{display:flex;align-items:flex-end;gap:4px;height:130px;margin-top:8px;padding-bottom:20px;position:relative}
+    .semanas div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+    .semanas div i{display:block;width:100%;max-width:34px;background:#0e8a7a;border-radius:5px 5px 0 0;min-height:2px}
+    .semanas div b{font-size:11px;color:var(--tinta-forte);margin-bottom:2px}
+    .semanas div small{position:absolute;bottom:-18px;font-size:10px;color:var(--tinta-suave);white-space:nowrap}
+    .lista{list-style:none;margin:0;padding:0}
+    .lista li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--superficie-2);font-size:14px}
+    .lista li:first-child{border-top:0}.lista li b{font-weight:600;color:var(--tinta-forte)}.lista li small{display:block;color:var(--tinta-suave);font-size:12px}
+    .lista li .n{font-weight:800;white-space:nowrap;color:var(--tinta-forte)}
+    .abas{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--fundo);border-radius:10px;padding:4px;margin-bottom:8px}
+    .abas button{border:0;background:transparent;border-radius:8px;padding:8px;font-weight:700;color:var(--tinta-suave);font-size:13.5px}
+    .abas button[aria-pressed="true"]{background:var(--superficie);color:var(--tinta-forte);box-shadow:0 2px 8px -3px rgb(11 47 79 / .35)}
+    .nota{font-size:12.5px;color:var(--tinta-suave);margin:8px 2px 0}
+    #msg{font-size:13px;color:var(--tinta-suave);margin:6px 2px}#msg[data-erro="true"]{color:var(--perigo)}
+    @media (min-width:720px){.kpis{grid-template-columns:repeat(4,1fr)}.duas{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duas .bloco{margin-bottom:12px}.topo h1{font-size:30px}}
+    @media (min-width:900px){.entrada{display:grid;grid-template-columns:1fr 1fr;background:var(--superficie)}.entrada__arte{display:flex;flex-direction:column;justify-content:center;padding:8vh 7vw}.entrada__arte h1{font-size:52px}.entrada__caixa{margin:auto;border:0;box-shadow:none}}
+    [hidden]{display:none!important}
+  </style>
+</head>
+<body>
+  <section class="entrada" id="entrada">
+    <div class="entrada__arte">
+      <p class="sobre">Secretaria de Infraestrutura · UFG</p>
+      <h1>Painel da Reitoria</h1>
+      <p>Situação das ordens de serviço de manutenção: quantas existem, quantas já foram concluídas e como está cada equipe, oficina e campus.</p>
+    </div>
+    <div class="entrada__caixa">
+      <div class="orgaos"><img class="seinfra" src="/marca/seinfra.png" alt="SEINFRA — Secretaria de Infraestrutura"><span aria-hidden="true"></span><img src="/marca/ufg.png" alt="UFG — Universidade Federal de Goiás"></div>
+      <form id="entrar">
+        <label for="email">E-mail institucional</label>
+        <input id="email" type="email" autocomplete="username" required placeholder="nome@ufg.br">
+        <label for="senha">Senha</label>
+        <div class="senha-caixa"><input id="senha" type="password" autocomplete="current-password" required></div>
+        <button class="principal" type="submit">Entrar</button>
+        <p id="msgLogin" role="status"></p>
+      </form>
+      <div id="trocaSenha" class="troca-senha" hidden></div>
+      <div class="ajuda">
+        <p>Ainda não tem acesso? <a href="/operacao/#solicitar-reitoria">Pedir acesso da Reitoria</a></p>
+        <p>Esqueceu a senha? Peça à gestão da SEINFRA para redefinir.</p>
+        <p><a href="/">← Página inicial do SGM</a></p>
+      </div>
+    </div>
+  </section>
+
+  <div id="painel" hidden>
+    <header><span class="logo">SGM<em>Painel</em></span><span class="esp"></span><button type="button" id="sair">Sair</button></header>
+    <main>
+      <section class="topo">
+        <small>SGM · SEINFRA / UFG</small>
+        <h1>Manutenção em números</h1>
+        <p id="quemPainel"></p>
+        <div class="linha"><p id="atualizado"></p><button type="button" class="atualizar" id="atualizar">↻ Atualizar</button></div>
+      </section>
+      <p id="msg" role="status"></p>
+      <div class="kpis">
+        <div class="kpi azul"><span>OS na base</span><b id="kTotal">—</b><small>Últimos 24 meses</small></div>
+        <div class="kpi verde"><span>Concluídas</span><b id="kConc">—</b><small id="kConcSub"></small></div>
+        <div class="kpi ambar"><span>Pendentes</span><b id="kPend">—</b><small>Ainda a atender</small></div>
+        <div class="kpi"><span>Redução do passivo</span><b id="kPct">—</b><small>Concluídas ÷ base</small></div>
+      </div>
+      <section class="bloco">
+        <h2>Andamento geral</h2>
+        <p class="sub" id="andamentoSub"></p>
+        <div class="progresso" id="barraGeral" aria-hidden="true"></div>
+        <div class="leg"><span><i style="background:#0e8a7a"></i>Concluídas</span><span><i style="background:#9aa9b6"></i>Canceladas (sem execução)</span><span><i style="background:#e8eef3;border:1px solid #c9d6e1"></i>Pendentes</span></div>
+      </section>
+      <section class="bloco">
+        <h2>OS concluídas por semana</h2>
+        <p class="sub">Últimas 12 semanas</p>
+        <div class="semanas" id="semanas"></div>
+      </section>
+      <div class="duas">
+        <section class="bloco"><h2>Por equipe</h2><p class="sub">Concluídas de cada equipe</p><div id="porEquipe"></div></section>
+        <section class="bloco"><h2>Por campus</h2><p class="sub">Concluídas em cada campus</p><div id="porCampus"></div></section>
+      </div>
+      <section class="bloco"><h2>Por oficina</h2><p class="sub">Concluídas de cada oficina</p><div id="porOficina"></div></section>
+      <section class="bloco">
+        <h2>Edifícios</h2>
+        <div class="abas" role="group" aria-label="Lista de edifícios">
+          <button type="button" id="abaPend" aria-pressed="true">Mais pendências</button>
+          <button type="button" id="abaConc" aria-pressed="false">Mais conclusões</button>
+        </div>
+        <ul class="lista" id="edificios"></ul>
+      </section>
+      <p class="nota">Base: OS de manutenção dos últimos 24 meses (balanço de referência da SEINFRA). Concluídas incluem as finalizadas pela equipe, pela ficha e pelo sistema institucional. Os números são somente para consulta.</p>
+    </main>
+  </div>
+  <script type="module" src="../src/sgm_painel.mjs"></script>
+</body>
+</html>

@@ -3,14 +3,14 @@ import { carregarBaseSgm } from './sgm_data_adapter.mjs';
 const PROJECT_URL = 'https://whjvmlcdomtmmgdzdheu.supabase.co';
 
 // persistir=true só na tela de campo (celular): mantém o login entre aberturas.
-export function configurarSupabase(createClient, url, key, persistir = false) {
+export function configurarSupabase(createClient, url, key, persistir = false, chaveSessao = 'sgm-campo') {
   if (![PROJECT_URL, PROJECT_URL + '/'].includes(url) ||
       !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key ?? '')) {
     throw Error('Configure a URL do projeto sgm-seinfra-ufg e sua chave publicável.');
   }
   return createClient(PROJECT_URL, key, {
     auth: persistir
-      ? { persistSession: true, storageKey: 'sgm-campo', detectSessionInUrl: false }
+      ? { persistSession: true, storageKey: chaveSessao, detectSessionInUrl: false }
       : { persistSession: false, detectSessionInUrl: false },
   });
 }
@@ -30,6 +30,9 @@ export async function abrirConsulta(client, email, password, loadBase = carregar
   }
   if (profile.data.role === 'colaborador') {
     throw Error('Seu perfil é Colaborador: as OS do dia ficam na tela de campo, no endereço /campo/.');
+  }
+  if (profile.data.role === 'reitoria') {
+    throw Error('Seu perfil é Reitoria: os números das OS ficam no Painel da Reitoria, no endereço /painel/.');
   }
   if (profile.data.role === 'tecnico') {
     throw Error('Seu perfil é Técnico de manutenção: as rondas ficam na tela de campo, no endereço /campo/.');
