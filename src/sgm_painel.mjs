@@ -1,6 +1,6 @@
-// SGM V55.89 — Painel da Reitoria (/painel/): números das OS no celular, só consulta.
-// Os números vêm prontos do banco (sgm_painel_reitoria): só totais e agrupamentos, sem
-// descrição das OS nem dados pessoais. O banco confere o perfil (Reitoria, Gestor, Supervisor).
+// SGM V55.89 — Painel de Resultados (/painel/): números das OS no celular, só consulta.
+// Os números vêm prontos do banco (sgm_painel_resultados): só totais e agrupamentos, sem
+// descrição das OS nem dados pessoais. O banco confere o perfil (Acompanhamento, Gestor, Supervisor).
 import { createClient } from '@supabase/supabase-js';
 import { configurarSupabase } from './sgm_auth.mjs';
 import { CAMPAIGN_CODE } from './sgm_data_adapter.mjs';
@@ -10,7 +10,7 @@ import { pedirNovaSenha } from './sgm_trocar_senha_ui.mjs';
 instalarOlhoSenha();
 
 const $ = id => document.getElementById(id);
-const PERFIS_PAINEL = ['reitoria', 'gestor', 'supervisor'];
+const PERFIS_PAINEL = ['acompanhamento', 'gestor', 'supervisor'];
 const n = v => Number(v || 0).toLocaleString('pt-BR');
 const pct = (a, b) => b ? Math.round((a / b) * 1000) / 10 : 0;
 const pctTxt = (a, b) => pct(a, b).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
@@ -61,7 +61,7 @@ function desenhar() {
 
 async function carregar() {
   marcar($('msg'), 'Carregando…');
-  const { data, error } = await client.rpc('sgm_painel_reitoria', { p_campaign_code: CAMPAIGN_CODE });
+  const { data, error } = await client.rpc('sgm_painel_resultados', { p_campaign_code: CAMPAIGN_CODE });
   if (error || !data) { marcar($('msg'), String(error?.message || 'Não foi possível carregar os números.').replace(/^SGM: /, ''), true); return; }
   dados = data; marcar($('msg'), ''); desenhar();
 }
@@ -87,7 +87,7 @@ async function entrarComSessao() {
     await client.auth.signOut({ scope: 'local' });
     fechar(s.request_status === 'pendente' ? 'Seu acesso ainda aguarda a aprovação da gestão da SEINFRA.'
       : s.request_status === 'recusado' ? `Seu pedido foi recusado${s.decision_note ? `: ${s.decision_note}` : ''}.`
-        : 'Esta conta não tem acesso ao Painel da Reitoria.');
+        : 'Esta conta não tem acesso ao Painel de Resultados.');
     return;
   }
   if (s.must_change_password) {

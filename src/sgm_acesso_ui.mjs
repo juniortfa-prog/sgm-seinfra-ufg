@@ -22,7 +22,7 @@ export function montarSolicitacao(getClient, formEntrar) {
   const mostrar = sim => { form.hidden = !sim; formEntrar.hidden = sim; $('abrirSolicitar').hidden = sim; if (sim) $('sNome').focus(); };
   // V55.47: Técnico de manutenção não informa oficina; o quadro some para ele.
   const ajustarPerfil = () => {
-    const tec = ['tecnico', 'reitoria'].includes($('sPerfil').value);   // V55.89: Reitoria também não informa equipe/oficina
+    const tec = ['tecnico', 'acompanhamento'].includes($('sPerfil').value);   // V55.89: Acompanhamento também não informa equipe/oficina
     caixa.closest('fieldset').hidden = tec;
     // Técnico de manutenção faz serviços gerais: sem oficina e sem equipe (a área é definida pelo gestor).
     $('sEquipe').hidden = tec; form.querySelector('label[for="sEquipe"]').hidden = tec;
@@ -64,8 +64,8 @@ export function montarSolicitacao(getClient, formEntrar) {
       form.reset();
       mostrar(false);
       $('email').value = dados.email.trim().toLowerCase();
-      marcar($('status'), dados.perfil === 'reitoria'
-        ? 'Solicitação enviada. Depois da aprovação da gestão, entre no Painel da Reitoria (/painel/) com o seu e-mail e senha.'
+      marcar($('status'), dados.perfil === 'acompanhamento'
+        ? 'Solicitação enviada. Depois da aprovação da gestão, entre no Painel de Resultados (/painel/) com o seu e-mail e senha.'
         : ['colaborador', 'tecnico'].includes(dados.perfil)
         ? 'Solicitação enviada. Depois da aprovação da gestão, entre na tela de campo (/campo/) com o seu e-mail e senha.'
         : 'Solicitação enviada. Aguarde a aprovação da gestão; depois entre aqui com o seu e-mail e senha.');

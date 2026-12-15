@@ -31,8 +31,8 @@ export async function abrirConsulta(client, email, password, loadBase = carregar
   if (profile.data.role === 'colaborador') {
     throw Error('Seu perfil é Colaborador: as OS do dia ficam na tela de campo, no endereço /campo/.');
   }
-  if (profile.data.role === 'reitoria') {
-    throw Error('Seu perfil é Reitoria: os números das OS ficam no Painel da Reitoria, no endereço /painel/.');
+  if (profile.data.role === 'acompanhamento') {
+    throw Error('Seu perfil é Acompanhamento: os números das OS ficam no Painel de Resultados, no endereço /painel/.');
   }
   if (profile.data.role === 'tecnico') {
     throw Error('Seu perfil é Técnico de manutenção: as rondas ficam na tela de campo, no endereço /campo/.');

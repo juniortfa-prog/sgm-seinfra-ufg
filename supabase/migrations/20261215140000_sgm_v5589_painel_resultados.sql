@@ -1,22 +1,22 @@
--- SGM V55.89 — Painel da Reitoria (celular, só consulta).
--- 1) Perfil novo 'reitoria': pede acesso com e-mail @ufg.br; o gestor aprova; não recebe equipe/oficina.
--- 2) RPC sgm_painel_reitoria(código da campanha): só números agregados da base operacional
+-- SGM V55.89 — Painel de Resultados (celular, só consulta).
+-- 1) Perfil novo 'acompanhamento': pede acesso com e-mail @ufg.br; o gestor aprova; não recebe equipe/oficina.
+-- 2) RPC sgm_painel_resultados(código da campanha): só números agregados da base operacional
 --    (OS do balanço de 24 meses), sem descrição nem dados pessoais. Somente leitura.
--- 3) Reitoria não encerra OS (encerrar_os_ficha recusa o perfil).
+-- 3) Acompanhamento não encerra OS (encerrar_os_ficha recusa o perfil).
 BEGIN;
 
 -- 1) Perfil novo
 ALTER TABLE public.sgm_profiles DROP CONSTRAINT sgm_profiles_role_check;
 ALTER TABLE public.sgm_profiles ADD CONSTRAINT sgm_profiles_role_check
-    CHECK (role = ANY (ARRAY['gestor','supervisor','encarregado','secretaria_os','colaborador','tecnico','reitoria']));
+    CHECK (role = ANY (ARRAY['gestor','supervisor','encarregado','secretaria_os','colaborador','tecnico','acompanhamento']));
 ALTER TABLE public.sgm_access_requests DROP CONSTRAINT sgm_access_requests_requested_role_check;
 ALTER TABLE public.sgm_access_requests ADD CONSTRAINT sgm_access_requests_requested_role_check
-    CHECK (requested_role = ANY (ARRAY['supervisor','encarregado','secretaria_os','colaborador','tecnico','reitoria']));
+    CHECK (requested_role = ANY (ARRAY['supervisor','encarregado','secretaria_os','colaborador','tecnico','acompanhamento']));
 ALTER TABLE public.sgm_access_requests DROP CONSTRAINT sgm_access_requests_decided_role_check;
 ALTER TABLE public.sgm_access_requests ADD CONSTRAINT sgm_access_requests_decided_role_check
-    CHECK (decided_role IS NULL OR decided_role = ANY (ARRAY['gestor','supervisor','encarregado','secretaria_os','colaborador','tecnico','reitoria']));
+    CHECK (decided_role IS NULL OR decided_role = ANY (ARRAY['gestor','supervisor','encarregado','secretaria_os','colaborador','tecnico','acompanhamento']));
 
--- Pedido e aprovação de acesso aceitam o perfil 'reitoria' (cópia da V55.49 com o perfil novo).
+-- Pedido e aprovação de acesso aceitam o perfil 'acompanhamento' (cópia da V55.49 com o perfil novo).
 CREATE OR REPLACE FUNCTION sgm_internal.request_access(p_full_name text, p_role text, p_team text, p_offices text[], p_note text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -40,7 +40,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.sgm_profiles WHERE user_id = v AND active) THEN
         RAISE EXCEPTION 'SGM: esta conta ja possui acesso ativo' USING ERRCODE = '23505';
     END IF;
-    IF length(v_name) NOT BETWEEN 3 AND 120 OR p_role NOT IN ('supervisor','encarregado','secretaria_os','colaborador','tecnico','reitoria')
+    IF length(v_name) NOT BETWEEN 3 AND 120 OR p_role NOT IN ('supervisor','encarregado','secretaria_os','colaborador','tecnico','acompanhamento')
        OR (p_team IS NOT NULL AND p_team NOT IN ('Equipe 1','Equipe 2'))
        OR cardinality(v_offices) > 12
        OR EXISTS (SELECT 1 FROM unnest(v_offices) o WHERE NOT sgm_internal.valid_office(o))
@@ -101,7 +101,7 @@ BEGIN
         RETURN jsonb_build_object('status', 'recusado', 'user_id', v_req.user_id);
     END IF;
 
-    IF p_decision IS DISTINCT FROM 'aprovar' OR p_role NOT IN ('gestor','supervisor','encarregado','secretaria_os','colaborador','tecnico','reitoria')
+    IF p_decision IS DISTINCT FROM 'aprovar' OR p_role NOT IN ('gestor','supervisor','encarregado','secretaria_os','colaborador','tecnico','acompanhamento')
        OR jsonb_typeof(coalesce(p_scopes, '[]'::jsonb)) <> 'array' THEN
         RAISE EXCEPTION 'SGM: decisao invalida' USING ERRCODE = '22023';
     END IF;
@@ -113,11 +113,11 @@ BEGIN
     IF p_role = 'tecnico' AND v_n > 0 THEN
         RAISE EXCEPTION 'SGM: o tecnico de manutencao nao recebe equipe nem oficina; vincule a area em Areas de manutencao' USING ERRCODE = '22023';
     END IF;
-    -- V55.89: Reitoria só consulta o painel; não recebe equipe nem oficina.
-    IF p_role = 'reitoria' AND v_n > 0 THEN
-        RAISE EXCEPTION 'SGM: o perfil Reitoria nao recebe equipe nem oficina' USING ERRCODE = '22023';
+    -- V55.89: Acompanhamento só consulta o painel; não recebe equipe nem oficina.
+    IF p_role = 'acompanhamento' AND v_n > 0 THEN
+        RAISE EXCEPTION 'SGM: o perfil Acompanhamento nao recebe equipe nem oficina' USING ERRCODE = '22023';
     END IF;
-    IF p_role NOT IN ('gestor','tecnico','reitoria') AND v_n = 0 THEN
+    IF p_role NOT IN ('gestor','tecnico','acompanhamento') AND v_n = 0 THEN
         RAISE EXCEPTION 'SGM: informe ao menos uma equipe e oficina para este perfil' USING ERRCODE = '22023';
     END IF;
     IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_scopes, '[]'::jsonb)) s
@@ -152,16 +152,16 @@ END $function$;
 ALTER TABLE public.sgm_access_events DROP CONSTRAINT IF EXISTS sgm_access_events_action_check;
 ALTER TABLE public.sgm_access_events ADD CONSTRAINT sgm_access_events_action_check CHECK
     (action IN ('solicitar','aprovar','recusar','desativar','reativar',
-                'redefinir_senha','trocar_senha','ver_como','alterar_perfil_escopos','painel_reitoria'));
+                'redefinir_senha','trocar_senha','ver_como','alterar_perfil_escopos','painel_resultados'));
 
 -- 2) Painel: só agregados.
-CREATE OR REPLACE FUNCTION sgm_internal.painel_reitoria(p_campaign_code text)
+CREATE OR REPLACE FUNCTION sgm_internal.painel_resultados(p_campaign_code text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_actor uuid := sgm_internal.actor_or_fail(); v_role text; v_c uuid; v jsonb;
 BEGIN
     SELECT role INTO v_role FROM public.sgm_profiles WHERE user_id = v_actor AND active;
-    IF v_role IS NULL OR v_role NOT IN ('reitoria','gestor','supervisor') THEN
-        RAISE EXCEPTION 'SGM: painel restrito a Reitoria, Gestor e Supervisor' USING ERRCODE = '42501';
+    IF v_role IS NULL OR v_role NOT IN ('acompanhamento','gestor','supervisor') THEN
+        RAISE EXCEPTION 'SGM: painel restrito a Acompanhamento, Gestor e Supervisor' USING ERRCODE = '42501';
     END IF;
     SELECT id INTO v_c FROM public.sgm_campaigns WHERE code = p_campaign_code;
     IF v_c IS NULL THEN RAISE EXCEPTION 'SGM: campanha inexistente' USING ERRCODE = '23503'; END IF;
@@ -212,19 +212,19 @@ BEGIN
                         ORDER BY s.inicio), '[]') FROM semanas s)
     ) INTO v;
     INSERT INTO public.sgm_access_events(target_user_id, actor_user_id, action, before_state, after_state)
-    VALUES (v_actor, v_actor, 'painel_reitoria', NULL, jsonb_build_object('campanha', p_campaign_code));
+    VALUES (v_actor, v_actor, 'painel_resultados', NULL, jsonb_build_object('campanha', p_campaign_code));
     RETURN v;
 END $$;
 
-CREATE OR REPLACE FUNCTION public.sgm_painel_reitoria(p_campaign_code text)
-RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path = '' AS $$ SELECT sgm_internal.painel_reitoria(p_campaign_code); $$;
+CREATE OR REPLACE FUNCTION public.sgm_painel_resultados(p_campaign_code text)
+RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path = '' AS $$ SELECT sgm_internal.painel_resultados(p_campaign_code); $$;
 
-REVOKE ALL ON FUNCTION sgm_internal.painel_reitoria(text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.sgm_painel_reitoria(text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION sgm_internal.painel_reitoria(text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.sgm_painel_reitoria(text) TO authenticated;
+REVOKE ALL ON FUNCTION sgm_internal.painel_resultados(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.sgm_painel_resultados(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION sgm_internal.painel_resultados(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.sgm_painel_resultados(text) TO authenticated;
 
--- 3) Reitoria não encerra OS.
+-- 3) Acompanhamento não encerra OS.
 CREATE OR REPLACE FUNCTION sgm_internal.encerrar_os_ficha(p_campaign_id uuid, p_os_id text, p_tipo text, p_motivo text, p_dia date)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -233,7 +233,7 @@ DECLARE
 BEGIN
     SELECT role INTO v_role FROM public.sgm_profiles WHERE user_id = v_actor AND active;
     -- V55.88: todos os perfis ativos podem encerrar (quem encerrou fica na auditoria).
-    IF v_role IS NULL OR v_role = 'reitoria' THEN
+    IF v_role IS NULL OR v_role = 'acompanhamento' THEN
         RAISE EXCEPTION 'SGM: este perfil nao encerra OS' USING ERRCODE = '42501';
     END IF;
     IF p_tipo NOT IN ('executada','sem_execucao') THEN RAISE EXCEPTION 'SGM: escolha como a OS foi encerrada' USING ERRCODE = '22023'; END IF;
