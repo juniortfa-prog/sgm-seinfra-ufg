@@ -34,7 +34,7 @@
     .orgao{margin-top:22px;font-size:14px;color:var(--barra-suave)}
     /* Acessos */
     .acessos{background:var(--fundo);padding:0 0 56px}
-    .cartoes{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;transform:translateY(-32px)}
+    .cartoes{display:grid;grid-template-columns:repeat(5,1fr);gap:20px;transform:translateY(-32px)}
     .cartao{background:var(--superficie);border:1px solid var(--linha);border-top:4px solid var(--ufg-azul);border-radius:8px;padding:22px 22px 20px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 28px -20px rgb(11 47 79 / .45)}
     .cartao.campo{border-top-color:var(--ufg-azul)}
     .cartao.novo{border-top-color:var(--tinta-suave)}
@@ -63,6 +63,7 @@
     footer{background:var(--marinho);color:var(--linha);font-size:14px}
     footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-top:26px;padding-bottom:26px}
     footer strong{color:var(--superficie)}
+    @media (max-width:1400px){.cartoes{grid-template-columns:repeat(3,1fr)}}
     @media (max-width:1180px){.cartoes{grid-template-columns:repeat(2,1fr)}}
     @media (max-width:900px){
       .cartoes{grid-template-columns:1fr;transform:translateY(-24px)}
@@ -124,6 +125,13 @@
             <p>Percorra os prédios da sua área por tema, marque o checklist e peça abertura de OS pelo celular.</p>
             <div class="acao"><a class="btn campo" href="/campo/">Abrir a tela de rondas</a>
               <p class="pedir">Ainda não tem acesso? <a href="/operacao/#solicitar-tecnico">Pedir acesso de Técnico</a></p></div>
+          </article>
+          <article class="cartao campo">
+            <h2>Painel de Resultados</h2>
+            <p class="quem">Acompanhamento da gestão</p>
+            <p>Os números das OS no celular: total, concluídas, pendentes e resultados por equipe, oficina e campus.</p>
+            <div class="acao"><a class="btn campo" href="/painel/">Abrir o painel</a>
+              <p class="pedir">Ainda não tem acesso? <a href="/operacao/#solicitar-acompanhamento">Pedir acesso ao painel</a></p></div>
           </article>
           <article class="cartao novo">
             <h2>Primeiro acesso</h2>

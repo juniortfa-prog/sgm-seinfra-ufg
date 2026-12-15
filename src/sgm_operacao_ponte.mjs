@@ -319,10 +319,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         const pedido = new Set((p.requested_offices || []).flatMap(o => (p.requested_team ? [p.requested_team] : (meta.equipes || [])).map(e => e + '|' + o)));
         const opcoes = (p.perfis_permitidos || []).map(v => `<option value="${h(v)}" ${v === p.perfil_sugerido ? 'selected' : ''}>${h(perfis[v] || v)}</option>`).join('');
         return `<div class="sgma-cartao" data-sgma-pedido="${h(p.request_id)}"><div class="sgma-linha"><b>${h(p.full_name)}</b><span>${h(p.email)}</span><small>pedido em ${h(dataBr(p.created_at))}</small></div>` +
-          `<p class="sub">Pediu: ${h(perfis[p.requested_role] || p.requested_role)}${p.requested_role === 'tecnico' ? ' · serviços gerais' : ` · ${h(p.requested_team || 'equipe não informada')} · ${h((p.requested_offices || []).join(', ') || 'sem oficina')}`}${p.note ? ` · “${h(p.note)}”` : ''}</p>` +
+          `<p class="sub">Pediu: ${h(perfis[p.requested_role] || p.requested_role)}${p.requested_role === 'tecnico' ? ' · serviços gerais' : p.requested_role === 'acompanhamento' ? ' · só consulta do painel' : ` · ${h(p.requested_team || 'equipe não informada')} · ${h((p.requested_offices || []).join(', ') || 'sem oficina')}`}${p.note ? ` · “${h(p.note)}”` : ''}</p>` +
           `<label class="sgma-campo">Perfil a conceder <select data-sgma-perfil>${opcoes}</select></label>` +
-          `<div data-sgma-escopos ${p.perfil_sugerido === 'tecnico' ? 'hidden style="display:none"' : ''}><p class="sub">Equipes e oficinas que esta pessoa poderá ver e operar (o gestor vê tudo).</p>${grade(p.request_id, pedido)}</div>` +
-          `<p class="sub" data-sgma-nota-tec ${p.perfil_sugerido === 'tecnico' ? '' : 'hidden style="display:none"'}>Técnico de manutenção faz serviços gerais: não usa equipe nem oficina. Depois de aprovar, escolha a área dele em Áreas de manutenção.</p>` +
+          `<div data-sgma-escopos ${['tecnico','acompanhamento'].includes(p.perfil_sugerido) ? 'hidden style="display:none"' : ''}><p class="sub">Equipes e oficinas que esta pessoa poderá ver e operar (o gestor vê tudo).</p>${grade(p.request_id, pedido)}</div>` +
+          `<p class="sub" data-sgma-nota-tec ${['tecnico','acompanhamento'].includes(p.perfil_sugerido) ? '' : 'hidden style="display:none"'}>Este perfil não usa equipe nem oficina. Técnico de manutenção: depois de aprovar, escolha a área dele em Áreas de manutenção. Acompanhamento: só consulta o Painel de Resultados (/painel/).</p>` +
           `<input type="text" maxlength="500" data-sgma-obs placeholder="Observação (obrigatória para recusar)">` +
           `<div class="sgma-linha"><button type="button" class="action" data-sgma-aprovar="${h(p.request_id)}">Aprovar</button>` +
           `<button type="button" class="secondary sgma-perigo" data-sgma-recusar="${h(p.request_id)}">Recusar</button></div></div>`;
@@ -336,7 +336,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
           `<button type="button" class="sgma-link" data-sgma-senha="${h(u.user_id)}" title="Redefinir a senha de ${h(u.full_name)}" aria-label="Redefinir senha de ${h(u.full_name)}">Senha</button>` +
           `<button type="button" class="sgma-link ${u.active ? 'sgma-perigo' : ''}" data-sgma-ativo="${h(u.user_id)}" data-ativar="${u.active ? '0' : '1'}" title="${u.active?'Desativar':'Reativar'} acesso de ${h(u.full_name)}" aria-label="${u.active?'Desativar':'Reativar'} acesso de ${h(u.full_name)}">${u.active ? 'Desativar' : 'Reativar'}</button></div>`;
       return `<tr class="${u.active ? '' : 'sgma-inativo'}"><td><b>${h(u.full_name)}</b><small>${h(u.email)}</small></td><td>${h(perfis[u.role] || u.role)}${u.active ? '' : '<small>Desativado</small>'}</td>` +
-        `<td>${u.role === 'gestor' ? 'Todas as equipes e oficinas' : u.role === 'tecnico' ? 'Serviços gerais · área em Áreas de manutenção' : h(esc.join(' | ') || 'Sem equipe/oficina nesta campanha')}</td><td class="sgma-acoes">${acoes}</td></tr>`;
+        `<td>${u.role === 'gestor' ? 'Todas as equipes e oficinas' : u.role === 'tecnico' ? 'Serviços gerais · área em Áreas de manutenção' : u.role === 'acompanhamento' ? 'Só consulta · Painel de Resultados' : h(esc.join(' | ') || 'Sem equipe/oficina nesta campanha')}</td><td class="sgma-acoes">${acoes}</td></tr>`;
     }).join('');
     const pessoa = usuarios.find(u=>u.user_id===adm.editarUsuario);
     if (pessoa && pessoa.role !== 'gestor' && !pessoa.is_self) {
@@ -581,7 +581,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     }
     const cartao = alvo.closest('[data-sgma-pedido]');
     if (d.sgmaAprovar && cartao) {
-      const tec = cartao.querySelector('[data-sgma-perfil]')?.value === 'tecnico';
+      const tec = ['tecnico', 'acompanhamento'].includes(cartao.querySelector('[data-sgma-perfil]')?.value);
       const escopos = tec ? [] : [...cartao.querySelectorAll('[data-sgma-escopo]:checked')].map(c => ({ team: c.dataset.team, office: c.dataset.office }));
       marcarMsg('Gravando a aprovação…');
       pedirAdmin('decidir', { request_id: d.sgmaAprovar, decisao: 'aprovar', perfil: cartao.querySelector('[data-sgma-perfil]')?.value || '', escopos, obs: cartao.querySelector('[data-sgma-obs]')?.value || '' });
@@ -620,7 +620,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       return;
     }
     if (ev.target.matches('[data-sgma-perfil]')) {
-      const c = ev.target.closest('[data-sgma-pedido]'), tec = ev.target.value === 'tecnico';
+      const c = ev.target.closest('[data-sgma-pedido]'), tec = ['tecnico', 'acompanhamento'].includes(ev.target.value);
       const esc = c?.querySelector('[data-sgma-escopos]'), nota = c?.querySelector('[data-sgma-nota-tec]');
       if (esc) { esc.hidden = tec; esc.style.display = tec ? 'none' : ''; }
       if (nota) { nota.hidden = !tec; nota.style.display = tec ? '' : 'none'; }

@@ -5,7 +5,7 @@ import { mensagemDoBanco } from './sgm_operacao_ot.mjs';
 
 export const OFICINAS = ['Elétrica', 'Hidráulica', 'Alvenaria', 'Marcenaria', 'Serralheria', 'Pintura/Gesso', 'Refrigeração', 'Vidraçaria'];
 export const EQUIPES = ['Equipe 1', 'Equipe 2'];
-export const PERFIS_PEDIDO = { colaborador: 'Colaborador (equipe de campo)', tecnico: 'Técnico de manutenção (rondas)', encarregado: 'Encarregado', supervisor: 'Supervisor', secretaria_os: 'Secretaria de OS' };
+export const PERFIS_PEDIDO = { colaborador: 'Colaborador (equipe de campo)', tecnico: 'Técnico de manutenção (rondas)', acompanhamento: 'Acompanhamento (consulta de resultados)', encarregado: 'Encarregado', supervisor: 'Supervisor', secretaria_os: 'Secretaria de OS' };
 // Perfis que podem usar e-mail pessoal (V55.46: técnico; V55.49: supervisor, até receber o @ufg.br).
 export const PERFIS_EMAIL_LIVRE = ['colaborador', 'tecnico', 'supervisor'];
 export const PERFIS_FINAIS = { gestor: 'Gestor', ...PERFIS_PEDIDO };
@@ -36,11 +36,12 @@ export function validarSolicitacao(d) {
   if (d.equipe && !EQUIPES.includes(d.equipe)) erros.push('Equipe inválida.');
   const oficinas = [...new Set(d.oficinas ?? [])];
   if (oficinas.some(o => !OFICINAS.includes(o))) erros.push('Oficina inválida.');
-  if (!['secretaria_os', 'tecnico'].includes(d.perfil) && !oficinas.length) erros.push('Marque ao menos uma oficina.');
+  if (!['secretaria_os', 'tecnico', 'acompanhamento'].includes(d.perfil) && !oficinas.length) erros.push('Marque ao menos uma oficina.');
   const obs = String(d.obs ?? '').trim();
   if (obs.length > 500) erros.push('A observação pode ter até 500 caracteres.');
   if (erros.length) throw Error(erros.join(' '));
-  return { nome, email, senha: d.senha, perfil: d.perfil, equipe: d.equipe || null, oficinas, obs: obs || null };
+  const semEscopo = d.perfil === 'acompanhamento';   // V55.89: Acompanhamento só consulta o painel
+  return { nome, email, senha: d.senha, perfil: d.perfil, equipe: semEscopo ? null : (d.equipe || null), oficinas: semEscopo ? [] : oficinas, obs: obs || null };
 }
 
 // Cria a conta, registra o pedido e encerra a sessão. Se a conta já existir
@@ -78,6 +79,7 @@ export async function situacaoAcesso(client) {
   if (s.role && !s.profile_active) return 'Seu acesso ao SGM está desativado. Procure a gestão.';
   if (s.role === 'colaborador') return 'Seu perfil é Colaborador: use a tela de campo em /campo/.';
   if (s.role === 'tecnico') return 'Seu perfil é Técnico de manutenção: as rondas ficam na tela de campo, em /campo/.';
+  if (s.role === 'acompanhamento') return 'Seu perfil é Acompanhamento: os números das OS ficam no Painel de Resultados, em /painel/.';
   return 'Esta conta ainda não pediu acesso. Use "Solicitar acesso" abaixo do formulário.';
 }
 
@@ -101,7 +103,7 @@ export function validarDecisao({ decisao, perfil, escopos = [], obs }) {
     if (!vistos.has(k)) { vistos.add(k); lista.push({ team: s.team, office: s.office }); }
   }
   // Técnico de manutenção (V55.46): o escopo é a área, vinculada em Áreas de manutenção.
-  if (perfil === 'tecnico') return { p_decision: 'aprovar', p_role: perfil, p_scopes: [], p_note: String(obs ?? '').trim() || null };
+  if (perfil === 'tecnico' || perfil === 'acompanhamento') return { p_decision: 'aprovar', p_role: perfil, p_scopes: [], p_note: String(obs ?? '').trim() || null };
   if (perfil !== 'gestor' && !lista.length) throw Error('Marque ao menos uma equipe e uma oficina.');
   return { p_decision: 'aprovar', p_role: perfil, p_scopes: lista, p_note: String(obs ?? '').trim() || null };
 }
