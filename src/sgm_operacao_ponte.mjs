@@ -2081,7 +2081,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     return null;
   }
   function blocoEncerrar(r) {
-    const e = encerradas.get(r.id), ot = otAbertaDa(r.id), pode = ['Gestor', 'Supervisor'].includes(papelRotulo);
+    const e = encerradas.get(r.id), ot = otAbertaDa(r.id), pode = Boolean(papelRotulo);   // V55.88: todos os perfis encerram; o banco registra quem foi
     let html = '<div class="sgm-encerrar" data-sgme-os="' + h(r.id) + '"><h3>Encerrar esta OS</h3>';
     if (e) {
       html += `<p class="sgm-encerrar-ok">Encerrada em ${h(dtCurta(e.dia))} por ${h(e.por || '')} (${e.tipo === 'executada' ? 'feita fora da programação' : 'sem execução'}): ${h(e.motivo || '')}</p>`;
@@ -2102,7 +2102,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         '<label class="sgm-encerrar-motivo">Motivo (obrigatório) <input type="text" maxlength="500" data-sgme-motivo placeholder="Ex.: OS duplicada da 1035/2026"></label>' +
         '<button type="button" class="action" data-sgme-encerrar>Encerrar OS</button>';
     } else {
-      html += '<p>Somente o gestor ou o supervisor encerram uma OS pela ficha.</p>';
+      html += '<p>Seu perfil não tem acesso ativo para encerrar OS.</p>';
     }
     return html + '<p class="sgm-encerrar-msg" role="status"></p></div>';
   }

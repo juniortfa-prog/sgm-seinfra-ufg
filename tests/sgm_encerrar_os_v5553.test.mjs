@@ -51,3 +51,12 @@ test('V55.84: OS em OT aberta pode ser encerrada pela ficha (sai da OT; OT vazia
   assert.match(ponte, /else if \(ot && !pode\)/);
   assert.match(ponte, /Ao encerrar, ela <b>sai da OT<\/b>/);
 });
+
+test('V55.88: todos os perfis ativos encerram pela ficha; reabrir segue só com o gestor', () => {
+  const m = ler('../supabase/migrations/20261215110000_sgm_v5588_encerrar_os_todos_perfis.sql');
+  assert.match(m, /IF v_role IS NULL THEN/);
+  assert.ok(!/NOT IN \('gestor','supervisor'\)/.test(m));
+  assert.match(m, /sgm_os_encerramentos/);
+  assert.ok(!/reabrir_os_ficha/.test(m), 'reabrir não muda');
+  assert.match(ponte, /pode = Boolean\(papelRotulo\)/);
+});
