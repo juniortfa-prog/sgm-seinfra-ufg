@@ -499,10 +499,32 @@ async function escolherVerComo(pessoa) {
 }
 $('voltarGestor').addEventListener('click', () => { if (sessao?.verComo) void trocarTela('gestor', null, 'Voltando para o perfil Gestor…'); });
 
+// V55.93: depois de uma publicação, uma aba aberta antes dela pede um arquivo que não existe
+// mais ("Failed to fetch dynamically imported module"). Recarrega a página uma vez, sozinha.
+export const ERRO_VERSAO_NOVA = /dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
+function recarregarPorVersaoNova() {
+  try {
+    const ultima = Number(sessionStorage.getItem('sgm-recarga-versao') || 0);
+    if (Date.now() - ultima < 60000) return false;   // evita ficar recarregando em loop
+    sessionStorage.setItem('sgm-recarga-versao', String(Date.now()));
+  } catch { /* sem sessionStorage: recarrega mesmo assim */ }
+  location.reload();
+  return true;
+}
+window.addEventListener('vite:preloadError', ev => { if (recarregarPorVersaoNova()) ev.preventDefault(); });
+async function importarInterface() {
+  try { return await import('../referencia/SGM_V55_14_interface_sem_dados.html?raw'); }
+  catch (e) {
+    if (ERRO_VERSAO_NOVA.test(String(e?.message)) && recarregarPorVersaoNova()) return new Promise(() => {});
+    if (ERRO_VERSAO_NOVA.test(String(e?.message))) throw Error('O SGM foi atualizado. Recarregue a página (puxe a tela para baixo ou aperte F5).');
+    throw e;
+  }
+}
+
 // Monta (ou remonta) a interface V55 no iframe isolado. Devolve false se a sessão mudou no meio.
 async function montarInterface(aberto, { tentativa, campaignId, periodo, pacote, inicio, verComo: alvo = null }) {
   if (!nomeUsuario) await carregarNomeUsuario();
-  const { default: template } = await import('../referencia/SGM_V55_14_interface_sem_dados.html?raw');
+  const { default: template } = await importarInterface();
   if (tentativa !== geracao) return false;
   const canal = crypto.randomUUID();
   const html = injetarPonteOperacao(conectarBotaoLoteOriginalV557(documentoV55(template, aberto.base, aberto.role, { inicio, estilo: estiloInterfaceV55() }))
