@@ -9,6 +9,7 @@ import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 import { pedirNovaSenha } from './sgm_trocar_senha_ui.mjs';
 import { montarRondaCampo } from './sgm_ronda_campo.mjs';
 import { clienteVerComo, uuidValido, rotuloPerfil } from './sgm_ver_como.mjs';
+import { mostrarConquistas } from './sgm_campo_conquistas.mjs';
 
 instalarOlhoSenha();
 
@@ -150,6 +151,8 @@ async function carregar() {
     $('quem').textContent = dados.name ?? '';
     preencherFiltros(); saudar(); desenhar();
   } catch (e) { marcar($('msg'), e.message, true); }
+  // V55.91: só contagens; no Ver como usa o acesso do gestor (os totais são os mesmos).
+  void mostrarConquistas($('conquistas'), client === clienteReal ? client : clienteReal);
 }
 
 async function enviar(i, tipo, motivo) {
