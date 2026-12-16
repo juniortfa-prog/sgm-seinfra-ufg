@@ -120,6 +120,7 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgma-filtros .sgma-campo select{flex:none;height:auto;padding:6px 8px;min-width:200px}
     #content #sgmRonda .sgma-filtros{align-items:flex-end}
     #content #sgmConcluir .sgma-filtros{align-items:flex-end}
+    #content .sgm-os-desc{display:block;max-width:340px;margin-top:2px;color:#52677a;font-size:12px;font-weight:400;line-height:1.35}
     #content .sgmc-link{background:none;border:0;padding:0;font:inherit;font-weight:800;color:#0067ac;text-decoration:underline;cursor:pointer}
     #content .sgmc-modal{position:fixed;inset:0;z-index:50;background:rgba(11,31,51,.45);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
     #content .sgmc-modal__caixa{background:#fff;border-radius:14px;max-width:980px;width:100%;padding:16px 18px;box-shadow:0 16px 40px rgba(11,31,51,.28)}
@@ -3551,7 +3552,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <div class="sgmex-pager"><b>${all.length} OS encontradas</b>
       <small>Página ${Math.min(exOs.page,page.paginas-1)+1} de ${page.paginas}</small></div>
       <div class="sgmex-table-wrap"><table class="sgma-tabela" style="width:100%"><thead><tr><th>OS</th><th>Edificação / campus</th><th>Equipe / oficina</th><th>Situação</th><th>Ação</th></tr></thead>
-      <tbody>${page.items.map(row=>`<tr><td><b>${h(row.req||row.id)}</b></td>
+      <tbody>${page.items.map(row=>`<tr><td><button type="button" class="sgmc-link" data-sgex-open="${h(row.id)}" title="Ver a ficha da OS">${h(row.req||row.id)}</button>${(()=>{const d=String(row.desc||row.service||'').trim();return d?`<small class="sgm-os-desc">${h(d.length>110?d.slice(0,107)+'…':d)}</small>`:''})()}</td>
         <td>${h(row.building||row.local||row.unit||'Sem localização')}<small>${h(row.site||'Campus a confirmar')}</small></td>
         <td>${h(row.team||'—')} · ${h(row.office||'—')}</td><td>${h(exEstadoOS(row))}</td>
         <td><button class="secondary sgmex-open" type="button" data-sgex-open="${h(row.id)}">Abrir ficha →</button></td></tr>`).join('')||'<tr><td colspan="5">Nenhuma OS encontrada.</td></tr>'}</tbody></table></div>
@@ -3619,7 +3620,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         <button type="button" class="secondary" data-sgex-cancelar>Cancelar</button>
       </div>` : ''}
       <div class="sgmf-tablewrap"><table class="sgma-tabela" style="width:100%"><thead><tr><th>Tipo</th><th>Identificação</th><th>Local</th><th>Equipe / oficina</th><th>Data</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
-        ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${h(x.num)}</td><td>${h(x.local)}<small style="display:block;color:#6a7f8e">${h(x.site||'')}</small></td><td>${h(x.team||'—')} · ${h(x.office||'—')}</td><td>${h(dataBR(x.dia))}</td><td>${h(x.situacao)}</td>
+        ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${x.tipo==='OS'?`<button type="button" class="sgmc-link" data-sgex-open="${h(x.id)}" title="Ver a ficha da OS">${h(x.num)}</button>`:h(x.num)}</td><td>${h(x.local)}<small style="display:block;color:#6a7f8e">${h(x.site||'')}</small></td><td>${h(x.team||'—')} · ${h(x.office||'—')}</td><td>${h(dataBR(x.dia))}</td><td>${h(x.situacao)}</td>
           <td>${x.tipo==='OS'?'<button type="button" class="secondary" data-sgex-open="'+h(x.id)+'">Abrir ficha</button>':''}
           ${ehGestor() && (x.tipo==='OT'?x.temOs:(x.otId&&x.situacao==='concluida'))?'<button type="button" class="secondary" data-sgex-reabrir="'+h(x.tipo+'|'+x.id)+'">Reabrir</button>':x.tipo==='OT'?'<small>'+(x.temOs?'Consulta':'OT sem OS vinculada')+'</small>':''}</td></tr>`).join('')||'<tr><td colspan="7">Nenhum registro encontrado.</td></tr>'}
       </tbody></table></div>
@@ -3813,7 +3814,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       lista.map(v=>'<option value="'+h(v)+'" '+(cs[campo]===v?'selected':'')+'>'+h(v)+'</option>').join('')+'</select></label>';
     const ativos=['oficina','equipe','campus','edificio','de','ate','q'].some(k=>cs[k])||cs.status!=='todas';
     const p=csPaginar(rows,cs.pagina);
-    const body=p.rows.map(x=>'<tr><td><b>'+h(x.identificacao)+'</b></td>'+(cs.tipo==='OS'?'<td>'+h(x.data?x.data.split('-').reverse().join('/'):'—')+'</td>':'')+'<td>'+h(x.local)+
+    const body=p.rows.map(x=>'<tr><td>'+(x.tipo==='OS'?'<button type="button" class="sgmc-link" data-sgcs-open="'+h(x.id)+'" title="Ver a ficha da OS">'+h(x.identificacao)+'</button>'+(x.servico?'<small class="sgm-os-desc">'+h(x.servico.length>110?x.servico.slice(0,107)+'…':x.servico)+'</small>':''):'<b>'+h(x.identificacao)+'</b>')+'</td>'+(cs.tipo==='OS'?'<td>'+h(x.data?x.data.split('-').reverse().join('/'):'—')+'</td>':'')+'<td>'+h(x.local)+
       (x.campus&&x.campus!=='—'&&x.campus!==x.local?'<br><small>'+h(x.campus)+'</small>':'')+
       '</td><td>'+h(x.equipe)+' · '+h(x.oficina)+'</td><td>'+h(x.estado)+'</td><td>'+
       (x.tipo==='OS'?'<button type="button" class="secondary" data-sgcs-open="'+h(x.id)+'">Abrir ficha</button>':

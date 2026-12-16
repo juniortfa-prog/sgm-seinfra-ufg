@@ -29,3 +29,10 @@ test('V55.98 pop-up da OT: número da OS mostra os dados e abre a ficha completa
   assert.match(s, /function fichaOsOt\(l\)/);
   assert.match(s, /if \(row\) showDetail\(row\);/);
 });
+
+test('V55.99 número da OS vira link para a ficha em Finalizar OS, Finalizadas e Status de OS/OT', () => {
+  const s = readFileSync(new URL('../src/sgm_operacao_ponte.mjs', import.meta.url), 'utf8');
+  assert.equal((s.match(/class="sgmc-link" data-sgex-open=/g) || []).length, 2);
+  assert.match(s, /class="sgmc-link" data-sgcs-open=/);
+  assert.match(s, /\.sgm-os-desc\{/);
+});
