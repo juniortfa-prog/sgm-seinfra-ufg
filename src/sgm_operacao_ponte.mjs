@@ -128,6 +128,9 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgmc-modal .sgma-tabela td small{display:block;color:#52677a;font-size:12px;margin-top:2px}
     #content .sgmc-modal .sgmc-devolver{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px;margin-top:10px;font-size:14px;font-weight:400;color:#1c3042}
     #content .sgmc-modal .sgmc-devolver input{width:auto;margin:0}
+    #content .sgmc-modal .sgmc-ficha td{background:#f6fafc}
+    #content .sgmc-ficha dl{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:4px 14px;margin:0 0 10px;font-size:13.5px}
+    #content .sgmc-ficha dt{color:#52677a;font-weight:600}#content .sgmc-ficha dd{margin:0;color:#1c3042}
     #content .sgmc-modal__nota{margin:6px 0 0;font-size:13px;color:#52677a}
     #content #sgmConcluir [data-sgmc-search]{height:38px!important;min-height:0!important;max-height:38px;min-width:220px;box-sizing:border-box}
     #content .sgmr-tabela td{vertical-align:top}
@@ -827,7 +830,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   // V55.50 — Execução → "Concluir OT": várias OT de uma vez (secretaria, encarregado, supervisor, gestor).
   // Lista as OT abertas de roteiros liberados até hoje; a gravação passa pela página principal e o banco confere o escopo.
-  const cot = { ver: null, verSel: new Set(), verDevolver: true, verConfirmar: false, pagina: false, sel: new Set(), dia: '', equipe: '', oficina: '', site:'', situacao:'todas', q:'', page:0, data: '', resp: '', confirmar: false, ocupado: false, msg: '', erro: false, ajuda: false };
+  const cot = { ver: null, verOs: null, verSel: new Set(), verDevolver: true, verConfirmar: false, pagina: false, sel: new Set(), dia: '', equipe: '', oficina: '', site:'', situacao:'todas', q:'', page:0, data: '', resp: '', confirmar: false, ocupado: false, msg: '', erro: false, ajuda: false };
   const podeConcluirOT = () => ['Gestor', 'Supervisor', 'Encarregado', 'Secretaria de OS'].includes(papelRotulo);
   const dataBrCurta = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '—';
   function otsParaConcluir() {
@@ -887,6 +890,16 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
   // V55.97 — pop-up da OT: ver as OS, escolher quais concluir e devolver as outras ao Banco de OS.
   const estadoOsOt = id => { const e = estados.get(id)?.os_state; return e === 'concluida' ? 'Concluída' : e === 'nao_executada' ? 'Impedida' : 'Aberta'; };
+  // V55.98 — clicar no número da OS abre os dados dela ali mesmo, no pop-up da OT.
+  function fichaOsOt(l) {
+    const r = l.row, dt = d => d ? String(d).split('-').reverse().join('/') : '';
+    const campos = [['Abertura', dt(r.date)], ['Local', [r.building || r.unit || r.local, r.site].filter(Boolean).join(' · ')],
+      ['Serviço', r.service], ['Categoria', r.category], ['Equipe / oficina', [r.team, r.office].filter(Boolean).join(' · ')],
+      ['Prioridade', [r.priority, r.gut ? 'GUT ' + r.gut : ''].filter(Boolean).join(' · ')], ['Situação no sistema da UFG', r.status],
+      ['Observações', r.obs]].filter(([, v]) => v && String(v).trim());
+    return `<tr class="sgmc-ficha"><td></td><td colspan="3"><dl>${campos.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join('')}</dl>` +
+      `<button type="button" class="secondary" data-sgmc-ver-ficha-completa="${h(l.id)}">Abrir a ficha completa</button></td></tr>`;
+  }
   function viewOsDaOt(todas) {
     if (!cot.ver) return '';
     const x = todas.find(t => t.id === cot.ver), o = sdiRecords[cot.ver];
@@ -900,8 +913,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const linhas = lista.map(l => {
       const desc = String(l.row.desc || l.row.service || '').trim();
       return `<tr><td>${l.estado === 'Concluída' ? '' : `<input type="checkbox" data-sgmc-ver-os="${h(l.id)}" aria-label="Concluir a OS ${h(l.row.req || l.id)}" ${cot.verSel.has(l.id) ? 'checked' : ''} ${pode ? '' : 'disabled'}>`}</td>` +
-        `<td><b>${h(l.row.req || l.id)}</b></td><td>${h(desc.length > 260 ? desc.slice(0, 257) + '…' : desc || '—')}<small>${h([l.row.building || l.row.unit || '', l.row.service && l.row.service !== desc ? l.row.service : ''].filter(Boolean).join(' · '))}</small></td>` +
-        `<td>${h(l.estado)}</td></tr>`;
+        `<td><button type="button" class="sgmc-link" data-sgmc-ver-ficha="${h(l.id)}" aria-expanded="${cot.verOs === l.id}" title="Ver os dados da OS">${h(l.row.req || l.id)}</button></td><td>${h(desc.length > 260 && cot.verOs !== l.id ? desc.slice(0, 257) + '…' : desc || '—')}<small>${h([l.row.building || l.row.unit || '', l.row.service && l.row.service !== desc ? l.row.service : ''].filter(Boolean).join(' · '))}</small></td>` +
+        `<td>${h(l.estado)}</td></tr>` + (cot.verOs === l.id ? fichaOsOt(l) : '');
     }).join('');
     return `<div class="sgmc-modal" role="dialog" aria-modal="true" aria-label="OS da ${h(x.numero)}"><div class="sgmc-modal__caixa">
       <div class="sgmc-modal__topo"><div><span class="sectionlabel">${h(x.equipe)} · ${h(x.oficina)} · ${h(dataBrCurta(x.dia))}</span><h3>${h(x.numero)} — ${h(x.local || 'Sem local')}</h3>
@@ -974,7 +987,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (d.sgmcPagina) { tab = 15; cot.pagina = true; rnd.pagina = ''; rnd.aberto = null; cot.msg = ''; cot.erro = false; cot.confirmar = false; render(); window.scrollTo(0, 0); return; }
     if ('sgmcAjuda' in d) { cot.ajuda = !cot.ajuda; render(); return; }
-    if (d.sgmcVer) { cot.ver = d.sgmcVer; cot.verSel = new Set(); cot.verDevolver = true; cot.verConfirmar = false; render(); return; }
+    if (d.sgmcVerFicha) { cot.verOs = cot.verOs === d.sgmcVerFicha ? null : d.sgmcVerFicha; render(); return; }
+    if (d.sgmcVerFichaCompleta) {
+      const row = D.rows.find(x => x.id === d.sgmcVerFichaCompleta);
+      cot.ver = null; cot.verOs = null; render();
+      if (row) showDetail(row);
+      return;
+    }
+    if (d.sgmcVer) { cot.verOs = null; cot.ver = d.sgmcVer; cot.verSel = new Set(); cot.verDevolver = true; cot.verConfirmar = false; render(); return; }
     if ('sgmcVerFechar' in d || 'sgmcVerCancelar' in d) { if ('sgmcVerFechar' in d) cot.ver = null; cot.verConfirmar = false; render(); return; }
     if ('sgmcVerConcluir' in d) { if (cot.verSel.size) { cot.verConfirmar = true; render(); } return; }
     if ('sgmcVerConfirmar' in d) {
