@@ -3644,7 +3644,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   // V55.80 — Consultas: indicadores globais, rankings rastreáveis e localidades.
   // Não há comandos de gravação nesta seção; as estatísticas são do pacote oficial.
-  const cs={q:'',tipo:'OS',base:'operacional',status:'todas',pagina:0,ranking:'equipe',localTipo:'OS',localQ:''};
+  const cs={q:'',tipo:'OS',base:'operacional',status:'todas',pagina:0,oficina:'',equipe:'',campus:'',edificio:'',de:'',ate:'',ranking:'equipe',localTipo:'OS',localQ:''};
   const csEstadosOT = new Map([['rascunho','aberta'],['programada','aberta'],
     ['em_execucao','aberta'],['concluida','concluida'],['cancelada','cancelada']]);
   const csStatusOT = o => csEstadosOT.get(itens.get(o.id)?.state) || 'aberta';
@@ -3657,6 +3657,35 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const p=Math.min(Math.max(0,page),pages-1);
     return {rows:rows.slice(p*size,(p+1)*size),pages,page:p};
   };
+  let csUltimas=[];
+  // V55.94: PDF da lista filtrada (todas as páginas), pela impressão do navegador.
+  function csImprimir() {
+    const rows=csUltimas; if(!rows.length)return;
+    const dt=d=>d?d.split('-').reverse().join('/'):'—';
+    const filtros=[['Status',{todas:'',aberta:'Abertas',concluida:'Concluídas',cancelada:'Canceladas'}[cs.status]],['Oficina',cs.oficina],['Equipe',cs.equipe],
+      ['Campus',cs.campus],['Edifício',cs.edificio],['Abertura de',dt(cs.de).replace('—','')],['até',dt(cs.ate).replace('—','')],['Pesquisa',cs.q]]
+      .filter(([,v])=>v).map(([k,v])=>k+': '+v).join(' · ')||'Sem filtros';
+    const ehOS=cs.tipo==='OS';
+    const linhas=rows.map(x=>'<tr><td><b>'+h(x.identificacao)+'</b></td>'+(ehOS?'<td>'+h(dt(x.data))+'</td>':'')+'<td>'+h(x.local)+(x.campus&&x.campus!=='—'&&x.campus!==x.local?'<br><small>'+h(x.campus)+'</small>':'')+
+      '</td><td>'+h(x.equipe)+'<br><small>'+h(x.oficina)+'</small></td>'+(ehOS?'<td>'+h(x.servico.length>220?x.servico.slice(0,217)+'…':x.servico)+'</td>':'')+'<td>'+h(x.estado.charAt(0).toUpperCase()+x.estado.slice(1))+'</td></tr>').join('');
+    const agora=new Date();
+    const div=document.createElement('div');div.id='sgcsImpressao';
+    div.innerHTML=`<style>#sgcsImpressao{display:none}@media print{@page{size:A4 landscape;margin:12mm}html,body{background:#fff!important}body>*:not(#sgcsImpressao){display:none!important}
+      #sgcsImpressao{display:block!important;font:10.5px/1.4 Inter,Arial,sans-serif;color:#10283c}
+      #sgcsImpressao h1{font-size:17px;margin:0 0 2px;color:#0b2f4c}#sgcsImpressao .sub{margin:0 0 10px;color:#45627a}
+      #sgcsImpressao table{width:100%;border-collapse:collapse}#sgcsImpressao th{background:#eaf2f8;text-align:left;padding:5px 6px;border-bottom:1px solid #b9cddd}
+      #sgcsImpressao td{padding:5px 6px;border-bottom:1px solid #e1e9ef;vertical-align:top}#sgcsImpressao tr{break-inside:avoid}#sgcsImpressao small{color:#5d7587}}</style>
+      <h1>SEINFRA/UFG · Status de ${ehOS?'OS':'OT'} — ${rows.length} registro${rows.length===1?'':'s'}</h1>
+      <p class="sub">${h(filtros)} · ${cs.base==='operacional'?'Base operacional':'Histórico completo'} · Gerado em ${h(agora.toLocaleDateString('pt-BR'))} às ${h(agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))} · SGM</p>
+      <table><thead><tr><th>${ehOS?'OS':'OT'}</th>${ehOS?'<th>Abertura</th>':''}<th>Local</th><th>Equipe / oficina</th>${ehOS?'<th>Serviço</th>':''}<th>Status</th></tr></thead><tbody>${linhas}</tbody></table>`;
+    document.getElementById('sgcsImpressao')?.remove();
+    document.body.append(div);
+    const tituloAntes=document.title;
+    document.title='SGM - Status de '+(ehOS?'OS':'OT')+(cs.edificio?' - '+cs.edificio:'');
+    const fim=()=>{div.remove();document.title=tituloAntes;window.removeEventListener('afterprint',fim)};
+    window.addEventListener('afterprint',fim);
+    setTimeout(()=>window.print(),50);
+  }
   function csStatusView() {
     const filtro=canonical(cs.q);
     // V55.87: mesma regra dos cartões de cima. "Base operacional" = as mesmas OS dos cartões
@@ -3675,19 +3704,31 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const oss=(D.rows||[]).filter(row=>!usarOper||operacionais.has(row.id)).map(row=>({
       tipo:'OS',id:row.id,identificacao:row.req||row.id,
       local:row.building||row.unit||row.local||row.site||'Sem local',
-      oficina:row.office||'—', equipe:row.team||'—',
+      oficina:row.office||'—', equipe:row.team||'—', campus:row.site||'—',
+      data:String(row.date||''), servico:String(row.desc||row.service||''),
       estado:estadoCartao(row)
     }));
     const ots=Object.values(sdiRecords).map(o=>({
       tipo:'OT',id:o.id,identificacao:curto('OT',o.id),
       local:o.building||o.site||'Sem local',oficina:o.office||'—',
-      equipe:o.team||'—',estado:csStatusOT(o)
+      equipe:o.team||'—',campus:o.site||'—',data:'',servico:'',estado:csStatusOT(o)
     }));
     const base=cs.tipo==='OT'?ots:oss;
+    // V55.94: filtros por oficina, equipe, campus, edifício e data de abertura.
+    const opcoes=(lista,campo)=>[...new Set(lista.map(x=>x[campo]).filter(v=>v&&v!=='—'))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    const okCampus=x=>!cs.campus||x.campus===cs.campus;
     const rows=base.filter(x=>(cs.status==='todas'||x.estado===cs.status)&&
-      (!filtro||canonical([x.identificacao,x.local,x.equipe,x.oficina,x.id].join(' ')).includes(filtro)));
+      (!cs.oficina||x.oficina===cs.oficina)&&(!cs.equipe||x.equipe===cs.equipe)&&okCampus(x)&&
+      (!cs.edificio||x.local===cs.edificio)&&
+      (!cs.de||(x.data&&x.data>=cs.de))&&(!cs.ate||(x.data&&x.data<=cs.ate))&&
+      (!filtro||canonical([x.identificacao,x.local,x.equipe,x.oficina,x.campus,x.servico,x.id].join(' ')).includes(filtro)));
+    csUltimas=rows;
+    const sel=(campo,rot,lista)=>'<label>'+rot+' <select data-sgcs-filter="'+campo+'"><option value="">Todos</option>'+
+      lista.map(v=>'<option value="'+h(v)+'" '+(cs[campo]===v?'selected':'')+'>'+h(v)+'</option>').join('')+'</select></label>';
+    const ativos=['oficina','equipe','campus','edificio','de','ate','q'].some(k=>cs[k])||cs.status!=='todas';
     const p=csPaginar(rows,cs.pagina);
-    const body=p.rows.map(x=>'<tr><td><b>'+h(x.identificacao)+'</b></td><td>'+h(x.local)+
+    const body=p.rows.map(x=>'<tr><td><b>'+h(x.identificacao)+'</b></td>'+(cs.tipo==='OS'?'<td>'+h(x.data?x.data.split('-').reverse().join('/'):'—')+'</td>':'')+'<td>'+h(x.local)+
+      (x.campus&&x.campus!=='—'&&x.campus!==x.local?'<br><small>'+h(x.campus)+'</small>':'')+
       '</td><td>'+h(x.equipe)+' · '+h(x.oficina)+'</td><td>'+h(x.estado)+'</td><td>'+
       (x.tipo==='OS'?'<button type="button" class="secondary" data-sgcs-open="'+h(x.id)+'">Abrir ficha</button>':
         '<button type="button" class="secondary" data-sgcs-ot>Consultar OT</button>')+'</td></tr>').join('');
@@ -3705,8 +3746,19 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         <label>Base <select data-sgcs-filter="base"><option value="operacional" ${cs.base==='operacional'?'selected':''}>Base operacional (igual aos cartões)</option><option value="historico" ${cs.base==='historico'?'selected':''}>Histórico completo</option></select></label>
         <label>Tipo <select data-sgcs-filter="tipo"><option value="OS" ${cs.tipo==='OS'?'selected':''}>OS</option><option value="OT" ${cs.tipo==='OT'?'selected':''}>OT</option></select></label>
         <label>Status <select data-sgcs-filter="status">${[['todas','Todos'],['aberta','Abertas'],['concluida','Concluídas'],['cancelada','Canceladas']].map(([v,t])=>'<option value="'+v+'" '+(v===cs.status?'selected':'')+'>'+t+'</option>').join('')}</select></label>
-        <label>Pesquisa <input type="search" data-sgcs-search value="${h(cs.q)}" placeholder="Número, equipe ou prédio"></label>
-      </div><b>${rows.length} registros</b>${csTable(['Identificação','Local','Equipe / oficina','Status','Ação'],body)}
+        ${sel('oficina','Oficina',opcoes(base,'oficina'))}
+        ${sel('equipe','Equipe',opcoes(base,'equipe'))}
+        ${sel('campus','Campus / unidade',opcoes(base,'campus'))}
+        ${sel('edificio','Edifício',opcoes(base.filter(okCampus),'local'))}
+        ${cs.tipo==='OS'?`<label>Abertura de <input type="date" data-sgcs-filter="de" value="${h(cs.de)}"></label>
+        <label>até <input type="date" data-sgcs-filter="ate" value="${h(cs.ate)}"></label>`:''}
+        <label>Pesquisa <input type="search" data-sgcs-search value="${h(cs.q)}" placeholder="Número, prédio ou serviço"></label>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 4px">
+        <b>${rows.length} registros</b>
+        ${ativos?'<button type="button" class="secondary" data-sgcs-limpar>Limpar filtros</button>':''}
+        <button type="button" data-sgcs-pdf ${rows.length?'':'disabled'}>Gerar PDF desta lista</button>
+      </div>${csTable(cs.tipo==='OS'?['Identificação','Abertura','Local','Equipe / oficina','Status','Ação']:['Identificação','Local','Equipe / oficina','Status','Ação'],body)}
       <div style="display:flex;gap:9px;align-items:center;margin-top:12px">
         <button type="button" class="secondary" data-sgcs-page="-1" ${p.page===0?'disabled':''}>Anterior</button>
         Página ${p.page+1} de ${p.pages}
@@ -3817,7 +3869,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const t=ev.target;
     if(t.matches?.('[data-sgcs-filter]')){
       ev.stopImmediatePropagation();
-      cs[t.dataset.sgcsFilter]=t.value;cs.pagina=0;render();return;
+      cs[t.dataset.sgcsFilter]=t.value;cs.pagina=0;
+      if(t.dataset.sgcsFilter==='campus')cs.edificio='';
+      if(t.dataset.sgcsFilter==='tipo'){cs.de='';cs.ate='';cs.edificio='';}
+      render();return;
     }
     if(t.matches?.('[data-sgcs-rank]')){
       ev.stopImmediatePropagation();cs.ranking=t.value;render();return;
@@ -3840,9 +3895,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if(t.matches?.('[data-sgcs-local-search]'))csSearchChange(t,'localQ');
   },true);
   document.addEventListener('click',ev=>{
-    const t=ev.target.closest?.('[data-sgcs-open],[data-sgcs-ot],[data-sgcs-page]');
+    const t=ev.target.closest?.('[data-sgcs-open],[data-sgcs-ot],[data-sgcs-page],[data-sgcs-limpar],[data-sgcs-pdf]');
     if(!t)return;
     ev.preventDefault();ev.stopImmediatePropagation();
+    if(t.hasAttribute('data-sgcs-limpar')){Object.assign(cs,{q:'',status:'todas',oficina:'',equipe:'',campus:'',edificio:'',de:'',ate:'',pagina:0});render();return;}
+    if(t.hasAttribute('data-sgcs-pdf')){csImprimir();return;}
     if(t.hasAttribute('data-sgcs-open')){
       const row=(D.rows||[]).find(x=>x.id===t.dataset.sgcsOpen);
       if(row)showDetail(row);return;
