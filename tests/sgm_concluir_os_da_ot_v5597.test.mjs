@@ -36,3 +36,9 @@ test('V55.99 número da OS vira link para a ficha em Finalizar OS, Finalizadas e
   assert.match(s, /class="sgmc-link" data-sgcs-open=/);
   assert.match(s, /\.sgm-os-desc\{/);
 });
+
+test('V55.100 Finalizadas OS/OT: número da OT abre o pop-up com as OS (só consulta)', () => {
+  const s = readFileSync(new URL('../src/sgm_operacao_ponte.mjs', import.meta.url), 'utf8');
+  assert.match(s, /`<button type="button" class="sgmc-link" data-sgmc-ver="\$\{h\(x\.id\)\}" title="Ver as OS desta OT">/);
+  assert.match(s, /typeof viewOsDaOt==='function'\?viewOsDaOt\(otsParaConcluir\(\)\):''/);
+});
