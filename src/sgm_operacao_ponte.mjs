@@ -4008,34 +4008,123 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <p style="margin:0 0 12px;line-height:1.5">${h(passos)}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${acoes.map(x=>botao(x[0],x[1])).join('')}</div></article>`;
     return `<section id="sgmManuais" class="panel" style="padding:18px">
-      <h2>Fluxos rápidos</h2><p class="sub">Escolha a operação e abra sua página. As gravações respeitam seu perfil.</p>
+      <h2>Fluxos rápidos</h2><p class="sub">Escolha a operação e abra a página. Tudo é gravado no banco, com o nome de quem fez.</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;margin:14px 0">
-        ${bloco('1. Aprovar usuários','O usuário solicita acesso. O Gestor aprova e define perfil e escopo.',[[19,'Acessos']])}
-        ${bloco('2. Formar e programar OT','No Banco de OS, selecione as demandas; gere OT ou vincule a uma compatível. Programe no Kanban.',[[24,'Banco de OS'],[22,'Kanban']])}
-        ${bloco('3. Alterar data de atendimento','Pesquise OS ou OT, escolha dia útil e salve. Uma OS vinculada acompanha a data da sua OT.',[[32,'Alterar data'],[12,'Calendário'],[22,'Kanban']])}
-        ${bloco('4. Finalizar OS','Pesquise a OS e abra a ficha. OS vinculada a OT aberta segue a finalização pela OT.',[[25,'Finalizar OS']])}
-        ${bloco('5. Finalizar OT','Abra o submenu Finalizar OT, selecione as OT elegíveis e confirme a data de conclusão.',[['finalizarOT','Finalizar OT']])}
-        ${bloco('6. Colaboradores','Utilize Minhas OT ou Agenda diária conforme seu perfil. É possível fixar o SGM na tela inicial do celular.',[[18,'Minhas OT'],[17,'Agenda diária']])}
-        ${bloco('7. Programação e PDF','Confira a programação e gere o PDF Semanal OT para enviar às equipes.',[[9,'Semanal OT · PDF']])}
-        ${bloco('8. Localização','Consulte OS sem localização e corrija as informações. Se faltar informação indispensável, use o encerramento justificado pela ficha.',[[6,'Sem localização'],[31,'Localidades · edifícios']])}
+        ${bloco('1. Aprovar acessos','A pessoa pede acesso pelo link da página inicial (equipe) ou pelo link do Painel de Resultados (acompanhamento). O Gestor aprova em Acessos e define perfil, equipe e oficina.',[[19,'Acessos']])}
+        ${bloco('2. Formar e programar OT','No Banco de OS, filtre e selecione as demandas; gere uma OT ou vincule a uma OT compatível. No Kanban, arraste a OT para o dia: a OT muda de dia, não é duplicada.',[[24,'Banco de OS'],[22,'Kanban']])}
+        ${bloco('3. Alterar data de atendimento','Pesquise a OS ou a OT, escolha o dia útil e salve. A OS vinculada acompanha a data da sua OT.',[[32,'Alterar data'],[12,'Calendário'],[22,'Kanban']])}
+        ${bloco('4. Programação e PDF','Confira a programação da semana e gere o PDF Semanal OT ou o Relatório da semana para enviar às equipes.',[[9,'Semanal OT · PDF']])}
+        ${bloco('5. Execução em campo','O colaborador abre o aplicativo de campo (/campo/), vê as OS do dia e da semana da sua equipe e oficina e marca Executei ou Não consegui (com motivo). Executei já conclui a OS.',[])}
+        ${bloco('6. Finalizar OT','Marque OT inteiras ou clique no número da OT para ver as OS e escolher as que foram feitas. As não marcadas podem voltar para o Banco de OS. Vale para qualquer OT aberta, com data de hoje até 60 dias atrás.',[['finalizarOT','Finalizar OT']])}
+        ${bloco('7. Finalizar OS','Pesquise a OS, clique no número e use Encerrar na ficha (feita fora da programação ou sem execução, com motivo). Se ela estiver numa OT aberta, sai da OT.',[[25,'Finalizar OS']])}
+        ${bloco('8. Consultar e gerar PDF','Em Status de OS/OT, filtre por situação, oficina, equipe, campus, edifício e data de abertura e gere o PDF da lista (ex.: OS abertas de um prédio).',[[27,'Status de OS/OT'],[26,'Finalizadas OS/OT']])}
+        ${bloco('9. Resultados','Resultados mostra o planejado × executado por dia; o Painel de Resultados (/painel/) resume os números no celular para o acompanhamento da gestão.',[[11,'Resultados'],[1,'Diagnóstico']])}
+        ${bloco('10. Localização','Consulte OS sem localização e corrija o prédio. Se faltar informação indispensável, encerre a OS pela ficha com o motivo.',[[6,'Sem localização'],[31,'Localidades · edifícios']])}
       </div>
-      <div style="padding:10px;border-left:3px solid #1f7a91;background:#eff7fa;font-size:13px">
-        <b>Instalar no celular:</b> abra o SGM no navegador e selecione "Adicionar à tela inicial" ou "Instalar aplicativo", se disponível.
-        <br><b>Reabrir OS:</b> os encerramentos pela ficha podem ser reabertos pelo Gestor, com motivo. Reabertura de OT concluída ainda depende de novo fluxo auditado.
+      <div style="padding:10px;border-left:3px solid #1f7a91;background:#eff7fa;font-size:13px;line-height:1.55">
+        <b>Instalar no celular:</b> abra o SGM no navegador e escolha "Adicionar à tela inicial" ou "Instalar aplicativo".
+        <br><b>Reabrir:</b> o Gestor reabre OS e OT finalizadas em Finalizadas OS/OT, sempre com motivo; nada do histórico é apagado.
+        <br><b>Ver como:</b> o Gestor vê o SGM como um perfil ou como uma pessoa, só para consulta (nada é gravado).
+        <br><b>Manual completo:</b> veja Manuais → Manual geral do sistema.
+      </div></section>`;
+  }
+  // V55.101 — Manual geral do sistema atualizado (versão na nuvem, perfis e fluxos atuais).
+  function mnuManualView() {
+    const cap=(n,titulo,resumo,itens)=>`<details class="sgmm-cap" ${n===1?'open':''}><summary><span>${n}</span><div><b>${h(titulo)}</b><small>${h(resumo)}</small></div></summary><ol>${itens.map(t=>'<li>'+t+'</li>').join('')}</ol></details>`;
+    const perfis=[['Gestor','Tudo: planejamento, execução, consultas, acessos, reabertura e Ver como.'],
+      ['Supervisor','Planejamento, execução, consultas e correção de local das OS.'],
+      ['Encarregado','Programação e execução da sua equipe; finaliza OS e OT.'],
+      ['Secretaria de OS','Acompanha a programação e finaliza OS e OT (baixa administrativa).'],
+      ['Colaborador','Aplicativo de campo: OS do dia e da semana, Executei / Não consegui e total de concluídas.'],
+      ['Técnico de manutenção','Rondas de manutenção nas edificações da sua área.'],
+      ['Acompanhamento','Só consulta o Painel de Resultados no celular.']];
+    return `<section id="sgmManual" class="panel" style="padding:18px"><style>
+      #sgmManual .sgmm-intro{margin:0 0 14px;color:#52677a;line-height:1.55;max-width:900px}
+      #sgmManual .sgmm-fluxo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 16px}
+      #sgmManual .sgmm-fluxo span{background:#eaf2f8;color:#14324d;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px}
+      #sgmManual .sgmm-fluxo i{color:#7a90a3;font-style:normal}
+      #sgmManual .sgmm-cap{border:1px solid #d6e1ea;border-radius:10px;background:#fff;margin:0 0 10px}
+      #sgmManual .sgmm-cap summary{display:flex;gap:12px;align-items:center;padding:12px 14px;cursor:pointer;list-style:none}
+      #sgmManual .sgmm-cap summary::-webkit-details-marker{display:none}
+      #sgmManual .sgmm-cap summary>span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#0067ac;color:#fff;font-weight:800;flex:none}
+      #sgmManual .sgmm-cap summary b{display:block;color:#0f2638;font-size:15.5px}#sgmManual .sgmm-cap summary small{color:#52677a;font-size:13px}
+      #sgmManual .sgmm-cap ol{margin:0;padding:0 18px 14px 58px;line-height:1.6;color:#1c3042}#sgmManual .sgmm-cap li{margin:0 0 6px}
+      #sgmManual .sgmm-perfis{width:100%;border-collapse:collapse;margin:4px 0 16px;background:#fff;border:1px solid #d6e1ea;border-radius:10px;overflow:hidden}
+      #sgmManual .sgmm-perfis th,#sgmManual .sgmm-perfis td{padding:9px 12px;text-align:left;border-top:1px solid #e4edf3;vertical-align:top;font-size:14px}
+      #sgmManual .sgmm-perfis th{background:#eaf2f8;color:#244a64;border-top:0}
+      #sgmManual h3{margin:18px 0 8px;color:#14324d;font-size:16px}
+      #sgmManual .sgmm-termos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
+      #sgmManual .sgmm-termos div{background:#fff;border:1px solid #d6e1ea;border-radius:8px;padding:9px 12px;font-size:13.5px;line-height:1.45}
+    </style>
+      <p class="sgmm-intro">O SGM organiza a manutenção da UFG do pedido à conclusão. Tudo fica gravado no banco, com o nome de quem fez e quando. Este manual vale para a versão ${h(typeof SGM_VERSAO!=='undefined'?SGM_VERSAO:'atual')}.</p>
+      <div class="sgmm-fluxo" aria-label="Fluxo da manutenção"><span>Banco de OS</span><i>›</i><span>Ordem de Trabalho (OT)</span><i>›</i><span>Kanban · dia</span><i>›</i><span>PDF da semana</span><i>›</i><span>Campo: Executei</span><i>›</i><span>Finalizar OS / OT</span><i>›</i><span>Resultados</span></div>
+      <h3>Quem faz o quê</h3>
+      <table class="sgmm-perfis"><thead><tr><th>Perfil</th><th>O que faz no SGM</th></tr></thead><tbody>${perfis.map(([a,b])=>'<tr><td><b>'+h(a)+'</b></td><td>'+h(b)+'</td></tr>').join('')}</tbody></table>
+      <h3>Passo a passo</h3>
+      ${cap(1,'Acesso e endereços','Como entrar e pedir acesso',[
+        '<b>Operação (computador):</b> sgm-seinfra-ufg.vercel.app/operacao/ — gestão, planejamento, execução e consultas.',
+        '<b>Campo (celular):</b> /campo/ — colaboradores e técnicos de manutenção.',
+        '<b>Painel de Resultados (celular):</b> /painel/ — números das OS para o acompanhamento da gestão.',
+        'Quem não tem conta clica em <b>Solicitar acesso</b>, informa nome, e-mail e senha e escolhe o perfil. O pedido do painel usa o link <b>Pedir acesso ao painel</b> e já vem com o perfil Acompanhamento.',
+        'O Gestor aprova em <b>Cadastramento → Acessos</b>, definindo perfil, equipe e oficina. Senha esquecida: o Gestor redefine e a pessoa cria uma nova no primeiro acesso.'])}
+      ${cap(2,'Planejar e programar','Banco de OS, OT, Kanban e datas',[
+        'Em <b>Planejamento → Banco de OS</b>, filtre por oficina, equipe, campus e prioridade (Centros de Aulas e Casas do Estudante primeiro, depois emergenciais, depois GUT).',
+        'Selecione as OS do mesmo atendimento e <b>gere a OT</b> ou vincule a uma OT compatível.',
+        'No <b>Kanban</b>, arraste a OT para o dia. A OT muda de dia; ela não é duplicada. O Calendário mostra a mesma programação.',
+        'Para trocar o dia de uma OS ou OT específica, use <b>Alterar data OS/OT</b>.',
+        'Gere o <b>Semanal OT · PDF</b> ou o <b>Relatório da semana</b> (botão no topo) para enviar às equipes.'])}
+      ${cap(3,'Execução em campo','Aplicativo do colaborador',[
+        'O colaborador entra em /campo/ e vê as OS da sua equipe e oficina, por dia ou pela semana.',
+        '<b>Executei</b> conclui a OS na hora, no nome dele. <b>Não consegui</b> pede o motivo e a OS volta para ser programada.',
+        'No topo aparece o total de OS concluídas pela manutenção, as da semana e as da sua equipe e oficina, para acompanhar o avanço.'])}
+      ${cap(4,'Finalizar OT','Execução → Finalizar OT',[
+        'Qualquer OT aberta pode ser concluída, mesmo antes do dia programado. A data da conclusão vai de hoje até 60 dias atrás.',
+        '<b>OT inteira:</b> marque a caixinha da OT e clique em Concluir selecionadas → Confirmar. Todas as OS abertas dela ficam concluídas.',
+        '<b>Só algumas OS:</b> clique no <b>número da OT</b>. No pop-up, clique no número de uma OS para ver os dados, marque as que foram feitas e conclua.',
+        'Com a opção <b>"As OS não marcadas voltam para o Banco de OS"</b> ligada, as OS não feitas saem da OT e voltam a ser programadas. Desligada, elas continuam na OT.',
+        'Quando todas as OS que ficaram na OT estão concluídas, a OT se conclui sozinha.'])}
+      ${cap(5,'Finalizar OS','Execução → Finalizar OS',[
+        'Pesquise pelo número, serviço ou prédio e clique no <b>número da OS</b> para abrir a ficha.',
+        'Em <b>Encerrar</b>, escolha <b>feita fora da programação</b> ou <b>sem execução</b>, escreva o motivo e a data.',
+        'Se a OS estiver numa OT aberta, ela sai da OT; uma OT que fica vazia e sem execução é cancelada.',
+        'Todos os perfis podem encerrar (menos Acompanhamento). O encerramento só aparece quando a ficha é aberta por Finalizar OS.'])}
+      ${cap(6,'Consultar e gerar PDF','Finalizadas, Status de OS/OT, Resultados',[
+        '<b>Finalizadas OS/OT:</b> o que já foi concluído, com filtros por situação, campus, equipe, oficina e período. O número da OT abre as OS dela. O Gestor pode <b>Reabrir</b> com motivo.',
+        '<b>Status de OS/OT:</b> filtre por situação, oficina, equipe, campus, edifício e data de abertura. <b>Gerar PDF desta lista</b> imprime todas as OS filtradas (escolha "Salvar como PDF").',
+        'Exemplo: Base operacional → Status Abertas → Edifício Faculdade de Letras → Oficina Refrigeração → Gerar PDF.',
+        '<b>Resultados:</b> planejado × executado por dia; clique no dia para ver as OS concluídas. <b>Corte temporal</b> (3 a 24 meses ou todo) no cabeçalho vale para todas as páginas.'])}
+      ${cap(7,'Ferramentas do Gestor','Acessos, Ver como e rastreabilidade',[
+        '<b>Acessos:</b> aprovar, recusar, mudar perfil e escopo, desativar e redefinir senha.',
+        '<b>Ver como:</b> escolha um perfil (Supervisor, Encarregado, Secretaria, Colaborador, Acompanhamento) ou uma pessoa e veja a tela dela. É só leitura; volte com <b>Voltar para Gestor</b>.',
+        'Encerramentos, conclusões, devoluções ao Banco de OS, reaberturas e aberturas do painel ficam registrados com autor e horário.'])}
+      ${cap(8,'Dicas e problemas comuns','Para o dia a dia',[
+        'Use o botão <b>↻</b> no topo para atualizar os dados. Depois de uma atualização do SGM, a página recarrega sozinha.',
+        '<b>Base operacional</b> (24 meses) é a base dos cartões; <b>Histórico completo</b> inclui as OS antigas. Por isso os números podem ser diferentes.',
+        'Algo estranho ou uma ideia? Use <b>Sugestões e críticas</b> no cabeçalho.'])}
+      <h3>Termos</h3>
+      <div class="sgmm-termos">
+        <div><b>OS</b> — Ordem de Serviço original do sistema da UFG.</div>
+        <div><b>OT</b> — Ordem de Trabalho: agrupa OS do mesmo atendimento (equipe, oficina, local).</div>
+        <div><b>Oficina</b> — Elétrica, Hidráulica, Refrigeração, Serralheria etc.</div>
+        <div><b>Banco de OS</b> — OS abertas ainda sem OT, prontas para programar.</div>
+        <div><b>Concluída</b> — serviço feito e registrado no SGM (não é a baixa no sistema da UFG).</div>
+        <div><b>Sem execução</b> — OS encerrada sem serviço (duplicada, não procede etc.), com motivo.</div>
+        <div><b>Prioridade</b> — edificações estratégicas, emergenciais e matriz GUT (gravidade, urgência, tendência).</div>
+        <div><b>Corte temporal</b> — período de OS considerado nos números das páginas.</div>
       </div></section>`;
   }
   const mnuRenderAnterior=render;
   render=function(...args) {
-    if(tab!==30 && tab!==31 && tab!==19)return mnuRenderAnterior.apply(this,args);
+    if(tab!==30 && tab!==31 && tab!==19 && tab!==16)return mnuRenderAnterior.apply(this,args);
     const original=tab;
     if(original===19 || original===31) adm.secao=original===31?'areas':'acessos';
     if(original===30)tab=16;
     if(original===31)tab=19;
     const resultado=mnuRenderAnterior.apply(this,args);
     tab=original;
-    if(original===30){
+    if(original===30||original===16){
       const content=document.getElementById('content');
-      if(content) content.innerHTML=mnuFluxosView();
+      if(content) content.innerHTML=original===30?mnuFluxosView():mnuManualView();
     }
     const menu=document.querySelector('.nav-secondary');
     if(menu){
