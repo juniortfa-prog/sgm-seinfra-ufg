@@ -22,6 +22,7 @@ export function pessoasParaVerComo(usuarios) {
 
 // Texto do escopo de cada pessoa na lista.
 export function escopoTexto(u) {
+  if (u.todos) return 'todas as equipes e oficinas';
   if (u.role === 'tecnico') return 'Serviços gerais · área em Áreas de manutenção';
   const sc = (u.scopes ?? []).filter(s => s.active !== false);
   if (!sc.length) return 'Sem equipe/oficina';
@@ -56,10 +57,30 @@ export function clienteVerComo(client, userId) {
   };
 }
 
+// V55.95 — /campo/?perfil=colaborador: o gestor vê a tela do Colaborador com o próprio acesso
+// (todas as equipes e oficinas). Só as consultas passam; qualquer gravação é recusada aqui.
+const CONSULTAS_PERFIL = new Set(['sgm_meu_acesso', 'sgm_campo_listar', 'sgm_campo_conquistas']);
+export function clienteSoLeitura(client) {
+  return {
+    auth: client.auth,
+    rpc: async (nome, args = {}) => CONSULTAS_PERFIL.has(nome) ? client.rpc(nome, args)
+      : { data: null, error: { message: 'SGM: ' + MSG_SO_LEITURA } },
+    from: () => { throw Error(MSG_SO_LEITURA); },
+  };
+}
+
 export const rotuloPerfil = role => PERFIS_FINAIS[role]?.replace(/ \(.*\)$/, '') ?? role;
 
 // Lista para escolher a pessoa (diálogo #painelVerComo da página de operação).
-export function montarEscolhaVerComo({ getClient, getSessao, aoEscolher, avisar }) {
+// V55.95 — Ver por perfil (sem escolher pessoa): a tela do perfil com todas as equipes e oficinas.
+export const PERFIS_VER_PERFIL = [
+  ['supervisor', 'Supervisor', 'Tela de operação'],
+  ['encarregado', 'Encarregado', 'Tela de operação'],
+  ['secretaria_os', 'Secretaria de OS', 'Tela de operação'],
+  ['colaborador', 'Colaborador', 'Aplicativo de campo · outra aba'],
+  ['acompanhamento', 'Acompanhamento', 'Painel de Resultados · outra aba'],
+];
+export function montarEscolhaVerComo({ getClient, getSessao, aoEscolher, aoEscolherPerfil, avisar }) {
   const $ = id => document.getElementById(id);
   const dlg = $('painelVerComo'), lista = $('listaVerComo'), busca = $('buscaVerComo'), msg = $('msgVerComo');
   let pessoas = [];
@@ -87,9 +108,19 @@ export function montarEscolhaVerComo({ getClient, getSessao, aoEscolher, avisar 
     const r = await getClient().rpc('sgm_listar_acessos', { p_campaign_id: s.campaignId });
     if (r.error) { msg.textContent = mensagemDoBanco(r.error, 'Não foi possível carregar as pessoas.').message; return; }
     pessoas = pessoasParaVerComo(r.data?.usuarios);
-    msg.textContent = 'Você vai ver exatamente a tela da pessoa, sem poder gravar nada no nome dela.';
+    msg.textContent = 'Você vê a tela exatamente como a pessoa vê, sem poder gravar nada no nome dela.';
     desenhar(); busca.focus();
   }
+  const perfis = document.getElementById('perfisVerComo');
+  if (perfis && aoEscolherPerfil) perfis.replaceChildren(...PERFIS_VER_PERFIL.map(([role, rotulo, onde]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'vc-perfil';
+    const t = document.createElement('strong'); t.textContent = rotulo;
+    const d = document.createElement('span'); d.textContent = onde;
+    b.append(t, d);
+    b.addEventListener('click', () => { dlg.close(); aoEscolherPerfil(role, rotulo); });
+    return b;
+  }));
   busca.addEventListener('input', desenhar);
   $('fecharVerComo').addEventListener('click', () => dlg.close());
   $('verComo').addEventListener('click', () => void abrir().catch(e => avisar?.(e.message, true)));
