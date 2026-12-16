@@ -46,7 +46,7 @@ const cadastro = montarCadastroOS({ getClient: () => client, getSessao: () => se
 // V55.44 — o botão Acessos (só aparece com pedido pendente) leva à aba Administração → Acessos.
 // V55.48 — "Ver como" (só o gestor, só leitura).
 const verComo = montarEscolhaVerComo({ getClient: () => client, getSessao: () => sessao, avisar: (t, e) => avisar(t, e),
-  aoEscolher: pessoa => void escolherVerComo(pessoa) });
+  aoEscolher: pessoa => void escolherVerComo(pessoa), aoEscolherPerfil: (role, rotulo) => void escolherPerfil(role, rotulo) });
 const painel = montarPainelAcessos({ getClient: () => client, getSessao: () => sessao, avisar: t => avisar(t),
   aoAbrir: () => postar({ type: 'SGM_OP_IR_ADMIN', secao: 'acessos' }) });
 
@@ -465,7 +465,9 @@ function mostrarVerComo() {
   document.body.classList.toggle('ver-como', !!s?.verComo);
   faixa.hidden = !s?.verComo;
   if (!s?.verComo) return;
-  $('textoVerComo').textContent = `Vendo como ${s.verComo.nome} · ${rotuloPerfil(s.verComo.role)} · ${escopoTexto({ role: s.verComo.role, scopes: s.verComo.scopes })} — só leitura, nada é gravado`;
+  $('textoVerComo').textContent = s.verComo.todos
+    ? `Vendo como o perfil ${rotuloPerfil(s.verComo.role)} · todas as equipes e oficinas — só leitura, nada é gravado`
+    : `Vendo como ${s.verComo.nome} · ${rotuloPerfil(s.verComo.role)} · ${escopoTexto(s.verComo)} — só leitura, nada é gravado`;
 }
 
 async function trocarTela(role, alvo, rotulo) {
@@ -477,7 +479,7 @@ async function trocarTela(role, alvo, rotulo) {
     if (sessao !== s) return;
     await montarInterface({ role, base: s.base }, { tentativa: s.geracao, campaignId: s.campaignId, periodo: s.periodo, pacote, inicio: s.inicio, verComo: alvo });
     $('perfil').textContent = alvo ? `Gestor · vendo como ${rolesV55[role] ?? role}` : rolesV55[role];
-    if (alvo) avisar(`Vendo a tela de ${alvo.nome}.`); else saudar();
+    if (alvo) avisar(alvo.todos ? `Vendo a tela do ${alvo.nome.replace('Perfil', 'perfil')}.` : `Vendo a tela de ${alvo.nome}.`); else saudar();
   } catch (e) { avisar(limpar(e.message), true); }
   finally { ocupado = false; atualizarAprovacao(); }
 }
@@ -496,6 +498,19 @@ async function escolherVerComo(pessoa) {
     const alvo = await registrarVerComo(client, s.campaignId, pessoa.user_id);
     await trocarTela(alvo.role, alvo, `Abrindo a tela de ${alvo.nome}…`);
   } catch (e) { avisar(limpar(e.message), true); }
+}
+// V55.95 — Ver por perfil: a tela do perfil, com todas as equipes e oficinas, só leitura.
+async function escolherPerfil(role, rotulo) {
+  const s = sessao;
+  if (!s || !souGestor) return;
+  const outraAba = { colaborador: '/campo/?perfil=colaborador', acompanhamento: '/painel/' }[role];
+  if (outraAba) {
+    const janela = window.open(outraAba, '_blank');
+    if (janela) { try { janela.opener = null; } catch {} avisar(`A tela do perfil ${rotulo} abriu em outra aba.`); }
+    else avisar('O navegador bloqueou a nova aba. Permita pop-ups para este site e escolha o perfil de novo.', true);
+    return;
+  }
+  await trocarTela(role, { role, nome: `Perfil ${rotulo}`, todos: true }, `Abrindo a tela do perfil ${rotulo}…`);
 }
 $('voltarGestor').addEventListener('click', () => { if (sessao?.verComo) void trocarTela('gestor', null, 'Voltando para o perfil Gestor…'); });
 

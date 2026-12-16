@@ -8,7 +8,7 @@ import { semanaDe, hojeLocal, montarVisao, listarCampo, relatarCampo, textoPrior
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 import { pedirNovaSenha } from './sgm_trocar_senha_ui.mjs';
 import { montarRondaCampo } from './sgm_ronda_campo.mjs';
-import { clienteVerComo, uuidValido, rotuloPerfil } from './sgm_ver_como.mjs';
+import { clienteVerComo, clienteSoLeitura, uuidValido, rotuloPerfil } from './sgm_ver_como.mjs';
 import { mostrarConquistas } from './sgm_campo_conquistas.mjs';
 
 instalarOlhoSenha();
@@ -29,6 +29,7 @@ const dm = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
 // V55.48 — /campo/?ver=<pessoa>: o gestor vê a tela de campo dessa pessoa, só leitura.
 const verAlvo = (() => { const v = new URLSearchParams(location.search).get('ver'); return uuidValido(v) ? v : null; })();
+const verPerfil = new URLSearchParams(location.search).get('perfil') === 'colaborador';   // V55.95
 let clienteReal = null;
 let client = null, dados = null, modo = 'hoje', diaSel = null, ocupado = false, timer = null;
 
@@ -231,6 +232,12 @@ async function entrarComSessao() {
     caixa.hidden = true; $('entrar').hidden = false;
   }
   if (verAlvo && s.role === 'gestor') { await entrarVerComo(); return; }
+  if (verPerfil && s.role === 'gestor') {
+    client = clienteSoLeitura(clienteReal);
+    $('textoVerComo').textContent = 'Vendo como o perfil Colaborador · todas as equipes e oficinas — só leitura, nada é gravado';
+    $('faixaVerComo').hidden = false;
+    abrir(); return;
+  }
   if (s.role === 'tecnico') abrirRonda(); else abrir();
 }
 

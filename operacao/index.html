@@ -156,6 +156,11 @@
     #painelVerComo input{width:100%;margin:.4rem 0 .6rem}
     .vc-pessoa{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:var(--superficie);color:var(--tinta);border:0;border-bottom:1px solid var(--linha);border-radius:0;padding:.55rem .3rem;cursor:pointer}
     .vc-pessoa:hover{background:var(--superficie-2)}
+    .vc-titulo{margin:.7rem 0 .35rem;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tinta-suave)}
+    .vc-perfis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+    .vc-perfil{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:.6rem .75rem;border:1px solid var(--linha);border-radius:var(--radius-md);background:var(--superficie);color:var(--tinta-forte);font-weight:700;cursor:pointer}
+    .vc-perfil:hover{border-color:var(--ufg-azul);background:var(--ufg-azul-suave)}
+    .vc-perfil span{font-size:12.5px;font-weight:400;color:var(--tinta-suave)}
     .vc-pessoa span{font-size:13px;color:var(--tinta-suave);font-weight:400}
     #painelCampo{width:min(760px,96vw);max-height:90vh;border:0;border-radius:var(--radius-lg);padding:0;box-shadow:var(--sombra-dialogo)}
     #painelCampo::backdrop{background:rgba(11,31,51,.45)}
@@ -288,6 +293,9 @@
   <dialog id="painelVerComo" aria-labelledby="tituloVerComo">
     <header><strong id="tituloVerComo">Ver o SGM como…</strong><button type="button" id="fecharVerComo">Fechar</button></header>
     <div class="corpo">
+      <p class="vc-titulo">Ver por perfil</p>
+      <div class="vc-perfis" id="perfisVerComo"></div>
+      <p class="vc-titulo">Ou ver a tela de uma pessoa</p>
       <p id="msgVerComo" class="dica" role="status"></p>
       <input type="search" id="buscaVerComo" placeholder="Buscar pessoa" aria-label="Buscar pessoa">
       <div id="listaVerComo"></div>
