@@ -22,3 +22,10 @@ test('V55.97 Finalizar OT: número da OT abre o pop-up com as OS', () => {
   assert.match(s, /type: 'SGM_OP_CONCLUIR_OS_OT', ot: cot\.ver, os: \[\.\.\.cot\.verSel\]/);
   assert.match(readFileSync(new URL('../src/sgm_operacao.mjs', import.meta.url), 'utf8'), /SGM_OP_CONCLUIR_OS_OT: 'concluir'/);
 });
+
+test('V55.98 pop-up da OT: número da OS mostra os dados e abre a ficha completa', () => {
+  const s = readFileSync(new URL('../src/sgm_operacao_ponte.mjs', import.meta.url), 'utf8');
+  assert.match(s, /data-sgmc-ver-ficha="\$\{h\(l\.id\)\}"/);
+  assert.match(s, /function fichaOsOt\(l\)/);
+  assert.match(s, /if \(row\) showDetail\(row\);/);
+});
