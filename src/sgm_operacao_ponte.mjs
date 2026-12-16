@@ -964,8 +964,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   } catch {}
   const marcarConcluir = (t, erro = false) => { cot.msg = t; cot.erro = erro; const p = document.getElementById('sgmcMsg'); if (p) { p.textContent = t; p.dataset.erro = String(erro); } };
   document.addEventListener('click', ev => {
-    if (ev.target.closest?.('.nav-primary [data-tab],.nav-secondary [data-tab],[data-sgmr-pagina]')) { cot.pagina = false; cot.confirmar = false; return; }
-    const alvo = ev.target.closest?.('[data-sgmc-pagina],#sgmConcluir button,#sgmConcluir input[type=checkbox]');
+    if (ev.target.closest?.('.nav-primary [data-tab],.nav-secondary [data-tab],[data-sgmr-pagina]')) { cot.pagina = false; cot.confirmar = false; cot.ver = null; return; }
+    const alvo = ev.target.closest?.('[data-sgmc-pagina],#sgmConcluir button,#sgmConcluir input[type=checkbox],[data-sgmc-ver],.sgmc-modal button,.sgmc-modal input[type=checkbox]');
     if (ev.target.classList?.contains('sgmc-modal')) { cot.ver = null; cot.verConfirmar = false; render(); return; }
     if (!alvo) return;
     if (!podeConcluirOT()) return;
@@ -3620,11 +3620,11 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         <button type="button" class="secondary" data-sgex-cancelar>Cancelar</button>
       </div>` : ''}
       <div class="sgmf-tablewrap"><table class="sgma-tabela" style="width:100%"><thead><tr><th>Tipo</th><th>Identificação</th><th>Local</th><th>Equipe / oficina</th><th>Data</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
-        ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${x.tipo==='OS'?`<button type="button" class="sgmc-link" data-sgex-open="${h(x.id)}" title="Ver a ficha da OS">${h(x.num)}</button>`:h(x.num)}</td><td>${h(x.local)}<small style="display:block;color:#6a7f8e">${h(x.site||'')}</small></td><td>${h(x.team||'—')} · ${h(x.office||'—')}</td><td>${h(dataBR(x.dia))}</td><td>${h(x.situacao)}</td>
+        ${page.items.map(x=>`<tr><td>${h(x.tipo)}</td><td>${x.tipo==='OS'?`<button type="button" class="sgmc-link" data-sgex-open="${h(x.id)}" title="Ver a ficha da OS">${h(x.num)}</button>`:`<button type="button" class="sgmc-link" data-sgmc-ver="${h(x.id)}" title="Ver as OS desta OT">${h(x.num)}</button>`}</td><td>${h(x.local)}<small style="display:block;color:#6a7f8e">${h(x.site||'')}</small></td><td>${h(x.team||'—')} · ${h(x.office||'—')}</td><td>${h(dataBR(x.dia))}</td><td>${h(x.situacao)}</td>
           <td>${x.tipo==='OS'?'<button type="button" class="secondary" data-sgex-open="'+h(x.id)+'">Abrir ficha</button>':''}
           ${ehGestor() && (x.tipo==='OT'?x.temOs:(x.otId&&x.situacao==='concluida'))?'<button type="button" class="secondary" data-sgex-reabrir="'+h(x.tipo+'|'+x.id)+'">Reabrir</button>':x.tipo==='OT'?'<small>'+(x.temOs?'Consulta':'OT sem OS vinculada')+'</small>':''}</td></tr>`).join('')||'<tr><td colspan="7">Nenhum registro encontrado.</td></tr>'}
       </tbody></table></div>
-      <div class="sgmf-paginacao"><span>Página ${Math.min(exOs.finalPage,page.paginas-1)+1} de ${page.paginas}</span><div><button class="secondary" data-sgex-final-page="-1" ${exOs.finalPage<=0?'disabled':''}>Anterior</button><button class="secondary" data-sgex-final-page="1" ${exOs.finalPage>=page.paginas-1?'disabled':''}>Próxima</button></div></div></section>`;
+      <div class="sgmf-paginacao"><span>Página ${Math.min(exOs.finalPage,page.paginas-1)+1} de ${page.paginas}</span><div><button class="secondary" data-sgex-final-page="-1" ${exOs.finalPage<=0?'disabled':''}>Anterior</button><button class="secondary" data-sgex-final-page="1" ${exOs.finalPage>=page.paginas-1?'disabled':''}>Próxima</button></div></div>${typeof viewOsDaOt==='function'?viewOsDaOt(otsParaConcluir()):''}</section>`;
   }
   // Reabertura auditada: envio ao host, com confirmação, token único e revisão da OT.
   document.addEventListener('input',ev=>{
