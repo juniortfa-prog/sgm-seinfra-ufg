@@ -4030,7 +4030,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
   // V55.101 — Manual geral do sistema atualizado (versão na nuvem, perfis e fluxos atuais).
   function mnuManualView() {
-    const cap=(n,titulo,resumo,itens)=>`<details class="sgmm-cap" ${n===1?'open':''}><summary><span>${n}</span><div><b>${h(titulo)}</b><small>${h(resumo)}</small></div></summary><ol>${itens.map(t=>'<li>'+t+'</li>').join('')}</ol></details>`;
+    // V55.102: prints das telas novas (imagens ilustrativas, OS de exemplo) guardados no HTML de referência.
+    let P={};try{P=JSON.parse(document.getElementById('sgm-manual-prints')?.textContent||'{}')}catch{P={}}
+    const fig=(k,legenda,cel)=>P[k]&&/^data:image\/jpeg;base64,/.test(P[k])?`<figure class="sgmm-fig${cel?' sgmm-fig--cel':''}"><button type="button" data-sgmm-zoom="${h(k)}" data-sgmm-legenda="${h(legenda)}" aria-label="Ampliar: ${h(legenda)}"><img src="${P[k]}" alt="${h(legenda)}" loading="lazy"></button><figcaption>${h(legenda)} · imagem ilustrativa, clique para ampliar</figcaption></figure>`:'';
+    const cap=(n,titulo,resumo,itens,img='')=>`<details class="sgmm-cap" ${n===1?'open':''}><summary><span>${n}</span><div><b>${h(titulo)}</b><small>${h(resumo)}</small></div></summary><div class="sgmm-corpo${img?' sgmm-corpo--img':''}"><ol>${itens.map(t=>'<li>'+t+'</li>').join('')}</ol>${img}</div></details>`;
     const perfis=[['Gestor','Tudo: planejamento, execução, consultas, acessos, reabertura e Ver como.'],
       ['Supervisor','Planejamento, execução, consultas e correção de local das OS.'],
       ['Encarregado','Programação e execução da sua equipe; finaliza OS e OT.'],
@@ -4038,7 +4041,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       ['Colaborador','Aplicativo de campo: OS do dia e da semana, Executei / Não consegui e total de concluídas.'],
       ['Técnico de manutenção','Rondas de manutenção nas edificações da sua área.'],
       ['Acompanhamento','Só consulta o Painel de Resultados no celular.']];
-    return `<section id="sgmManual" class="panel" style="padding:18px"><style>
+    return `<section id="sgmManual" class="panel" style="padding:18px;margin-top:18px"><style>
+      .sgmm-aviso{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px;padding:10px 14px;border-left:3px solid #0067ac;background:#eaf4fb;border-radius:0 8px 8px 0;font-size:14px;color:#14324d}
       #sgmManual .sgmm-intro{margin:0 0 14px;color:#52677a;line-height:1.55;max-width:900px}
       #sgmManual .sgmm-fluxo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 16px}
       #sgmManual .sgmm-fluxo span{background:#eaf2f8;color:#14324d;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px}
@@ -4049,6 +4053,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #sgmManual .sgmm-cap summary>span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#0067ac;color:#fff;font-weight:800;flex:none}
       #sgmManual .sgmm-cap summary b{display:block;color:#0f2638;font-size:15.5px}#sgmManual .sgmm-cap summary small{color:#52677a;font-size:13px}
       #sgmManual .sgmm-cap ol{margin:0;padding:0 18px 14px 58px;line-height:1.6;color:#1c3042}#sgmManual .sgmm-cap li{margin:0 0 6px}
+      #sgmManual .sgmm-corpo--img{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start;padding-right:16px}
+      #sgmManual .sgmm-fig{margin:0 0 14px}#sgmManual .sgmm-fig--cel{max-width:280px;justify-self:center}
+      #sgmManual .sgmm-fig button{display:block;width:100%;padding:0;border:1px solid #d6e1ea;border-radius:10px;overflow:hidden;background:#fff;cursor:zoom-in}
+      #sgmManual .sgmm-fig img{display:block;width:100%;height:auto}
+      #sgmManual .sgmm-fig figcaption{font-size:12px;color:#52677a;margin-top:5px;text-align:center}
+      @media(max-width:900px){#sgmManual .sgmm-corpo--img{grid-template-columns:1fr;padding:0 14px}#sgmManual .sgmm-cap ol{padding-left:44px}}
       #sgmManual .sgmm-perfis{width:100%;border-collapse:collapse;margin:4px 0 16px;background:#fff;border:1px solid #d6e1ea;border-radius:10px;overflow:hidden}
       #sgmManual .sgmm-perfis th,#sgmManual .sgmm-perfis td{padding:9px 12px;text-align:left;border-top:1px solid #e4edf3;vertical-align:top;font-size:14px}
       #sgmManual .sgmm-perfis th{background:#eaf2f8;color:#244a64;border-top:0}
@@ -4056,6 +4066,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #sgmManual .sgmm-termos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
       #sgmManual .sgmm-termos div{background:#fff;border:1px solid #d6e1ea;border-radius:8px;padding:9px 12px;font-size:13.5px;line-height:1.45}
     </style>
+      <span class="sectionlabel">ATUALIZAÇÃO · V55.80 A ${h(typeof SGM_VERSAO!=='undefined'?SGM_VERSAO:'')}</span><h2 style="display:block;margin:4px 0 8px">Como o SGM funciona hoje</h2>
       <p class="sgmm-intro">O SGM organiza a manutenção da UFG do pedido à conclusão. Tudo fica gravado no banco, com o nome de quem fez e quando. Este manual vale para a versão ${h(typeof SGM_VERSAO!=='undefined'?SGM_VERSAO:'atual')}.</p>
       <div class="sgmm-fluxo" aria-label="Fluxo da manutenção"><span>Banco de OS</span><i>›</i><span>Ordem de Trabalho (OT)</span><i>›</i><span>Kanban · dia</span><i>›</i><span>PDF da semana</span><i>›</i><span>Campo: Executei</span><i>›</i><span>Finalizar OS / OT</span><i>›</i><span>Resultados</span></div>
       <h3>Quem faz o quê</h3>
@@ -4066,7 +4077,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         '<b>Campo (celular):</b> /campo/ — colaboradores e técnicos de manutenção.',
         '<b>Painel de Resultados (celular):</b> /painel/ — números das OS para o acompanhamento da gestão.',
         'Quem não tem conta clica em <b>Solicitar acesso</b>, informa nome, e-mail e senha e escolhe o perfil. O pedido do painel usa o link <b>Pedir acesso ao painel</b> e já vem com o perfil Acompanhamento.',
-        'O Gestor aprova em <b>Cadastramento → Acessos</b>, definindo perfil, equipe e oficina. Senha esquecida: o Gestor redefine e a pessoa cria uma nova no primeiro acesso.'])}
+        'O Gestor aprova em <b>Cadastramento → Acessos</b>, definindo perfil, equipe e oficina. Senha esquecida: o Gestor redefine e a pessoa cria uma nova no primeiro acesso.'],fig('painel','Painel de Resultados no celular',true))}
       ${cap(2,'Planejar e programar','Banco de OS, OT, Kanban e datas',[
         'Em <b>Planejamento → Banco de OS</b>, filtre por oficina, equipe, campus e prioridade (Centros de Aulas e Casas do Estudante primeiro, depois emergenciais, depois GUT).',
         'Selecione as OS do mesmo atendimento e <b>gere a OT</b> ou vincule a uma OT compatível.',
@@ -4076,13 +4087,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       ${cap(3,'Execução em campo','Aplicativo do colaborador',[
         'O colaborador entra em /campo/ e vê as OS da sua equipe e oficina, por dia ou pela semana.',
         '<b>Executei</b> conclui a OS na hora, no nome dele. <b>Não consegui</b> pede o motivo e a OS volta para ser programada.',
-        'No topo aparece o total de OS concluídas pela manutenção, as da semana e as da sua equipe e oficina, para acompanhar o avanço.'])}
+        'No topo aparece o total de OS concluídas pela manutenção, as da semana e as da sua equipe e oficina, para acompanhar o avanço.'],fig('campo','Aplicativo de campo com o total de concluídas',true))}
       ${cap(4,'Finalizar OT','Execução → Finalizar OT',[
         'Qualquer OT aberta pode ser concluída, mesmo antes do dia programado. A data da conclusão vai de hoje até 60 dias atrás.',
         '<b>OT inteira:</b> marque a caixinha da OT e clique em Concluir selecionadas → Confirmar. Todas as OS abertas dela ficam concluídas.',
         '<b>Só algumas OS:</b> clique no <b>número da OT</b>. No pop-up, clique no número de uma OS para ver os dados, marque as que foram feitas e conclua.',
         'Com a opção <b>"As OS não marcadas voltam para o Banco de OS"</b> ligada, as OS não feitas saem da OT e voltam a ser programadas. Desligada, elas continuam na OT.',
-        'Quando todas as OS que ficaram na OT estão concluídas, a OT se conclui sozinha.'])}
+        'Quando todas as OS que ficaram na OT estão concluídas, a OT se conclui sozinha.'],fig('ot','Pop-up da OT: marcar as OS feitas e ver os dados de uma OS'))}
       ${cap(5,'Finalizar OS','Execução → Finalizar OS',[
         'Pesquise pelo número, serviço ou prédio e clique no <b>número da OS</b> para abrir a ficha.',
         'Em <b>Encerrar</b>, escolha <b>feita fora da programação</b> ou <b>sem execução</b>, escreva o motivo e a data.',
@@ -4092,7 +4103,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         '<b>Finalizadas OS/OT:</b> o que já foi concluído, com filtros por situação, campus, equipe, oficina e período. O número da OT abre as OS dela. O Gestor pode <b>Reabrir</b> com motivo.',
         '<b>Status de OS/OT:</b> filtre por situação, oficina, equipe, campus, edifício e data de abertura. <b>Gerar PDF desta lista</b> imprime todas as OS filtradas (escolha "Salvar como PDF").',
         'Exemplo: Base operacional → Status Abertas → Edifício Faculdade de Letras → Oficina Refrigeração → Gerar PDF.',
-        '<b>Resultados:</b> planejado × executado por dia; clique no dia para ver as OS concluídas. <b>Corte temporal</b> (3 a 24 meses ou todo) no cabeçalho vale para todas as páginas.'])}
+        '<b>Resultados:</b> planejado × executado por dia; clique no dia para ver as OS concluídas. <b>Corte temporal</b> (3 a 24 meses ou todo) no cabeçalho vale para todas as páginas.'],fig('status','Status de OS/OT com filtros e Gerar PDF desta lista')+fig('finalizadas','Finalizadas OS/OT: as OS de uma OT concluída'))}
       ${cap(7,'Ferramentas do Gestor','Acessos, Ver como e rastreabilidade',[
         '<b>Acessos:</b> aprovar, recusar, mudar perfil e escopo, desativar e redefinir senha.',
         '<b>Ver como:</b> escolha um perfil (Supervisor, Encarregado, Secretaria, Colaborador, Acompanhamento) ou uma pessoa e veja a tela dela. É só leitura; volte com <b>Voltar para Gestor</b>.',
@@ -4122,9 +4133,19 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if(original===31)tab=19;
     const resultado=mnuRenderAnterior.apply(this,args);
     tab=original;
-    if(original===30||original===16){
+    if(original===30){
       const content=document.getElementById('content');
-      if(content) content.innerHTML=original===30?mnuFluxosView():mnuManualView();
+      if(content) content.innerHTML=mnuFluxosView();
+    }
+    // V55.102: o manual original (com os prints das telas) continua; a atualização entra no final.
+    if(original===16){
+      const content=document.getElementById('content');
+      if(content&&!content.querySelector('#sgmManual')){
+        const nota=content.querySelector('.manual-footer-note');
+        if(nota)nota.textContent='Os capítulos acima mostram as telas do SGM; onde houver diferença, vale a atualização abaixo. Hoje o SGM funciona na internet, com login próprio, permissões por perfil e tudo gravado no banco.';
+        content.insertAdjacentHTML('afterbegin','<div class="sgmm-aviso"><b>Novidades da versão '+h(typeof SGM_VERSAO!=='undefined'?SGM_VERSAO:'atual')+':</b> Finalizar OT com escolha das OS, Status de OS/OT com PDF, Painel de Resultados e mais. <button type="button" class="secondary" data-sgmm-ir>Ver a atualização ↓</button></div>');
+        content.insertAdjacentHTML('beforeend',mnuManualView());
+      }
     }
     const menu=document.querySelector('.nav-secondary');
     if(menu){
@@ -4135,6 +4156,38 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     return resultado;
   };
   document.addEventListener('click',ev=>{
+    const ir=ev.target.closest?.('[data-sgmm-ir]');
+    if(ir){ev.preventDefault();ev.stopImmediatePropagation();document.getElementById('sgmManual')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+    // V55.102: o bloqueio de botões sem gravação também segurava o zoom e os atalhos do manual antigo.
+    const fecharZoom=ev.target.closest?.('#manualZoomClose')||ev.target.id==='manualZoom';
+    if(fecharZoom){ev.preventDefault();ev.stopImmediatePropagation();const o=document.getElementById('manualZoom');if(o)o.hidden=true;document.body.classList.remove('manual-zoom-active');return;}
+    const zoomAntigo=ev.target.closest?.('[data-manual-zoom]');
+    if(zoomAntigo&&typeof manualIllustrations!=='undefined'){
+      ev.preventDefault();ev.stopImmediatePropagation();
+      const id=zoomAntigo.dataset.manualZoom,overlay=document.getElementById('manualZoom'),image=document.getElementById('manualZoomImage'),card=document.getElementById('manual-'+id);
+      if(!overlay||!image||!manualIllustrations[id])return;
+      const nome=card?.querySelector('.manual-card-name strong')?.textContent||'Tela do sistema';
+      image.src=manualIllustrations[id];image.alt='Tela ampliada: '+nome;
+      const t=document.getElementById('manualZoomTitle');if(t)t.textContent=nome;
+      overlay.hidden=false;document.body.classList.add('manual-zoom-active');return;
+    }
+    const irPagina=ev.target.closest?.('[data-manual-go]');
+    if(irPagina){
+      ev.preventDefault();ev.stopImmediatePropagation();
+      const destino=Number(irPagina.dataset.manualGo);
+      if(!Number.isInteger(destino)||!v42CanTab(destino)){if(typeof v53Toast==='function')v53Toast('Esta página não está disponível para o seu perfil.');return;}
+      tab=destino;cot.pagina=false;render();window.scrollTo(0,0);return;
+    }
+    const zoom=ev.target.closest?.('[data-sgmm-zoom]');
+    if(zoom){
+      ev.preventDefault();ev.stopImmediatePropagation();
+      const overlay=document.getElementById('manualZoom'),image=document.getElementById('manualZoomImage'),img=zoom.querySelector('img');
+      if(!overlay||!image||!img)return;
+      image.src=img.src;image.alt='Tela ampliada: '+zoom.dataset.sgmmLegenda;
+      const t=document.getElementById('manualZoomTitle');if(t)t.textContent=zoom.dataset.sgmmLegenda||'Tela do sistema';
+      overlay.hidden=false;document.body.classList.add('manual-zoom-active');document.getElementById('manualZoomClose')?.focus();
+      return;
+    }
     const botao=ev.target.closest?.('[data-sgml-go]');
     if(!botao)return;
     ev.preventDefault();ev.stopImmediatePropagation();
