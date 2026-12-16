@@ -88,9 +88,7 @@ BEGIN
   PERFORM public.sgm_campo_relatar(code,ot,'F2','nao_executada','Banheiro trancado');
   BEGIN PERFORM public.sgm_campo_relatar(code,ot,'F1','executada',null); RAISE EXCEPTION 'Relato duplicado';
   EXCEPTION WHEN check_violation THEN NULL; END;
-  -- O colaborador não usa o lote do encarregado nem conclui OT inteiras.
-  BEGIN PERFORM public.sgm_concluir_ots(c, ARRAY[ot], hoje, null, null); RAISE EXCEPTION 'Colaborador concluiu OT';
-  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- V55.96: o colaborador também pode concluir OT inteiras (testado em sgm_finalizar_ot_livre_local.sql).
   r := public.sgm_campo_listar(code,hoje,hoje);
   IF jsonb_array_length(r->'items') <> 2 THEN RAISE EXCEPTION 'Após baixa direta: %', r; END IF;
   IF (SELECT e->>'os_state' FROM jsonb_array_elements(r->'items') e WHERE e->>'os_id'='F2') <> 'nao_executada' THEN RAISE EXCEPTION 'F2 não impedida'; END IF;
@@ -99,12 +97,12 @@ BEGIN
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.enc'))::text,true);
   IF jsonb_array_length(public.sgm_conferencia_campo(c)) <> 0 THEN RAISE EXCEPTION 'Fila de conferência não vazia'; END IF;
 
-  -- Secretaria conclui várias OT de uma vez: a dela é concluída; a de outra equipe é pulada.
+  -- Secretaria conclui várias OT de uma vez (V55.96: inclusive de outra equipe).
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.sec'))::text,true);
   BEGIN PERFORM public.sgm_concluir_ots(c, ARRAY[ot], hoje+1, null, null); RAISE EXCEPTION 'Data futura aceita';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
   r := public.sgm_concluir_ots(c, ARRAY[ot, ot2], hoje, 'Secretaria Teste', null);
-  IF (r->>'ots')::int <> 1 OR (r->>'os')::int <> 2 OR (r->>'puladas')::int <> 1 THEN RAISE EXCEPTION 'Lote de OT: %', r; END IF;
+  IF (r->>'ots')::int <> 2 OR (r->>'os')::int <> 3 OR (r->>'puladas')::int <> 0 THEN RAISE EXCEPTION 'Lote de OT: %', r; END IF;
   r := public.sgm_concluir_ots(c, ARRAY[ot], hoje, null, null);
   IF (r->>'ots')::int <> 0 OR (r->>'puladas')::int <> 1 THEN RAISE EXCEPTION 'OT concluída duas vezes: %', r; END IF;
 END $checks$;
@@ -120,7 +118,7 @@ BEGIN
     RAISE EXCEPTION 'Origem da baixa não gravada'; END IF;
   IF (SELECT closed_by FROM public.sgm_order_progress WHERE campaign_id=c AND os_id='F1') <> current_setting('qa.col')::uuid THEN RAISE EXCEPTION 'Baixa não está no nome do colaborador'; END IF;
   IF (SELECT state FROM public.sgm_work_orders WHERE campaign_id=c AND id=current_setting('qa.ot')::uuid) <> 'concluida' THEN RAISE EXCEPTION 'OT não concluída'; END IF;
-  IF (SELECT state FROM public.sgm_work_orders WHERE campaign_id=c AND id=current_setting('qa.ot2')::uuid) <> 'programada' THEN RAISE EXCEPTION 'OT de outra equipe mexida'; END IF;
+  IF (SELECT state FROM public.sgm_work_orders WHERE campaign_id=c AND id=current_setting('qa.ot2')::uuid) <> 'concluida' THEN RAISE EXCEPTION 'V55.96: OT de outra equipe não concluída pela secretaria'; END IF;
   IF (SELECT closed_by FROM public.sgm_order_progress WHERE campaign_id=c AND os_id='F3') <> current_setting('qa.sec')::uuid THEN RAISE EXCEPTION 'Lote não está no nome da secretaria'; END IF;
   IF (SELECT count(*) FROM public.sgm_operational_events WHERE campaign_id=c AND action='relato_campo') <> 2 THEN RAISE EXCEPTION 'Auditoria relato'; END IF;
   IF has_table_privilege('authenticated','public.sgm_field_reports','SELECT')

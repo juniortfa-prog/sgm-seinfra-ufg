@@ -119,6 +119,8 @@ export function injetarPonteOperacao(documento, origin, canal, papel) {
     #content .sgma-filtros .sgma-campo{margin:0}
     #content .sgma-filtros .sgma-campo select{flex:none;height:auto;padding:6px 8px;min-width:200px}
     #content #sgmRonda .sgma-filtros{align-items:flex-end}
+    #content #sgmConcluir .sgma-filtros{align-items:flex-end}
+    #content #sgmConcluir [data-sgmc-search]{height:38px!important;min-height:0!important;max-height:38px;min-width:220px;box-sizing:border-box}
     #content .sgmr-tabela td{vertical-align:top}
     #content .sgmr-pri{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eaf0f5;color:#52677a}
     #content .sgmr-emerg{background:#fdf0dd;color:#9a5208}
@@ -824,9 +826,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     for (const [id, it] of itens) {
       const o = sdiRecords[id]; if(!o)continue;
       const concluida=it.state==='concluida',cancelada=it.state==='cancelada';
-      const apta=!concluida&&!cancelada&&!!it.routeId&&(semAprov||it.review==='aprovado')&&!!o.date&&o.date<=hoje();
       const abertas=(o.rows||[]).filter(os=>estados.get(os)?.os_state!=='concluida').length;
-      const situacao=concluida?'encerrada':cancelada?'cancelada':!it.routeId||!o.date?'criada':o.date>hoje()?'planejada':apta?'programada':'planejada';
+      // V55.96: qualquer OT aberta pode ser concluída (antes do dia, sem roteiro aprovado, fora do escopo).
+      const apta=!concluida&&!cancelada&&abertas>0;
+      const situacao=concluida?'encerrada':cancelada?'cancelada':!it.routeId||!o.date?'criada':o.date>hoje()?'planejada':(semAprov||it.review==='aprovado')?'programada':'planejada';
       lista.push({id,dia:o.date||'',equipe:it.team||'',oficina:it.office||'',
         site:o.site||'',local:o.building||'',titulo:o.title||'',numero:curto('OT',id),
         total:(o.rows||[]).length,abertas,apta,situacao});
@@ -843,7 +846,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const nSel = cot.sel.size, nOs = todas.filter(x => cot.sel.has(x.id)).reduce((n, x) => n + x.abertas, 0);
     const data = cot.data || hoje();
     let html = `<div id="sgmConcluir"><div class="sgma-head"><div><span class="sectionlabel">EXECUÇÃO</span><h2>Finalizar OT <button type="button" class="sgma-ajuda" data-sgmc-ajuda aria-expanded="${cot.ajuda}" aria-label="O que é esta página">?</button></h2></div></div>` +
-      `<p class="sgma-ajuda-texto" ${cot.ajuda ? '' : 'hidden style="display:none"'}>Marque as OT cujo serviço já foi feito e clique em Concluir. Todas as OS ainda abertas dessas OT ficam concluídas (baixa) na data escolhida, no seu nome. A OT concluída sai do Kanban. Todas as OT carregadas estão disponíveis para consulta. Apenas as OT liberadas e com data até hoje podem ser selecionadas para conclusão.</p>` +
+      `<p class="sgma-ajuda-texto" ${cot.ajuda ? '' : 'hidden style="display:none"'}>Marque as OT cujo serviço já foi feito e clique em Concluir. Todas as OS ainda abertas dessas OT ficam concluídas (baixa) na data escolhida, no seu nome. A OT concluída sai do Kanban. Qualquer OT aberta pode ser concluída, mesmo antes do dia programado ou sem roteiro aprovado. A data da conclusão pode ser hoje ou até 60 dias atrás.</p>` +
       `<p id="sgmcMsg" class="sgma-msg" role="status" data-erro="${cot.erro}">${h(cot.msg)}</p>` +
       `<div class="sgma-kpis"><button type="button" class="sgma-kpi" disabled><span>TODAS AS OT</span><b>${todas.length}</b></button>` +
       `<button type="button" class="sgma-kpi" disabled><span>APTAS À CONCLUSÃO</span><b>${todas.filter(x=>x.apta).length}</b></button>` +
