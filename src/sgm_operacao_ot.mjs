@@ -121,6 +121,19 @@ export async function concluirOts(client, campaignId, ids, dia, responsavel, hoj
   return data;
 }
 
+// V55.97 — Finalizar OT: concluir só as OS escolhidas e (opcional) devolver as outras ao Banco de OS.
+export async function concluirOsDaOt(client, campaignId, { ot, os, dia, responsavel, devolver }, hoje) {
+  const lista = [...new Set(Array.isArray(os) ? os.map(String) : [])].filter(Boolean);
+  if (!UUID.test(campaignId ?? '') || !UUID.test(String(ot ?? ''))) throw Error('OT inválida.');
+  if (!lista.length || lista.length > 500) throw Error('Marque ao menos uma OS para concluir.');
+  if (!DIA.test(dia ?? '') || dia > hoje) throw Error('A data da conclusão não pode ser futura.');
+  const resp = String(responsavel ?? '').trim().slice(0, 200);
+  const { data, error } = await client.rpc('sgm_concluir_os_da_ot', { p_campaign_id: campaignId, p_work_order_id: ot,
+    p_os_ids: lista, p_work_day: dia, p_responsible: resp || null, p_devolver: devolver === true });
+  if (error) throw mensagemDoBanco(error, 'Não foi possível concluir as OS.');
+  return data;
+}
+
 // V55.53 — OS encerradas pela ficha (lista; sem a migration ainda aplicada, segue sem elas).
 export async function listarOsEncerradas(client, campaignId) {
   try {
