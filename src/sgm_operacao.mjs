@@ -7,7 +7,7 @@ import { documentoV55, rolesV55 } from './sgm_v55_boot.mjs';
 import { estiloInterfaceV55 } from './sgm_estilo_v55.mjs';
 import { consultarParametros, definirInicioServico } from './sgm_parametros.mjs';
 import { injetarPonteOperacao } from './sgm_operacao_ponte.mjs';
-import { carregarOperacao, vincularOsOtExistente, concluirOts, concluirOsDaOt, encerrarOsFicha, reabrirOsFicha, reabrirFinalizada, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
+import { carregarOperacao, vincularOsOtExistente, concluirOts, concluirOsDaOt, dividirOt, encerrarOsFicha, reabrirOsFicha, reabrirFinalizada, gerarOtsLote, moverOtParaDia, reabrirRoteiro, desfazerOts, periodoOperacao, registrarLoteOS, transicionarOT } from './sgm_operacao_ot.mjs';
 import { conectarBotaoLoteOriginalV557 } from './sgm_estados_operacionais_v557.mjs';
 import { aprovarRoteiroLocal } from './sgm_aprovacao_roteiro_local.mjs';
 import { situacaoAcesso, precisaTrocarSenha } from './sgm_acesso.mjs';
@@ -192,7 +192,7 @@ function abrirLinkExterno(url) {
   avisar(`O navegador bloqueou a aba do ${d.nome}. Permita pop-ups para este site e clique de novo.`, true);
 }
 
-const GRAVACOES = { SGM_OP_GERAR_SEMANA: 'programacao-semana', SGM_OP_APROVAR_SEMANA: 'aprovacao-semana', SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban', SGM_OP_VINCULAR_OT: 'kanban',
+const GRAVACOES = { SGM_OP_GERAR_SEMANA: 'programacao-semana', SGM_OP_APROVAR_SEMANA: 'aprovacao-semana', SGM_OP_MOVER_DIA: 'kanban', SGM_OP_REABRIR: 'kanban', SGM_OP_DESFAZER: 'kanban', SGM_OP_GERAR_OT: 'kanban', SGM_OP_DIVIDIR_OT: 'kanban', SGM_OP_VINCULAR_OT: 'kanban',
   SGM_OP_LOTE_OS: 'lote', SGM_OP_TRANSICAO: 'transicao', SGM_OP_CONCLUIR_OTS: 'concluir', SGM_OP_CONCLUIR_OS_OT: 'concluir',
   SGM_OP_ENCERRAR_OS: 'encerrar', SGM_OP_REABRIR_OS: 'encerrar', SGM_OP_REABRIR_FINALIZADA: 'reabrir-finalizada' };
 // V55.62 — o iframe isolado não consegue sobrepor o cabeçalho do host.
@@ -351,6 +351,12 @@ window.addEventListener('message', ev => {
       const r = await concluirOts(client, s.campaignId, m.ids, m.dia, m.responsavel, hojeISO());
       return `${r.ots} OT concluída(s) · ${r.os} OS com baixa em ${br(m.dia)}.` + (r.puladas ? ` ${r.puladas} OT não puderam ser concluídas (já concluídas, fora do seu acesso ou de roteiro não liberado).` : '');
     }, 'concluir');
+  } else if (m.type === 'SGM_OP_DIVIDIR_OT') {
+    void executar('Dividindo a OT no banco…', async () => {
+      if (!['gestor', 'supervisor'].includes(s.role)) throw Error('Somente Gestor ou Supervisor dividem OT.');
+      const r = await dividirOt(client, s.campaignId, m);
+      return `OT dividida: ficou com ${r.ficaram} OS e ${r.novas.length} OT nova(s) foram para "A programar".`;
+    });
   } else if (m.type === 'SGM_OP_CONCLUIR_OS_OT') {
     void executar('Concluindo as OS escolhidas no banco…', async () => {
       const r = await concluirOsDaOt(client, s.campaignId, m, hojeISO());

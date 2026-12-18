@@ -122,6 +122,19 @@ export async function concluirOts(client, campaignId, ids, dia, responsavel, hoj
 }
 
 // V55.97 — Finalizar OT: concluir só as OS escolhidas e (opcional) devolver as outras ao Banco de OS.
+// V55.105 — divide uma OT grande (refrigeração: até 8 h por frente/dia). O banco confere perfil e revisão.
+export async function dividirOt(client, campaignId, { workOrderId, expectedRevision, lotes }) {
+  if (!UUID.test(campaignId ?? '') || !UUID.test(String(workOrderId ?? ''))) throw Error('OT inválida.');
+  if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) throw Error('Revisão da OT inválida; atualize a tela.');
+  if (!Array.isArray(lotes) || !lotes.length || lotes.length > 30 ||
+      lotes.some(l => !Array.isArray(l) || !l.length || l.length > 100 || l.some(id => typeof id !== 'string' || !id.trim())))
+    throw Error('Divisão inválida.');
+  const { data, error } = await client.rpc('sgm_dividir_ot', { p_campaign_id: campaignId, p_work_order_id: workOrderId,
+    p_expected_revision: expectedRevision, p_lotes: lotes });
+  if (error) throw mensagemDoBanco(error, 'Não foi possível dividir a OT.');
+  return data;
+}
+
 export async function concluirOsDaOt(client, campaignId, { ot, os, dia, responsavel, devolver }, hoje) {
   const lista = [...new Set(Array.isArray(os) ? os.map(String) : [])].filter(Boolean);
   if (!UUID.test(campaignId ?? '') || !UUID.test(String(ot ?? ''))) throw Error('OT inválida.');
