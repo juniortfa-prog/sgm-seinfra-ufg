@@ -20,6 +20,12 @@ export function semanaDe(hoje) {
   return { from: segunda, to: somar(segunda, 4) };
 }
 
+// V55.104: a lista carrega da segunda-feira da semana até 8 semanas à frente (aba "Todas").
+export function periodoCampo(hoje) {
+  const { from } = semanaDe(hoje);
+  return { from, to: somar(from, 55) };
+}
+
 export const rotuloOT = id => /^[0-9a-f]{8}-/i.test(id ?? '') ? `OT-${id.slice(0, 8).toUpperCase()}` : '';
 // "Sem nota" é termo da Matriz GUT; no campo vira "Prioridade a definir".
 export function textoPrioridade(i) {
@@ -33,7 +39,8 @@ export function montarVisao(items, { modo = 'hoje', hoje, equipe = '', oficina =
   const alvo = dia || hoje;   // dia escolhido no resumo da semana (padrão: hoje)
   const daVez = (items ?? []).filter(i => (!equipe || i.team === equipe) && (!oficina || i.office === oficina));
   const locaisHoje = new Set(daVez.filter(i => i.day === hoje).map(i => i.location));
-  const escolhidos = modo === 'hoje' ? daVez.filter(i => i.day === alvo) : daVez;
+  const escolhidos = modo === 'hoje' ? daVez.filter(i => i.day === alvo)
+    : modo === 'semana' && semana ? daVez.filter(i => i.day >= semana.from && i.day <= semana.to) : daVez;
   const aguardando = escolhidos.filter(i => i.pending);
   const abertas = escolhidos.filter(i => !i.pending);
   const dias = new Map();

@@ -3,6 +3,7 @@
 import {
   PERFIS_CADASTRO_OS, OFICINAS_OS, MOTIVOS_EMERGENCIA, edificacoesPorLocal, filtrarEdificacoes,
   validarOS, montarPayload, cadastrarOS, listarOSCadastradas, listarEdificacoesNovas,
+  listarOtsParaOSNova, destinoOSNova,
 } from './sgm_os_nova.mjs';
 
 const $ = id => document.getElementById(id);
@@ -52,8 +53,8 @@ export function montarCadastroOS({ getClient, getSessao, hoje, avisar, aoCadastr
   }
 
   function limpar() {
-    form.reset();
-    $('osData').value = hoje(); $('osData').max = hoje();
+    form.reset(); form.hidden = false; $('osDestino').hidden = true; $('osDestino').replaceChildren();
+    $('osData').value = hoje(); $('osData').max = hoje(); $('osPlanejar').min = hoje();
     prioridade(); desenharEdificacoes();
   }
 
@@ -94,19 +95,68 @@ export function montarCadastroOS({ getClient, getSessao, hoje, avisar, aoCadastr
     if (pendencia) { marcar(pendencia, true); return; }
     ocupado = true; $('salvarNovaOS').disabled = true;
     marcar('Gravando a OS no banco…');
+    const planejar = $('osPlanejar').value || '';
+    if (planejar && planejar < hoje()) { marcar('O dia a planejar não pode ser no passado.', true); ocupado = false; $('salvarNovaOS').disabled = false; return; }
     try {
       const r = await cadastrarOS(getClient(), s.campaignId, os);
       const texto = `OS ${r.os_id} cadastrada · ${r.building} · ${r.team} · ${r.office}${r.hierarchy === 'H2' ? ' · emergência' : ''}.`;
-      marcar(`${texto} Atualizando a programação…`);
-      avisar(`${texto} Já está disponível para programar.`);
-      await aoCadastrar(r);
-      dlg.close();
+      // V55.104: há OT aberta no mesmo prédio e oficina? Pergunta o destino; se não houver, vai ao Banco de OS.
+      let ots = [];
+      try { ots = await listarOtsParaOSNova(getClient(), s.campaignId, r.os_id); } catch { ots = []; }
+      if (!ots.length) {
+        try { await destinoOSNova(getClient(), s.campaignId, r.os_id, null, planejar); } catch { /* a OS já está no Banco de OS */ }
+        marcar(`${texto} Atualizando a programação…`);
+        avisar(`${texto} Foi para o Banco de OS como OS nova${planejar ? ` · planejar para ${br(planejar)}` : ''}.`);
+        await aoCadastrar(r);
+        dlg.close();
+        return;
+      }
+      escolherDestino(s, r, texto, ots, planejar);
     } catch (e) {
       marcar(e.message, true);
     } finally {
       ocupado = false; $('salvarNovaOS').disabled = false;
     }
   });
+
+  function escolherDestino(s, r, texto, ots, planejar) {
+    const caixa = $('osDestino');
+    form.hidden = true; caixa.hidden = false;
+    const msgD = el('p', { role: 'status', class: 'dica' });
+    const ir = async (workOrderId, rotulo) => {
+      for (const b of caixa.querySelectorAll('button')) b.disabled = true;
+      msgD.textContent = 'Gravando no banco…';
+      try {
+        await destinoOSNova(getClient(), s.campaignId, r.os_id, workOrderId, planejar);
+        avisar(`${texto} ${rotulo}`);
+        await aoCadastrar(r);
+        dlg.close();
+      } catch (e) {
+        msgD.textContent = e.message;
+        for (const b of caixa.querySelectorAll('button')) b.disabled = false;
+      }
+    };
+    const lista = el('div', { class: 'os-dest-lista' },
+      ...ots.map(o => {
+        const b = el('button', { type: 'button', class: 'os-dest' },
+          el('b', { text: `Incluir na OT ${String(o.work_order_id).slice(0, 8).toUpperCase()}` }),
+          el('span', { text: `${o.title || o.location} · ${o.planned_for ? 'dia ' + br(o.planned_for) : 'sem dia'} · ${o.os_count} OS` }));
+        b.addEventListener('click', () => void ir(o.work_order_id, `Incluída na OT ${String(o.work_order_id).slice(0, 8).toUpperCase()}.`));
+        return b;
+      }),
+      (() => {
+        const b = el('button', { type: 'button', class: 'os-dest banco' },
+          el('b', { text: 'Mandar para o Banco de OS' }),
+          el('span', { text: `Fica com a observação "OS nova"${planejar ? ` · planejar para ${br(planejar)}` : ''}` }));
+        b.addEventListener('click', () => void ir(null, `Foi para o Banco de OS como OS nova${planejar ? ` · planejar para ${br(planejar)}` : ''}.`));
+        return b;
+      })());
+    caixa.replaceChildren(
+      el('h3', { text: `OS ${r.os_id} cadastrada` }),
+      el('p', { class: 'dica', text: `Já existe OT aberta para ${r.building} · ${r.office}. Incluir a OS numa delas ou mandar para o Banco de OS?` }),
+      lista, msgD);
+    lista.querySelector('button')?.focus();
+  }
 
   return {
     atualizar: () => { const s = getSessao(); bt.hidden = !s || !PERFIS_CADASTRO_OS.includes(s.role); },

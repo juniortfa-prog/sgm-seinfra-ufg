@@ -20,7 +20,7 @@
     button{font:inherit;cursor:pointer}
     .principal{width:100%;margin-top:14px;padding:12px;border:0;border-radius:8px;background:var(--ufg-azul);color:var(--superficie);font-weight:700}
     .filtros{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-    .abas{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+    .abas{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
     .abas button{padding:10px;border:1px solid var(--ufg-azul);border-radius:8px;background:var(--superficie);color:var(--ufg-azul);font-weight:700}
     .abas button[aria-pressed="true"]{background:var(--ufg-azul);color:var(--superficie)}
     .dia{margin:16px 0 6px;font-weight:800;color:var(--tinta-forte)}.dia small{font-weight:600;color:var(--atencao);margin-left:6px}
@@ -273,6 +273,7 @@
         <div class="abas" role="group" aria-label="Período">
           <button type="button" id="abaHoje" aria-pressed="true">OS do dia</button>
           <button type="button" id="abaSemana" aria-pressed="false">OS da semana</button>
+          <button type="button" id="abaTodas" aria-pressed="false">Todas as OS</button>
         </div>
         <div class="semana" id="resumo" role="group" aria-label="Dias da semana: toque para ver as OS do dia"></div>
         <div class="numeros" id="numeros"></div>

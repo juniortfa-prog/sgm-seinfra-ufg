@@ -86,6 +86,13 @@
     #osEdificio optgroup{font-weight:700;color:var(--tinta-forte)}
     #osEdificio option{font-weight:400;color:var(--tinta);padding:2px 4px}
     .os-duas{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}
+    /* V55.104: destino da OS nova (OT aberta do mesmo prédio/oficina ou Banco de OS) */
+    #osDestino h3{margin:.6rem 0 .2rem;font-size:1.05rem;color:var(--tinta-forte)}
+    #osDestino .os-dest-lista{display:grid;gap:.5rem;margin:.7rem 0}
+    #osDestino .os-dest{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:.65rem .85rem;border:1px solid var(--linha);border-radius:var(--radius-md);background:var(--superficie);cursor:pointer;font:inherit;color:var(--tinta-forte)}
+    #osDestino .os-dest:hover{border-color:var(--ufg-azul);background:var(--ufg-azul-suave)}
+    #osDestino .os-dest b{font-size:.98rem}#osDestino .os-dest span{font-size:.85rem;color:var(--tinta-suave)}
+    #osDestino .os-dest.banco{border-style:dashed}
     @media (max-width:640px){.os-duas{grid-template-columns:1fr}}
     .os-prioridade{display:flex;gap:1.2rem;margin:.2rem 0}
     .os-prioridade label{display:inline-flex;align-items:center;gap:.4rem;font-weight:400;margin:.2rem 0}
@@ -314,6 +321,7 @@
         <div><label for="osData">Data de abertura <span class="os-obrig">*</span></label><input id="osData" type="date" required></div>
         <div><label for="osSolicitante">Solicitante / unidade <span class="os-obrig">*</span></label><input id="osSolicitante" maxlength="200" placeholder="Ex.: Coordenação do Centro de Aulas D"></div>
         <div><label for="osLocal">Local exato (sala, andar)</label><input id="osLocal" maxlength="200" placeholder="Ex.: sanitário masculino, 1º andar"></div>
+        <div><label for="osPlanejar">Planejar para (dia)</label><input id="osPlanejar" type="date"></div>
       </div>
       <label for="osDescricao">Descrição do serviço <span class="os-obrig">*</span></label>
       <textarea id="osDescricao" maxlength="2000" placeholder="O que está acontecendo e o que precisa ser feito"></textarea>
@@ -330,6 +338,7 @@
       <div class="os-acoes"><button class="principal" id="salvarNovaOS">Cadastrar OS</button><button type="button" class="secundario" id="cancelarNovaOS">Cancelar</button></div>
       <details><summary>Últimas OS cadastradas no SGM</summary><ul id="osUltimas"></ul></details>
     </form>
+    <div class="corpo" id="osDestino" hidden></div>
   </dialog>
   <dialog id="painelRelatorio" aria-labelledby="tituloRelatorio">
     <header><strong id="tituloRelatorio">Relatório da semana</strong><button type="button" id="fecharRelatorio">Fechar</button></header>
