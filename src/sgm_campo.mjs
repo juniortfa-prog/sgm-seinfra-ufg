@@ -4,7 +4,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { configurarSupabase } from './sgm_auth.mjs';
 import { CAMPAIGN_CODE } from './sgm_data_adapter.mjs';
-import { semanaDe, hojeLocal, montarVisao, listarCampo, relatarCampo, textoPrioridade, nomeDia } from './sgm_campo_dados.mjs';
+import { semanaDe, periodoCampo, hojeLocal, montarVisao, listarCampo, relatarCampo, textoPrioridade, nomeDia } from './sgm_campo_dados.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 import { pedirNovaSenha } from './sgm_trocar_senha_ui.mjs';
 import { montarRondaCampo } from './sgm_ronda_campo.mjs';
@@ -97,8 +97,8 @@ function predio(l) {
 function vazio(v) {
   const outroDia = v.resumo.find(d => d.n && d.dia !== v.alvo);
   return el('div', { class: 'vazio-ilu' }, el('div', { class: 'ico', 'aria-hidden': 'true', text: '✓' }),
-    el('b', { text: modo === 'hoje' ? (v.alvo === dados.today ? 'Nenhuma OS aberta para hoje' : `Nenhuma OS aberta em ${nomeDia(v.alvo)}`) : 'Nenhuma OS aberta nesta semana' }),
-    el('p', { text: 'Para esta equipe e oficina, na programação da semana.' }),
+    el('b', { text: modo === 'hoje' ? (v.alvo === dados.today ? 'Nenhuma OS aberta para hoje' : `Nenhuma OS aberta em ${nomeDia(v.alvo)}`) : modo === 'todas' ? 'Nenhuma OS programada nas próximas semanas' : 'Nenhuma OS aberta nesta semana' }),
+    el('p', { text: modo === 'todas' ? 'Para esta equipe e oficina, nas próximas 8 semanas.' : 'Para esta equipe e oficina, na programação da semana.' }),
     modo === 'hoje' && outroDia ? el('button', { type: 'button', text: 'Ver a semana', onclick: () => trocarModo('semana') }) : null);
 }
 
@@ -109,7 +109,7 @@ function desenhar() {
     'aria-pressed': String(!!d.sel), 'aria-label': `${nomeDia(d.dia)}: ${d.n} OS`, onclick: () => { diaSel = d.dia; trocarModo('hoje'); } },
     el('small', { text: d.sigla }), el('b', { text: d.num }), el('i', { text: String(d.n) }))));
   $('numeros').replaceChildren(
-    el('div', {}, el('b', { text: String(v.total) }), el('span', { text: modo === 'hoje' ? 'abertas no dia' : 'abertas na semana' })),
+    el('div', {}, el('b', { text: String(v.total) }), el('span', { text: modo === 'hoje' ? 'abertas no dia' : modo === 'todas' ? 'programadas (8 semanas)' : 'abertas na semana' })),
     el('div', { class: 'n-ag' }, el('b', { text: String(v.aguardando.length) }), el('span', { text: 'em conferência' })),
     el('div', { class: 'n-imp' }, el('b', { text: String(v.impedidas) }), el('span', { text: 'impedidas' })));
   const lista = $('lista');
@@ -128,8 +128,9 @@ function desenhar() {
 
 function trocarModo(m) {
   modo = m;
-  if (m === 'semana') diaSel = null;
+  if (m !== 'hoje') diaSel = null;
   $('abaHoje').setAttribute('aria-pressed', String(m === 'hoje')); $('abaSemana').setAttribute('aria-pressed', String(m === 'semana'));
+  $('abaTodas').setAttribute('aria-pressed', String(m === 'todas'));
   if (dados) desenhar();
 }
 
@@ -147,7 +148,7 @@ async function carregar() {
   if (ocupado) return;
   try {
     const semana = semanaDe(hojeLocal());
-    dados = { ...(await listarCampo(client, CAMPAIGN_CODE, semana)), semana };
+    dados = { ...(await listarCampo(client, CAMPAIGN_CODE, periodoCampo(hojeLocal()))), semana };
     // A semana mostra também o dia de hoje quando for fim de semana com roteiro.
     $('quem').textContent = dados.name ?? '';
     preencherFiltros(); saudar(); desenhar();
@@ -161,11 +162,11 @@ async function enviar(i, tipo, motivo) {
   ocupado = true;
   marcar($('msg'), 'Registrando…');
   try {
-    await relatarCampo(client, CAMPAIGN_CODE, { workOrderId: i.work_order_id, osId: i.os_id, tipo, motivo });
+    const r = await relatarCampo(client, CAMPAIGN_CODE, { workOrderId: i.work_order_id, osId: i.os_id, tipo, motivo });
     ocupado = false; await carregar();
     // V55.50: o que o colaborador marca já vale (sem conferência).
     marcar($('msg'), tipo === 'executada' ? `OS ${i.req ?? i.os_id} concluída às ${hora(Date.now())}.`
-      : `OS ${i.req ?? i.os_id} registrada como não executada às ${hora(Date.now())}. Ela volta para a programação.`);
+      : `OS ${i.req ?? i.os_id}: não executada às ${hora(Date.now())}. Ela voltou para o Banco de OS com o motivo, para ser reprogramada${r?.ot_cancelada ? ' (a OT ficou vazia e foi cancelada)' : ''}.`);
   } catch (e) { ocupado = false; marcar($('msg'), e.message, true); }
 }
 
@@ -201,6 +202,7 @@ function fechar(texto = '') {
 for (const id of ['fEquipe', 'fOficina']) $(id).addEventListener('change', () => { localStorage.setItem('sgm-campo-' + id, $(id).value); if (dados) desenhar(); });
 $('abaHoje').addEventListener('click', () => { diaSel = null; trocarModo('hoje'); });
 $('abaSemana').addEventListener('click', () => trocarModo('semana'));
+$('abaTodas').addEventListener('click', () => trocarModo('todas'));
 $('atualizar').addEventListener('click', () => void carregar());
 document.addEventListener('visibilitychange', () => { if (!document.hidden && dados) void carregar(); });
 

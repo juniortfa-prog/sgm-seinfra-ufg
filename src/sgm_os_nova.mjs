@@ -79,6 +79,19 @@ export async function cadastrarOS(client, campaignId, os) {
   return data;
 }
 
+// V55.104 — destino da OS nova: OT aberta do mesmo prédio/oficina/equipe, ou Banco de OS com "OS nova".
+export async function listarOtsParaOSNova(client, campaignId, osId) {
+  const { data, error } = await client.rpc('sgm_os_nova_ots', { p_campaign_id: campaignId, p_os_id: osId });
+  if (error) throw Error(mensagem(error));
+  return Array.isArray(data) ? data : [];
+}
+export async function destinoOSNova(client, campaignId, osId, workOrderId, planejarPara) {
+  const { data, error } = await client.rpc('sgm_os_nova_destino', { p_campaign_id: campaignId, p_os_id: osId,
+    p_work_order_id: workOrderId || null, p_planejar_para: planejarPara || null });
+  if (error) throw Error(mensagem(error));
+  return data;
+}
+
 // V55.40 — prédios novos (Áreas de manutenção) que podem receber OS.
 export async function listarEdificacoesNovas(client) {
   const { data, error } = await client.rpc('sgm_edificacoes_novas_os');

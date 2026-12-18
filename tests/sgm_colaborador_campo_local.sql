@@ -75,7 +75,7 @@ BEGIN
   r := public.sgm_campo_listar(code,hoje,hoje+6);
   IF jsonb_array_length(r->'items') <> 3 OR r->'items'->0->>'req' <> 'F1/2026' OR r->>'name' <> 'João Encanador'
      OR jsonb_array_length(r->'scopes') <> 1 THEN RAISE EXCEPTION 'Lista campo: %', r; END IF;
-  BEGIN PERFORM public.sgm_campo_listar(code,hoje,hoje+20); RAISE EXCEPTION 'Aceitou período longo';
+  BEGIN PERFORM public.sgm_campo_listar(code,hoje,hoje+70); RAISE EXCEPTION 'Aceitou período longo';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
 
   -- Relatos (V55.50): o que o colaborador marca vale na hora, sem conferência.
@@ -90,8 +90,8 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL; END;
   -- V55.96: o colaborador também pode concluir OT inteiras (testado em sgm_finalizar_ot_livre_local.sql).
   r := public.sgm_campo_listar(code,hoje,hoje);
-  IF jsonb_array_length(r->'items') <> 2 THEN RAISE EXCEPTION 'Após baixa direta: %', r; END IF;
-  IF (SELECT e->>'os_state' FROM jsonb_array_elements(r->'items') e WHERE e->>'os_id'='F2') <> 'nao_executada' THEN RAISE EXCEPTION 'F2 não impedida'; END IF;
+  -- V55.104: "Não consegui" tira a OS da OT; ela some da lista de campo e volta ao Banco de OS.
+  IF jsonb_array_length(r->'items') <> 1 OR r->'items'->0->>'os_id' <> 'F3' THEN RAISE EXCEPTION 'Após baixa direta: %', r; END IF;
 
   -- Fila de conferência fica vazia.
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.enc'))::text,true);
@@ -102,7 +102,7 @@ BEGIN
   BEGIN PERFORM public.sgm_concluir_ots(c, ARRAY[ot], hoje+1, null, null); RAISE EXCEPTION 'Data futura aceita';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
   r := public.sgm_concluir_ots(c, ARRAY[ot, ot2], hoje, 'Secretaria Teste', null);
-  IF (r->>'ots')::int <> 2 OR (r->>'os')::int <> 3 OR (r->>'puladas')::int <> 0 THEN RAISE EXCEPTION 'Lote de OT: %', r; END IF;
+  IF (r->>'ots')::int <> 2 OR (r->>'os')::int <> 2 OR (r->>'puladas')::int <> 0 THEN RAISE EXCEPTION 'Lote de OT: %', r; END IF;
   r := public.sgm_concluir_ots(c, ARRAY[ot], hoje, null, null);
   IF (r->>'ots')::int <> 0 OR (r->>'puladas')::int <> 1 THEN RAISE EXCEPTION 'OT concluída duas vezes: %', r; END IF;
 END $checks$;
@@ -121,6 +121,12 @@ BEGIN
   IF (SELECT state FROM public.sgm_work_orders WHERE campaign_id=c AND id=current_setting('qa.ot2')::uuid) <> 'concluida' THEN RAISE EXCEPTION 'V55.96: OT de outra equipe não concluída pela secretaria'; END IF;
   IF (SELECT closed_by FROM public.sgm_order_progress WHERE campaign_id=c AND os_id='F3') <> current_setting('qa.sec')::uuid THEN RAISE EXCEPTION 'Lote não está no nome da secretaria'; END IF;
   IF (SELECT count(*) FROM public.sgm_operational_events WHERE campaign_id=c AND action='relato_campo') <> 2 THEN RAISE EXCEPTION 'Auditoria relato'; END IF;
+  -- V55.104: F2 fora da OT, com observação no Banco de OS e o apontamento preservado.
+  IF EXISTS (SELECT 1 FROM public.sgm_work_order_orders WHERE campaign_id=c AND os_id='F2') THEN RAISE EXCEPTION 'F2 continua na OT'; END IF;
+  IF (SELECT origem FROM public.sgm_os_observacoes WHERE campaign_id=c AND os_id='F2') <> 'nao_consegui'
+     OR (SELECT observacao FROM public.sgm_os_observacoes WHERE campaign_id=c AND os_id='F2') NOT LIKE 'Não consegui: Banheiro trancado%' THEN RAISE EXCEPTION 'Observação de F2'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.sgm_execution_entries WHERE campaign_id=c AND os_id='F2' AND outcome='nao_executada') THEN RAISE EXCEPTION 'Apontamento de F2 perdido'; END IF;
+  IF (SELECT count(*) FROM public.sgm_operational_events WHERE campaign_id=c AND action='desvincular_os' AND entity_key='F2') <> 1 THEN RAISE EXCEPTION 'Auditoria da devolução'; END IF;
   IF has_table_privilege('authenticated','public.sgm_field_reports','SELECT')
      OR has_function_privilege('anon','public.sgm_campo_listar(text,date,date)','EXECUTE') THEN RAISE EXCEPTION 'Exposição indevida'; END IF;
   RAISE NOTICE 'sgm_colaborador_campo_local: todas as verificações passaram';

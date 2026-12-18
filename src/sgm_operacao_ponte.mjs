@@ -762,7 +762,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
 
   function menuRondas() {
     const menu = document.querySelector('.nav-secondary');
-    if (!menu || !/Execução/.test(menu.getAttribute('aria-label') || '') || menu.querySelector('[data-sgmr-pagina]')) return;
+    if (!menu || !/Execução|Finalização/.test(menu.getAttribute('aria-label') || '') || menu.querySelector('[data-sgmr-pagina]')) return;
     const novas = (rnd.dados?.solicitacoes || []).filter(s => s.situacao === 'nova').length;
     for (const [id, rotulo] of [['solicitacoes', `Solicitações da ronda${novas ? ` (${novas})` : ''}`], ['painel', 'Rondas por área']]) {
       const b = document.createElement('button');
@@ -858,7 +858,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const opc = (lista, atual, rot) => `<option value="">${rot}</option>` + [...new Set(lista)].sort().map(v => `<option value="${h(v)}" ${v === atual ? 'selected' : ''}>${h(v.length === 10 && v[4] === '-' ? dataBrCurta(v) : v)}</option>`).join('');
     const nSel = cot.sel.size, nOs = todas.filter(x => cot.sel.has(x.id)).reduce((n, x) => n + x.abertas, 0);
     const data = cot.data || hoje();
-    let html = `<div id="sgmConcluir"><div class="sgma-head"><div><span class="sectionlabel">EXECUÇÃO</span><h2>Finalizar OT <button type="button" class="sgma-ajuda" data-sgmc-ajuda aria-expanded="${cot.ajuda}" aria-label="O que é esta página">?</button></h2></div></div>` +
+    let html = `<div id="sgmConcluir"><div class="sgma-head"><div><span class="sectionlabel">FINALIZAÇÃO</span><h2>Finalizar OT <button type="button" class="sgma-ajuda" data-sgmc-ajuda aria-expanded="${cot.ajuda}" aria-label="O que é esta página">?</button></h2></div></div>` +
       `<p class="sgma-ajuda-texto" ${cot.ajuda ? '' : 'hidden style="display:none"'}>Marque as OT cujo serviço já foi feito e clique em Concluir. Todas as OS ainda abertas dessas OT ficam concluídas (baixa) na data escolhida, no seu nome. A OT concluída sai do Kanban. Qualquer OT aberta pode ser concluída, mesmo antes do dia programado ou sem roteiro aprovado. A data da conclusão pode ser hoje ou até 60 dias atrás.</p>` +
       `<p id="sgmcMsg" class="sgma-msg" role="status" data-erro="${cot.erro}">${h(cot.msg)}</p>` +
       `<div class="sgma-kpis"><button type="button" class="sgma-kpi" disabled><span>TODAS AS OT</span><b>${todas.length}</b></button>` +
@@ -933,7 +933,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   }
   function menuConcluir() {
     const menu = document.querySelector('.nav-secondary');
-    if (!menu || !/Execução/.test(menu.getAttribute('aria-label') || '') || menu.querySelector('[data-sgmc-pagina]')) return;
+    if (!menu || !/Execução|Finalização/.test(menu.getAttribute('aria-label') || '') || menu.querySelector('[data-sgmc-pagina]')) return;
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.sgmcPagina = '1'; b.textContent = 'Finalizar OT';
     if (cot.pagina) { b.className = 'active'; b.setAttribute('aria-current', 'page'); menu.querySelectorAll('[data-tab],[data-sgmr-pagina]').forEach(x => { x.classList.remove('active'); x.removeAttribute('aria-current'); }); }
@@ -955,7 +955,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const titulo=faixa.querySelector('.executive-strip-heading h2');
       if(titulo)titulo.textContent='Finalizar OT';
       const eyebrow=faixa.querySelector('.eyebrow-dark');
-      if(eyebrow)eyebrow.textContent='SEINFRA · EXECUÇÃO DA MANUTENÇÃO';
+      if(eyebrow)eyebrow.textContent='SEINFRA · FINALIZAÇÃO DA MANUTENÇÃO';
     }
   }
   try {
@@ -1342,10 +1342,19 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const vinculadas=new Map(),comRoteiroFuturo=new Set();
     const ocupacao=new Map();
     const key=(dia,team,office)=>[dia,team,office].join('|');
-    const contar=(dia,team,office)=>{const k=key(dia,team,office);ocupacao.set(k,(ocupacao.get(k)||0)+1)};
-    const disponivel=(dia,team,office)=>{
+    // V55.104: refrigeração conta horas por frente (corretiva 4 h, preventiva 2 h; jornada de 8 h);
+    // as demais oficinas continuam com uma OT por frente/dia.
+    const JORNADA_REFRIG=8;
+    const ehRefrig=office=>canonical(office)===canonical('Refrigeração');
+    const horasDaOT=osIds=>(osIds||[]).reduce((t,id)=>{const r=indexRows.get(id);const hh=typeof window.sgmHorasRefrig==='function'?window.sgmHorasRefrig(r):null;return t+(hh||4)},0);
+    const peso=(office,osIds)=>ehRefrig(office)?Math.max(2,horasDaOT(osIds)):1;
+    const contar=(dia,team,office,p=1)=>{const k=key(dia,team,office);ocupacao.set(k,(ocupacao.get(k)||0)+p)};
+    const disponivel=(dia,team,office,p=1)=>{
       const frentes=Math.max(0,Math.min(20,Number(cap(team,office)?.fronts)||0));
-      return frentes>0 && (ocupacao.get(key(dia,team,office))||0)<frentes;
+      const usado=ocupacao.get(key(dia,team,office))||0;
+      if(frentes<=0)return false;
+      if(ehRefrig(office))return usado===0||usado+p<=frentes*JORNADA_REFRIG;
+      return usado<frentes;
     };
     for(const ot of Object.values(sdiRecords))
       if(itens.get(ot.id)?.state!=='cancelada')
@@ -1353,7 +1362,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     for(const rota of v42State.routes||[]) {
       for(const item of rota.items||[]) {
         if(rota.date>=hojeISO)comRoteiroFuturo.add(item.otId);
-        if(elegiveis.includes(rota.date))contar(rota.date,rota.team,rota.office);
+        if(elegiveis.includes(rota.date))contar(rota.date,rota.team,rota.office,peso(rota.office,sdiRecords[item.otId]?.rows));
       }
     }
     const resolvida=id=>encerradas.has(id)||estados.get(id)?.os_state==='concluida';
@@ -1378,7 +1387,16 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         if(vinculadas.has(os.id))continue;
         novas.push(os.id);
       }
-      for(let i=0;i<novas.length;i+=100)
+      if(ehRefrig(job.office)){
+        // V55.104: na refrigeração cada OT é o dia de uma frente (técnico + auxiliar): até 8 h de serviço.
+        let lote=[],horas=0;
+        for(const id of novas){
+          const hh=(typeof window.sgmHorasRefrig==='function'?window.sgmHorasRefrig(indexRows.get(id)):null)||4;
+          if(lote.length&&horas+hh>JORNADA_REFRIG){propostasNovas.push({tipo:'nova',preferencia:dia,team:job.team,office:job.office,building:job.building,osIds:lote});lote=[];horas=0;}
+          lote.push(id);horas+=hh;
+        }
+        if(lote.length)propostasNovas.push({tipo:'nova',preferencia:dia,team:job.team,office:job.office,building:job.building,osIds:lote});
+      } else for(let i=0;i<novas.length;i+=100)
         propostasNovas.push({tipo:'nova',preferencia:dia,team:job.team,office:job.office,building:job.building,osIds:novas.slice(i,i+100)});
     }
     // Inclui também as OT que o cálculo legado não selecionou: é o saldo pendente.
@@ -1403,8 +1421,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       // precisar de reprogramação manual após vistoria.
       const datas=[...elegiveis.filter(d=>d>=p.preferencia),...elegiveis.filter(d=>d<p.preferencia)];
       for(const dia of datas){
-        if(!disponivel(dia,p.team,p.office))continue;
-        contar(dia,p.team,p.office);
+        const carga=peso(p.office,p.osIds);
+        if(!disponivel(dia,p.team,p.office,carga))continue;
+        contar(dia,p.team,p.office,carga);
         resultado.push({...p,dia});
         return true;
       }
@@ -1761,15 +1780,16 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         item?.review==='aprovado'&&!semAprov ? 'Roteiro aprovado: reabra para ajustar a data' :
         !podeMover() ? 'Seu perfil não permite movimentar OT' : 'OT indisponível para movimentação';
       const barra = card.querySelector('.v545-card-actions');
-      if (desfazivel(card.dataset.v545Card) && barra && !barra.querySelector('[data-sgm-desfazer-ot]')) {
+      if (desfazivel(card.dataset.v545Card) && barra && !card.querySelector('[data-sgm-desfazer-ot]')) {
         const x = document.createElement('button'); x.type = 'button'; x.className = 'secondary';
         x.dataset.sgmDesfazerOt = card.dataset.v545Card; x.textContent = '✕ Desfazer OT'; barra.append(x);
       }
-      if (!semAprov && item && item.review === 'aprovado' && podeCriarRoteiro() && barra && !barra.querySelector('[data-sgm-reabrir-abrir]')) {
+      if (!semAprov && item && item.review === 'aprovado' && podeCriarRoteiro() && barra && !card.querySelector('[data-sgm-reabrir-abrir]')) {
         const r = document.createElement('button'); r.type = 'button'; r.className = 'secondary';
         r.dataset.sgmReabrirAbrir = item.routeId; r.textContent = '↺ Reabrir roteiro para ajuste'; barra.append(r);
       }
     }
+    try { simplificarCartoesKanban(); } catch {}
   }
 
   function diaUtil(dia) {
@@ -1783,7 +1803,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (!item || (!semAprov && item.review === 'aprovado')) return null;
     const doDia = rotasVisiveis.find(r => r.date === dia && r.team === item.team && canonical(r.office) === canonical(item.office));
     if (doDia) {
-      if (doDia.id === item.routeId || doDia.review === 'Aprovado') return null;
+      // V55.104: sem etapa de aprovação todo roteiro aparece como "Aprovado"; isso não pode impedir
+      // levar a OT para um dia que já tem roteiro da mesma equipe/oficina (era o "Kanban não arrasta").
+      if (doDia.id === item.routeId || (!semAprov && doDia.review === 'Aprovado')) return null;
       return { dia };
     }
     if (!podeCriarRoteiro()) return null;
@@ -2177,9 +2199,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       html += '<p>Esta OS já foi concluída pela OT.</p>';
     } else if (typeof tab !== 'undefined' && tab !== 25) {
       // V55.86: encerrar só em Execução → Finalizar OS, para não haver dois caminhos.
-      html += '<p>Para encerrar esta OS, use <b>Execução → Finalizar OS</b>.</p>';
+      html += '<p>Para encerrar esta OS, use <b>Finalização → Finalizar OS</b>.</p>';
     } else if (ot && !pode) {
-      html += `<p>Esta OS está numa OT aberta (${h(ot.building || ot.title || '')}). Conclua pela página <b>Execução → Concluir OT</b> ou dentro da OT.</p>`;
+      html += `<p>Esta OS está numa OT aberta (${h(ot.building || ot.title || '')}). Conclua pela página <b>Finalização → Finalizar OT</b> ou dentro da OT.</p>`;
     } else if (pode) {
       // V55.84: OS em OT aberta também pode ser encerrada aqui; ela sai da OT (OT vazia é cancelada).
       if (ot) html += `<p class="sgm-encerrar-ot">Esta OS está na OT <b>${h(ot.building || ot.title || '')}</b>. Ao encerrar, ela <b>sai da OT</b>; se a OT ficar sem nenhuma OS, a OT é cancelada.</p>`;
@@ -3010,8 +3032,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         (!bancoFiltros.team || row.team === bancoFiltros.team) &&
         (!bancoFiltros.office || row.office === bancoFiltros.office) &&
         (!bancoFiltros.novas || (row.sgmNova === true && !item.work_order_id)) &&
-        (!bancoFiltros.situacao || (bancoFiltros.situacao==='fila' ? bancoFilaOperacional(item) : bancoFiltros.situacao==='anteriores' ? bancoPendenteAnterior({item,row}) : bancoSituacao(item) === bancoFiltros.situacao)) &&
-        (!busca || canonical([row.id,row.req,row.service,row.desc,row.building,row.unit,row.local,row.site,row.office,row.team,item.work_order_title].join(' ')).includes(busca))
+        (!bancoFiltros.situacao || (bancoFiltros.situacao==='obs_nao' ? (!item.work_order_id && item.observacao_origem==='nao_consegui') : bancoFiltros.situacao==='obs_nova' ? (!item.work_order_id && item.observacao_origem==='os_nova') : bancoFiltros.situacao==='fila' ? bancoFilaOperacional(item) : bancoFiltros.situacao==='anteriores' ? bancoPendenteAnterior({item,row}) : bancoSituacao(item) === bancoFiltros.situacao)) &&
+        (!busca || canonical([row.id,row.req,row.service,row.desc,row.building,row.unit,row.local,row.site,row.office,row.team,item.work_order_title,item.observacao].join(' ')).includes(busca))
       );
   }
   function bancoGrupo(row) {
@@ -3098,7 +3120,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         <td><input type="checkbox" data-sgmb-select="${h(item.os_id)}" ${linked?'disabled':''} ${bancoSelecao.has(item.os_id)?'checked':''} aria-label="Selecionar OS ${h(row.req || item.os_id)}"></td>
         <td><b>${h(row.req || item.os_id)}</b>${row.sgmNova === true && !linked ? '<span class="sgmb-selo nova">NOVA</span>' : ''}<small>${h(item.os_id)}</small></td>
         <td>${h(local)}<small>${h(row.site || '')} · ${h(row.team || 'Equipe a definir')}</small></td>
-        <td><b>${h(row.service || 'Serviço não classificado')}</b><small>${h(row.office || 'Oficina não identificada')}</small></td>
+        <td><b>${h(row.service || 'Serviço não classificado')}</b><small>${h(row.office || 'Oficina não identificada')}</small>${!linked && item.observacao ? `<span class="sgmb-obs sgmb-obs--${item.observacao_origem === 'nao_consegui' ? 'nao' : 'nova'}" title="${h(item.observacao)}">${h(item.observacao)}</span>` : ''}</td>
         <td>${bancoEmAtraso(item)?`<span class="sgmb-selo atrasada">${bancoDiasAtraso(item)} dias de atraso</span>`:(dataProgramada?`<span class="sgmb-selo livre">${h(dt(dataProgramada))}</span>`:'<small>Sem data</small>')}
           ${dataProgramada?`<small>Programada: ${h(dt(dataProgramada))}</small>`:''}
           ${agendaAnterior}
@@ -3107,6 +3129,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       </tr>`;
     };
     return `<style>
+      #content .sgmb-obs{display:block;margin-top:5px;padding:4px 8px;border-radius:6px;font-size:12px;line-height:1.35;max-width:360px}
+      #content .sgmb-obs--nao{background:#fdf0dd;color:#7a4306;border:1px solid #f1d4a8}
+      #content .sgmb-obs--nova{background:#e3f0fa;color:#0b4f80;border:1px solid #bcd9ef}
       #content .sgmb-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:0 0 14px}
       #content .sgmb-head h2{margin:2px 0 4px;font-size:25px;color:#163b56}
       #content .sgmb-head p{margin:0;color:#60788c;font-size:13px;max-width:820px}
@@ -3165,7 +3190,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <label>Prédio / edificação<select data-sgmb-filter="building">${bancoOptions(buildings,bancoFiltros.building,'prédios')}</select></label>
       <label>Equipe<select data-sgmb-filter="team">${bancoOptions(teams,bancoFiltros.team,'equipes')}</select></label>
       <label>Oficina<select data-sgmb-filter="office">${bancoOptions(offices,bancoFiltros.office,'oficinas')}</select></label>
-      <label>Situação<select data-sgmb-filter="situacao"><option value="fila" ${bancoFiltros.situacao==='fila'?'selected':''}>Fila operacional (sem OT + atrasadas)</option><option value="" ${!bancoFiltros.situacao?'selected':''}>Todas as situações</option><option value="atrasadas" ${bancoFiltros.situacao==='atrasadas'?'selected':''}>Atendimento vencido</option><option value="anteriores" ${bancoFiltros.situacao==='anteriores'?'selected':''}>Programadas em semanas anteriores, não concluídas</option><option value="sem_ot" ${bancoFiltros.situacao==='sem_ot'?'selected':''}>Sem OT vinculada</option><option value="programadas" ${bancoFiltros.situacao==='programadas'?'selected':''}>Programadas, ainda abertas</option><option value="sem_data" ${bancoFiltros.situacao==='sem_data'?'selected':''}>OT sem data de execução</option></select></label>
+      <label>Situação<select data-sgmb-filter="situacao"><option value="fila" ${bancoFiltros.situacao==='fila'?'selected':''}>Fila operacional (sem OT + atrasadas)</option><option value="" ${!bancoFiltros.situacao?'selected':''}>Todas as situações</option><option value="atrasadas" ${bancoFiltros.situacao==='atrasadas'?'selected':''}>Atendimento vencido</option><option value="anteriores" ${bancoFiltros.situacao==='anteriores'?'selected':''}>Programadas em semanas anteriores, não concluídas</option><option value="sem_ot" ${bancoFiltros.situacao==='sem_ot'?'selected':''}>Sem OT vinculada</option><option value="programadas" ${bancoFiltros.situacao==='programadas'?'selected':''}>Programadas, ainda abertas</option><option value="sem_data" ${bancoFiltros.situacao==='sem_data'?'selected':''}>OT sem data de execução</option><option value="obs_nao" ${bancoFiltros.situacao==='obs_nao'?'selected':''}>Voltaram do campo (Não consegui)</option><option value="obs_nova" ${bancoFiltros.situacao==='obs_nova'?'selected':''}>OS novas aguardando OT</option></select></label>
       <label>Pesquisar OS / serviço<input type="search" data-sgmb-filter="q" value="${h(bancoFiltros.q)}" placeholder="Número da OS, serviço ou descrição"></label>
       <button class="secondary" type="button" data-sgmb-clear>Limpar filtros${bancoFiltros.novas?' (NOVAS ativo)':''}</button>
     </div>
@@ -3675,7 +3700,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const topo=faixa.querySelector('.executive-strip-heading h2');
       if(topo)topo.textContent=selecionada===25?'Finalizar OS':'Finalizadas OS/OT';
       const eyebrow=faixa.querySelector('.eyebrow-dark');
-      if(eyebrow)eyebrow.textContent='SEINFRA · EXECUÇÃO DA MANUTENÇÃO';
+      if(eyebrow)eyebrow.textContent='SEINFRA · FINALIZAÇÃO DA MANUTENÇÃO';
     }
     const content=document.getElementById('content');
     if(content) content.innerHTML=selecionada===25?exFinalizarOSView():exFinalizadasView();
@@ -4088,13 +4113,13 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         'O colaborador entra em /campo/ e vê as OS da sua equipe e oficina, por dia ou pela semana.',
         '<b>Executei</b> conclui a OS na hora, no nome dele. <b>Não consegui</b> pede o motivo e a OS volta para ser programada.',
         'No topo aparece o total de OS concluídas pela manutenção, as da semana e as da sua equipe e oficina, para acompanhar o avanço.'],fig('campo','Aplicativo de campo com o total de concluídas',true))}
-      ${cap(4,'Finalizar OT','Execução → Finalizar OT',[
+      ${cap(4,'Finalizar OT','Finalização → Finalizar OT',[
         'Qualquer OT aberta pode ser concluída, mesmo antes do dia programado. A data da conclusão vai de hoje até 60 dias atrás.',
         '<b>OT inteira:</b> marque a caixinha da OT e clique em Concluir selecionadas → Confirmar. Todas as OS abertas dela ficam concluídas.',
         '<b>Só algumas OS:</b> clique no <b>número da OT</b>. No pop-up, clique no número de uma OS para ver os dados, marque as que foram feitas e conclua.',
         'Com a opção <b>"As OS não marcadas voltam para o Banco de OS"</b> ligada, as OS não feitas saem da OT e voltam a ser programadas. Desligada, elas continuam na OT.',
         'Quando todas as OS que ficaram na OT estão concluídas, a OT se conclui sozinha.'],fig('ot','Pop-up da OT: marcar as OS feitas e ver os dados de uma OS'))}
-      ${cap(5,'Finalizar OS','Execução → Finalizar OS',[
+      ${cap(5,'Finalizar OS','Finalização → Finalizar OS',[
         'Pesquise pelo número, serviço ou prédio e clique no <b>número da OS</b> para abrir a ficha.',
         'Em <b>Encerrar</b>, escolha <b>feita fora da programação</b> ou <b>sem execução</b>, escreva o motivo e a data.',
         'Se a OS estiver numa OT aberta, ela sai da OT; uma OT que fica vazia e sem execução é cancelada.',
@@ -4602,6 +4627,119 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       if (typeof v53Toast === 'function') v53Toast(t); else uiAlert(t);
     }
   }, true);
+
+  // V55.104 — Kanban: cartão mais limpo. Fica nome do prédio, número da OT, equipe/oficina,
+  // quantidade de OS e frente; as ações vão para o menu "⋯" do cartão. Nada muda no arraste.
+  const kCss = document.createElement('style');
+  kCss.id = 'sgm-kanban-cartao-v55104';
+  kCss.textContent = `
+    #content .v545-card.sgm-kc{gap:4px!important;padding:10px 10px 10px 12px!important;border-radius:10px!important;box-shadow:0 1px 2px rgb(18 54 79 / .08)!important}
+    #content .v545-card.sgm-kc:hover{box-shadow:0 6px 16px -8px rgb(18 54 79 / .35)!important}
+    #content .sgm-kc .v545-card-top{display:flex;align-items:center;gap:6px;font-size:12px;color:#52677a}
+    #content .sgm-kc .v545-card-top>span:not(.sgm-kc-os){font-weight:700;letter-spacing:.2px}
+    #content .sgm-kc .sgm-kc-os{margin-left:auto;background:#eaf2f8;color:#14324d;border-radius:999px;padding:1px 8px;font-weight:800;font-size:11.5px;white-space:nowrap}
+    #content .sgm-kc>strong{font-size:14px;line-height:1.25;color:#0f2638;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    #content .sgm-kc .v545-card-sub{font-size:12px!important;color:#52677a!important}
+    #content .sgm-kc .v545-card-time{font-size:11.5px!important;font-weight:700;color:#0067ac;background:#e3f0fa;border-radius:6px;padding:1px 7px;align-self:flex-start}
+    #content .sgm-kc .v545-card-time:empty{display:none}
+    #content .sgm-kc .v545-card-status,#content .sgm-kc .v545-card-actions{display:none!important}
+    #content .sgm-kc .sgm-kmenu{position:relative;margin-left:2px}
+    #content .sgm-kc .sgm-kmenu>summary{list-style:none;cursor:pointer;width:26px;height:22px;border-radius:6px;display:grid;place-items:center;color:#52677a;font-weight:900;line-height:1}
+    #content .sgm-kc .sgm-kmenu>summary::-webkit-details-marker{display:none}
+    #content .sgm-kc .sgm-kmenu>summary:hover,#content .sgm-kc .sgm-kmenu[open]>summary{background:#eaf2f8;color:#0f2638}
+    #content .sgm-kc .v545-card-top{flex-wrap:wrap}
+    #content .sgm-kc .sgm-kmenu[open]{flex:0 0 100%;width:100%;max-width:100%;min-width:0;order:9;margin:4px 0 0;box-sizing:border-box}
+    #content .sgm-kc .sgm-kmenu[open] *{min-width:0!important;max-width:100%!important;box-sizing:border-box}
+    #content .sgm-kc .sgm-kmenu[open]>summary{width:auto;height:auto;padding:2px 6px;margin:0 0 4px auto;font-size:0;justify-content:end;display:flex}
+    #content .sgm-kc .sgm-kmenu[open]>summary::after{content:'Fechar ✕';font-size:12px;font-weight:700}
+    #content .v545-card.sgm-kc{position:relative}
+    #content .sgm-kc .sgm-kmenu-itens{background:#f6fafc;border:1px solid #d6e1ea;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}
+    #content .sgm-kc .sgm-kmenu-itens>*{box-sizing:border-box;max-width:100%;min-width:0}
+    #content .sgm-kc .sgm-kmenu-itens button{width:100%;box-sizing:border-box;justify-content:flex-start;text-align:left;padding:6px 10px!important;font-size:13px!important}
+    #content .sgm-kc .sgm-kmenu-itens .sgm-mudar-dia{display:flex;margin:0;gap:6px}
+    #content .sgm-kc .sgm-kmenu-itens .sgm-mudar-dia input{flex:1;min-width:0}
+    #content .sgm-kc .sgm-kmenu-itens .sgm-mudar-dia button{width:auto;flex:none}
+    #content .sgm-kc .sgm-kmenu-itens .sgm-mudar-dia input{font-size:12px;padding:4px}
+  `;
+  document.head.append(kCss);
+  function simplificarCartoesKanban() {
+    if (tab !== 22) return;
+    for (const card of document.querySelectorAll('#content .v545-card[data-v545-card]')) {
+      const barra = card.querySelector('.v545-card-actions');
+      const topo = card.querySelector('.v545-card-top');
+      if (!topo) continue;
+      card.classList.add('sgm-kc');
+      // Equipe · oficina · N OS pendentes → "Equipe · oficina" e o número de OS no topo.
+      const sub = card.querySelector('.v545-card-sub');
+      if (sub && !card.querySelector('.sgm-kc-os')) {
+        const m = sub.textContent.match(/·\s*(\d+)\s*OS[^·]*$/);
+        if (m) { sub.textContent = sub.textContent.replace(/\s*·\s*\d+\s*OS[^·]*$/, ''); const os = document.createElement('span'); os.className = 'sgm-kc-os'; os.textContent = m[1] + ' OS'; topo.append(os); }
+      }
+      const tempo = card.querySelector('.v545-card-time');
+      if (tempo && !tempo.dataset.sgmKc) {
+        const f = tempo.textContent.match(/Frente\s*\d+/i);
+        const h = tempo.textContent.match(/\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2}/);
+        tempo.textContent = [h && h[0], f && f[0]].filter(Boolean).join(' · ');
+        tempo.dataset.sgmKc = '1';
+      }
+      if (!barra) continue;
+      let menu = topo.querySelector('.sgm-kmenu');
+      if (!menu) {
+        menu = document.createElement('details'); menu.className = 'sgm-kmenu';
+        const sm = document.createElement('summary'); sm.textContent = '⋯'; sm.setAttribute('aria-label', 'Ações da OT'); sm.title = 'Ações da OT';
+        const caixa = document.createElement('div'); caixa.className = 'sgm-kmenu-itens';
+        menu.append(sm, caixa); topo.append(menu);
+      }
+      const caixa = menu.querySelector('.sgm-kmenu-itens');
+      for (const el of [...barra.children]) {
+        if (el.matches('button[disabled],[data-v545-edit]')) continue;
+        if (el.matches('[data-v42-openot]')) { el.textContent = 'Abrir OT'; el.className = 'secondary'; caixa.prepend(el); continue; }
+        caixa.append(el);
+      }
+    }
+  }
+  try {
+    const renderAntesKanbanSimples = render;
+    render = function (...args) { const r = renderAntesKanbanSimples.apply(this, args); try { simplificarCartoesKanban(); } catch (e) { console.error(e); } return r; };
+  } catch {}
+  document.addEventListener('dragstart', ev => { if (ev.target.closest?.('.sgm-kmenu')) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
+
+  // V55.104 — total dos filtros em destaque: "123 registros encontrados" vira um selo com o número grande.
+  // Vale para todas as telas (legado e novas): procura o texto do total e só embrulha o número e o rótulo.
+  const tCss = document.createElement('style');
+  tCss.id = 'sgm-total-filtro-v55104';
+  tCss.textContent = `
+    .sgm-total{display:inline-flex;align-items:baseline;gap:6px;padding:5px 12px 5px 10px;margin:2px 8px 2px 0;border-radius:999px;
+      background:#e6f0f9;border:1px solid #c2d8ec;color:#0b3a63;font-size:13px;font-weight:600;line-height:1.2;vertical-align:middle;white-space:nowrap}
+    .sgm-total b{font-size:20px;font-weight:800;color:#0b5394;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+    .sgm-total-resto{color:var(--muted,#5b6b7c);font-size:12.5px}
+    @media print{.sgm-total{background:none;border-color:#999}}`;
+  document.head.appendChild(tCss);
+  const RX_TOTAL = /^(\s*)(\d[\d.]*)(\s+(?:de\s+[\d.]+\s+)?(?:registros?|OS|OT|ordens(?: de serviço)?|locais|edifícios|edificações|prédios|resultados?|itens|roteiros)\s+encontrad[oa]s?)([\s\S]*)$/i;
+  function destacarTotais(raiz = document.getElementById('content') || document.body) {
+    const alvos = raiz.querySelectorAll('p,span,div,small,td,li,h3,h4,strong,em');
+    for (const n of alvos) {
+      if (n.dataset.sgmTotal || n.closest('.sgm-total,button,label,select,option,textarea,script,style')) continue;
+      const primeiro = n.firstChild;
+      const soTexto = primeiro?.nodeType === 3 && RX_TOTAL.test(primeiro.data);
+      if (!soTexto && [...n.children].some(c => !/^(B|STRONG|EM|SMALL)$/.test(c.tagName))) continue;
+      const t = soTexto ? primeiro.data : n.textContent; if (t.length > 220) continue;
+      const m = RX_TOTAL.exec(t); if (!m) continue;
+      n.dataset.sgmTotal = '1';
+      const selo = document.createElement('span'); selo.className = 'sgm-total';
+      const num = document.createElement('b'); num.textContent = m[2];
+      selo.append(num, document.createTextNode(' ' + m[3].trim()));
+      const resto = m[4].trim().replace(/^[·\-–—,]\s*/, '');
+      const partes = [selo];
+      if (resto) { const r = document.createElement('span'); r.className = 'sgm-total-resto'; r.textContent = resto + (soTexto && n.childNodes.length > 1 ? ' ' : ''); partes.push(r); }
+      if (soTexto) primeiro.replaceWith(...partes); else n.replaceChildren(...partes);
+    }
+  }
+  try {
+    let tTotal = 0;
+    new MutationObserver(() => { cancelAnimationFrame(tTotal); tTotal = requestAnimationFrame(() => { try { destacarTotais(); } catch (e) { console.error(e); } }); })
+      .observe(document.body, { childList: true, subtree: true });
+  } catch {}
 
   window.addEventListener('message', ev => {
     if (ev.source !== window.parent || ev.origin !== origemConfiavel || ev.data?.canal !== canalEsperado) return;

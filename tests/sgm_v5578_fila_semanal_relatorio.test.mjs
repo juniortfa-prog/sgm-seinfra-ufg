@@ -14,7 +14,7 @@ test('V55.78: OT com roteiro passado é elegível, mas OT com data futura fica b
  assert.match(ponte,/const otPendentes=Object\.values\(sdiRecords\)\.filter/);
  assert.match(ponte,/const priorizar=osIds=>/);
  assert.match(ponte,/cap\(team,office\)\?\.fronts/);
- assert.match(ponte,/\(ocupacao\.get\(key\(dia,team,office\)\)\|\|0\)<frentes/);
+ assert.match(ponte,/const usado=ocupacao\.get\(key\(dia,team,office\)\)\|\|0;/); // V55.104: refrigeração mede em horas; demais, 1 OT por frente
  assert.match(ponte,/otPendentes\.sort\(comparar\)\.forEach\(inserir\)/);
  assert.match(ponte,/propostasNovas\.sort\(comparar\)\.forEach\(inserir\)/);
  assert.match(host,/jaProgramadasFuturo\.has\(p\.workOrderId\)/);
