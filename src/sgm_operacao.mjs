@@ -19,7 +19,7 @@ import { montarCadastroOS } from './sgm_os_nova_ui.mjs';
 import { executarAdmin } from './sgm_admin_nuvem.mjs';
 import { executarRonda, PERFIS_RONDA_GESTAO } from './sgm_ronda_gestao.mjs';
 import { carregarBaseSgm } from './sgm_data_adapter.mjs';
-import { corrigirLocalOS, PERFIS_CORRIGIR_LOCAL } from './sgm_local_os.mjs';
+import { corrigirLocalOS, aceitarLocaisSugeridos, PERFIS_CORRIGIR_LOCAL } from './sgm_local_os.mjs';
 import { instalarOlhoSenha } from './sgm_olho_senha.mjs';
 import { montarEscolhaVerComo, registrarVerComo, MSG_SO_LEITURA, PERFIS_TELA_CAMPO, rotuloPerfil, escopoTexto } from './sgm_ver_como.mjs';
 
@@ -311,6 +311,20 @@ window.addEventListener('message', ev => {
       postar({ type: 'SGM_OP_LOCAL_RESULTADO', ok: true, osId: m.osId, proj: r.proj, mensagem: msg });
       avisar(msg);
     }).catch(e => postar({ type: 'SGM_OP_LOCAL_RESULTADO', ok: false, mensagem: limpar(e.message) }));
+  }
+  // V55.105 — aceitar em lote o local sugerido das OS da tela "Sem localização".
+  else if (m.type === 'SGM_OP_ACEITAR_LOCAIS') {
+    if (s.verComo || !PERFIS_CORRIGIR_LOCAL.includes(s.role)) { postar({ type: 'SGM_OP_LOCAIS_RESULTADO', ok: false, mensagem: s.verComo ? MSG_SO_LEITURA : 'Somente gestor ou supervisor corrigem o local da OS.' }); return; }
+    if (ocupado) { postar({ type: 'SGM_OP_LOCAIS_RESULTADO', ok: false, mensagem: 'Aguarde a operação anterior.' }); return; }
+    ocupado = true; avisar('Gravando os locais sugeridos no banco…');
+    void aceitarLocaisSugeridos(client, s.campaignId, s.territorio, m.itens, (feitas, total) => avisar(`Gravando os locais sugeridos… ${feitas} de ${total}`)).then(r => {
+      if (sessao !== s) return;
+      for (const it of r.itens) { const row = s.rows.get(it.osId); if (row) Object.assign(row, it.proj); }
+      const msg = `${r.aceitas} OS com local aceito (${r.catalogo} com prédio do catálogo).` + (r.ignoradas ? ` ${r.ignoradas} ficaram para corrigir à mão.` : '');
+      postar({ type: 'SGM_OP_LOCAIS_RESULTADO', ok: true, itens: r.itens, mensagem: msg });
+      avisar(msg);
+    }).catch(e => { const msg = limpar(e.message); postar({ type: 'SGM_OP_LOCAIS_RESULTADO', ok: false, mensagem: msg }); avisar(msg, true); })
+      .finally(() => { ocupado = false; });
   }
   else if (m.type === 'SGM_OP_MOVER_DIA') {
     void executar('Gravando a movimentação no banco…', async () => {

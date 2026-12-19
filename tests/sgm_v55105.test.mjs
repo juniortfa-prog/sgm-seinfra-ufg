@@ -47,3 +47,25 @@ test('migração V55.105: perfil, revisão, OS sem atendimento e auditoria', () 
   assert.match(mig, /SECURITY INVOKER/);
   assert.doesNotMatch(mig, /GRANT[^;]*\banon\b/);
 });
+
+test('Sem localização: aceitar em lote o local sugerido; local explícito deixa de contar como pendente', async () => {
+  const { aceitarLocaisSugeridos } = await import('../src/sgm_local_os.mjs');
+  const locais = ler('supabase/migrations/20261218140000_sgm_v55105_aceitar_locais_sugeridos.sql');
+  assert.match(ponte, /building:row\.territoryReview===true\|\|!building\|\|PLACEHOLDER_LOCAL\.test\(building\)/);
+  assert.match(ponte, /data-sgmt-aceitar/);
+  assert.match(ponte, /type:'SGM_OP_ACEITAR_LOCAIS',itens/);
+  assert.match(host, /m\.type === 'SGM_OP_ACEITAR_LOCAIS'/);
+  assert.match(host, /s\.verComo \|\| !PERFIS_CORRIGIR_LOCAL\.includes\(s\.role\)/);
+  assert.match(locais, /'aceitar_local_sugerido', v_antes, v_novo/);
+  assert.match(locais, /sem campus: fica para corrigir/);
+  assert.doesNotMatch(locais, /GRANT[^;]*\banon\b/);
+  // Divide em partes de 500 e ignora textos inválidos antes de chamar o banco.
+  const partes = [];
+  const client = { rpc: async (n, a) => { partes.push(a.p_itens.length); return { data: { aceitas: a.p_itens.length, catalogo: 0, ignoradas: 0, itens: [] }, error: null }; } };
+  const cat = { localities: [], buildings: [], blocks: [] };
+  const itens = Array.from({ length: 1201 }, (_, i) => ({ os_id: 'OS' + i, texto: 'Prédio ' + i })).concat([{ os_id: 'X', texto: '' }]);
+  const r = await aceitarLocaisSugeridos(client, C, cat, itens);
+  assert.deepEqual(partes, [500, 500, 201]);
+  assert.equal(r.aceitas, 1201);
+  await assert.rejects(aceitarLocaisSugeridos(client, C, cat, [{ os_id: 'A', texto: '' }]), /Nenhuma OS/);
+});

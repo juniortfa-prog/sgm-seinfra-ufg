@@ -4451,14 +4451,17 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // TELA "SEM LOCALIZAÇÃO" — fila de saneamento operacional, não o antigo
   // demonstrativo estático de OS arquivadas/duplicadas.
   const tri={q:'',problema:'todas',page:0,os:null,acao:'',mensagem:''};
+  // V55.105: o local mostrado na linha (prédio, unidade ou local informado) é a sugestão aceita em lote.
+  const PLACEHOLDER_LOCAL=/confirmar|indefinid|não informad|nao informad|sem local|a definir/i;
+  const triTextoLocal = row => String(row.building||row.unit||row.local||'').trim();
   const triMissing = row => {
     const site=String(row.site||'').trim();
-    const building=String(row.building||'').trim();
+    const building=triTextoLocal(row);
     const team=String(row.team||'').trim();
     const office=String(row.office||'').trim();
     return {
       site:!site||/confirmar|indefinid|não informad|nao informad/i.test(site),
-      building:row.buildingConfirmed!==true||row.territoryReview===true||!building||/confirmar|indefinid|não informad|nao informad|sem local/i.test(building),
+      building:row.territoryReview===true||!building||PLACEHOLDER_LOCAL.test(building),
       team:!team||/sem equipe|a definir|confirmar/i.test(team),
       office:!office||/a definir|não identificad|nao identificad/i.test(office),
     };
@@ -4469,6 +4472,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const criticas=[...abertas.keys()].map(id=>rows.get(id)).filter(Boolean)
       .map(row=>({row,missing:triMissing(row)}))
       .filter(x=>Object.values(x.missing).some(Boolean) && !encerradas.has(x.row.id));
+    // Sugestão aceitável: campus identificado e um nome de local na linha, só faltando conferir.
+    const sugeridas=criticas.filter(({row,missing})=>!missing.site&&row.territoryReview===true&&
+      triTextoLocal(row)&&!PLACEHOLDER_LOCAL.test(triTextoLocal(row))&&triTextoLocal(row).length<=220);
+    tri.sugeridas=sugeridas.map(({row})=>({os_id:row.id,texto:triTextoLocal(row)}));
     const numeros={all:criticas.length,site:criticas.filter(x=>x.missing.site).length,
       building:criticas.filter(x=>x.missing.building).length,
       team:criticas.filter(x=>x.missing.team).length,
@@ -4492,6 +4499,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #sgm-tri .sgmt-lead{font-size:13px;color:#536e82;margin:6px 0 14px}
       #sgm-tri .sgmt-counter{border:1px solid #dbbca4;background:#fff7ed;border-radius:12px;
         display:inline-flex;gap:14px;align-items:center;padding:12px 18px;margin:0 0 12px}
+      #sgm-tri .sgmt-sugestao{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+        margin:0 0 12px;padding:12px 16px;border:1px solid #b9d9c8;background:#eef8f2;border-radius:12px;color:#1f4d36}
+      #sgm-tri .sgmt-sugestao span{display:block;font-size:12.5px;color:#41654f;margin-top:3px}
       #sgm-tri .sgmt-counter strong{font-size:32px;line-height:1;color:#ac531d}
       #sgm-tri .sgmt-counter span{font-weight:700;color:#674d3a}
       #sgm-tri .sgmt-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;
@@ -4517,6 +4527,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <div class="sgmt-head"><h2>Regularizar OS pendentes</h2></div>
       <p class="sgmt-lead">Somente OS abertas com campus, prédio, equipe ou oficina sem definição. Corrija os dados para liberar o planejamento e a geração de OT.</p>
       <div class="sgmt-counter"><strong>${numeros.all}</strong><span>OS aguardando regularização</span></div>
+      ${sugeridas.length&&['Gestor','Supervisor'].includes(papelRotulo)?`<div class="sgmt-sugestao"><div><b>${sugeridas.length} OS já têm campus e local sugeridos.</b>
+        <span>Aceitar grava o local mostrado em cada linha (fica registrado e pode ser corrigido depois). Ficam na lista só as OS sem localidade.</span></div>
+        <button type="button" class="action" data-sgmt-aceitar ${pendente?'disabled':''}>Aceitar locais sugeridos · ${sugeridas.length} OS</button></div>`:''}
       <div class="sgmt-filters">
         <label>Pesquisar OS / local / serviço<input type="search" data-sgmt-search
           placeholder="Nº OS, prédio, descrição..." value="${h(tri.q)}"></label>
@@ -4592,9 +4605,20 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   },true);
   document.addEventListener('click',async ev=>{
     if(tab!==6)return;
-    const b=ev.target.closest?.('[data-sgmt-page],[data-sgmt-close],[data-sgmt-cancel],[data-sgmt-confirm]');
+    const b=ev.target.closest?.('[data-sgmt-page],[data-sgmt-close],[data-sgmt-cancel],[data-sgmt-confirm],[data-sgmt-aceitar]');
     if(!b)return;
     ev.preventDefault();ev.stopImmediatePropagation();
+    if(b.hasAttribute('data-sgmt-aceitar')){
+      if(pendente||!['Gestor','Supervisor'].includes(papelRotulo))return;
+      const itens=(tri.sugeridas||[]).slice(0,3000);
+      if(!itens.length)return;
+      const ok=await uiConfirm('Aceitar o local sugerido de '+itens.length+' OS?\n\nCada OS fica com o campus já identificado e o local mostrado na linha. '+
+        'Se o nome bater com um prédio do catálogo, ele fica como edifício identificado. Tudo fica registrado na auditoria e pode ser corrigido depois em "Corrigir local".');
+      if(!ok)return;
+      pendente=true;tri.mensagem='Gravando os locais no PostgreSQL…';render();
+      enviar({type:'SGM_OP_ACEITAR_LOCAIS',itens});
+      return;
+    }
     if(b.hasAttribute('data-sgmt-page')){tri.page=Math.max(0,tri.page+Number(b.dataset.sgmtPage));render();return;}
     if(b.hasAttribute('data-sgmt-cancel')){tri.os=null;render();return;}
     if(b.hasAttribute('data-sgmt-close')){
@@ -4860,6 +4884,15 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       return;
     }
     if (m.type === 'SGM_OP_LOCAL_RESULTADO') { receberLocal(m); return; }
+    if (m.type === 'SGM_OP_LOCAIS_RESULTADO') {
+      pendente = false;
+      const porId = new Map((D.rows || []).map(r => [r.id, r]));
+      for (const it of Array.isArray(m.itens) ? m.itens : []) { const row = porId.get(it?.osId); if (row && it.proj && typeof it.proj === 'object') Object.assign(row, it.proj); }
+      tri.mensagem = String(m.mensagem || ''); tri.page = 0;
+      try { render(); } catch {}
+      if (typeof v53Toast === 'function') v53Toast(tri.mensagem, m.ok ? { type: 'success' } : {});
+      return;
+    }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'lote') {
       lotePendente = null;
       if (m.ok || m.conflito) ultimoLote = null;
