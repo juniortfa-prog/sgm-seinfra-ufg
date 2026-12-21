@@ -69,3 +69,11 @@ test('Sem localização: aceitar em lote o local sugerido; local explícito deix
   assert.equal(r.aceitas, 1201);
   await assert.rejects(aceitarLocaisSugeridos(client, C, cat, [{ os_id: 'A', texto: '' }]), /Nenhuma OS/);
 });
+
+test('V55.106: equipe pela localidade do catálogo; "campus a definir" conta como campus não identificado', () => {
+  const m = ler('supabase/migrations/20261221150000_sgm_v55106_equipe_localidade.sql');
+  assert.match(ponte, /nao informad\|a definir\/i\.test\(site\)/);
+  assert.match(m, /nullif\(v_loc ->> 'team', ''\)/);
+  assert.match(m, /'%tome pinto%'/);
+  assert.match(m, /'atribuir_equipe_localidade', v_os\.reconciled_location, v_novo, v_actor/);
+});
