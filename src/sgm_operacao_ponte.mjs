@@ -1378,6 +1378,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const propostasNovas=[],otVistas=new Set(),osVistas=new Set();
     const jobs=planoOriginal().all||[];
     for(const job of jobs) {
+      if(ehRefrig(job.office))continue; // V55.105: refrigeração usa a fila completa abaixo
       const dia=isoDay(calendarDate(job.start));
       if(!elegiveis.includes(dia))continue;
       const novas=[];
@@ -1399,6 +1400,36 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       } else for(let i=0;i<novas.length;i+=100)
         propostasNovas.push({tipo:'nova',preferencia:dia,team:job.team,office:job.office,building:job.building,osIds:novas.slice(i,i+100)});
     }
+    // V55.105 — Refrigeração: todas as OS abertas sem OT (inclusive as atrasadas e as preventivas),
+    // na ordem 1º Centros de Aulas/CEU, 2º emergências, 3º GUT. Cada OT = o dia de uma frente (até 8 h).
+    // O preenchimento por dia (7 frentes × 8 h por equipe) é feito em inserir(), pela capacidade.
+    try {
+      const filaRefrig=(D.rows||[]).filter(row=>isRefrigOperational(row)&&row.date>=cut()&&canSchedule(row)&&!isClosed(row)&&
+        !resolvida(row.id)&&!vinculadas.has(row.id)&&!osVistas.has(row.id));
+      const tierDe=row=>{try{return v543Tier(row)}catch{return 3}};
+      const porGrupo=new Map();
+      for(const row of filaRefrig){
+        const team=refrigTeam(row);if(!['Equipe 1','Equipe 2'].includes(team))continue;
+        const building=refrigPlace(row)||row.building||'Local a conferir';
+        const k=team+'|'+row.site+'|'+building;
+        if(!porGrupo.has(k))porGrupo.set(k,{team,building,rows:[]});
+        porGrupo.get(k).rows.push(row);osVistas.add(row.id);
+      }
+      const ordemRow=(a,b)=>tierDe(a)-tierDe(b)||(Number(b.gut)||0)-(Number(a.gut)||0)||String(a.date).localeCompare(String(b.date));
+      const grupos=[...porGrupo.values()].map(g=>({...g,rows:g.rows.sort(ordemRow)}))
+        .sort((a,b)=>ordemRow(a.rows[0],b.rows[0])||b.rows.length-a.rows.length);
+      let ordem=0;
+      for(const g of grupos){
+        let lote=[],horas=0;
+        const fechar=()=>{if(lote.length)propostasNovas.push({tipo:'nova',ordem:ordem++,preferencia:elegiveis[0],team:g.team,office:'Refrigeração',building:g.building,osIds:lote});lote=[];horas=0;};
+        for(const row of g.rows){
+          const hh=(typeof window.sgmHorasRefrig==='function'?window.sgmHorasRefrig(row):null)||4;
+          if(lote.length&&horas+hh>JORNADA_REFRIG)fechar();
+          lote.push(row.id);horas+=hh;
+        }
+        fechar();
+      }
+    } catch(e) { console.warn('V55.105 fila da refrigeração', e); }
     // Inclui também as OT que o cálculo legado não selecionou: é o saldo pendente.
     const otPendentes=Object.values(sdiRecords).filter(ot=>{
       const info=itens.get(ot.id);
@@ -1411,6 +1442,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       return {tipo:'existente',otId:ot.id,team:info.team,office:info.office,building:ot.building,osIds:ot.rows||[],preferencia:elegiveis[0]};
     });
     const comparar=(a,b)=>{
+      if(a.ordem!=null&&b.ordem!=null)return a.ordem-b.ordem;
       const pa=priorizar(a.osIds),pb=priorizar(b.osIds);
       return pa.rank-pb.rank||pb.gut-pa.gut||String(a.preferencia).localeCompare(String(b.preferencia));
     };
@@ -4419,14 +4451,17 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // TELA "SEM LOCALIZAÇÃO" — fila de saneamento operacional, não o antigo
   // demonstrativo estático de OS arquivadas/duplicadas.
   const tri={q:'',problema:'todas',page:0,os:null,acao:'',mensagem:''};
+  // V55.105: o local mostrado na linha (prédio, unidade ou local informado) é a sugestão aceita em lote.
+  const PLACEHOLDER_LOCAL=/confirmar|indefinid|não informad|nao informad|sem local|a definir/i;
+  const triTextoLocal = row => String(row.building||row.unit||row.local||'').trim();
   const triMissing = row => {
     const site=String(row.site||'').trim();
-    const building=String(row.building||'').trim();
+    const building=triTextoLocal(row);
     const team=String(row.team||'').trim();
     const office=String(row.office||'').trim();
     return {
       site:!site||/confirmar|indefinid|não informad|nao informad/i.test(site),
-      building:row.buildingConfirmed!==true||row.territoryReview===true||!building||/confirmar|indefinid|não informad|nao informad|sem local/i.test(building),
+      building:row.territoryReview===true||!building||PLACEHOLDER_LOCAL.test(building),
       team:!team||/sem equipe|a definir|confirmar/i.test(team),
       office:!office||/a definir|não identificad|nao identificad/i.test(office),
     };
@@ -4437,6 +4472,10 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const criticas=[...abertas.keys()].map(id=>rows.get(id)).filter(Boolean)
       .map(row=>({row,missing:triMissing(row)}))
       .filter(x=>Object.values(x.missing).some(Boolean) && !encerradas.has(x.row.id));
+    // Sugestão aceitável: campus identificado e um nome de local na linha, só faltando conferir.
+    const sugeridas=criticas.filter(({row,missing})=>!missing.site&&row.territoryReview===true&&
+      triTextoLocal(row)&&!PLACEHOLDER_LOCAL.test(triTextoLocal(row))&&triTextoLocal(row).length<=220);
+    tri.sugeridas=sugeridas.map(({row})=>({os_id:row.id,texto:triTextoLocal(row)}));
     const numeros={all:criticas.length,site:criticas.filter(x=>x.missing.site).length,
       building:criticas.filter(x=>x.missing.building).length,
       team:criticas.filter(x=>x.missing.team).length,
@@ -4460,6 +4499,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       #sgm-tri .sgmt-lead{font-size:13px;color:#536e82;margin:6px 0 14px}
       #sgm-tri .sgmt-counter{border:1px solid #dbbca4;background:#fff7ed;border-radius:12px;
         display:inline-flex;gap:14px;align-items:center;padding:12px 18px;margin:0 0 12px}
+      #sgm-tri .sgmt-sugestao{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+        margin:0 0 12px;padding:12px 16px;border:1px solid #b9d9c8;background:#eef8f2;border-radius:12px;color:#1f4d36}
+      #sgm-tri .sgmt-sugestao span{display:block;font-size:12.5px;color:#41654f;margin-top:3px}
       #sgm-tri .sgmt-counter strong{font-size:32px;line-height:1;color:#ac531d}
       #sgm-tri .sgmt-counter span{font-weight:700;color:#674d3a}
       #sgm-tri .sgmt-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;
@@ -4485,6 +4527,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       <div class="sgmt-head"><h2>Regularizar OS pendentes</h2></div>
       <p class="sgmt-lead">Somente OS abertas com campus, prédio, equipe ou oficina sem definição. Corrija os dados para liberar o planejamento e a geração de OT.</p>
       <div class="sgmt-counter"><strong>${numeros.all}</strong><span>OS aguardando regularização</span></div>
+      ${sugeridas.length&&['Gestor','Supervisor'].includes(papelRotulo)?`<div class="sgmt-sugestao"><div><b>${sugeridas.length} OS já têm campus e local sugeridos.</b>
+        <span>Aceitar grava o local mostrado em cada linha (fica registrado e pode ser corrigido depois). Ficam na lista só as OS sem localidade.</span></div>
+        <button type="button" class="action" data-sgmt-aceitar ${pendente?'disabled':''}>Aceitar locais sugeridos · ${sugeridas.length} OS</button></div>`:''}
       <div class="sgmt-filters">
         <label>Pesquisar OS / local / serviço<input type="search" data-sgmt-search
           placeholder="Nº OS, prédio, descrição..." value="${h(tri.q)}"></label>
@@ -4560,9 +4605,20 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   },true);
   document.addEventListener('click',async ev=>{
     if(tab!==6)return;
-    const b=ev.target.closest?.('[data-sgmt-page],[data-sgmt-close],[data-sgmt-cancel],[data-sgmt-confirm]');
+    const b=ev.target.closest?.('[data-sgmt-page],[data-sgmt-close],[data-sgmt-cancel],[data-sgmt-confirm],[data-sgmt-aceitar]');
     if(!b)return;
     ev.preventDefault();ev.stopImmediatePropagation();
+    if(b.hasAttribute('data-sgmt-aceitar')){
+      if(pendente||!['Gestor','Supervisor'].includes(papelRotulo))return;
+      const itens=(tri.sugeridas||[]).slice(0,3000);
+      if(!itens.length)return;
+      const ok=await uiConfirm('Aceitar o local sugerido de '+itens.length+' OS?\n\nCada OS fica com o campus já identificado e o local mostrado na linha. '+
+        'Se o nome bater com um prédio do catálogo, ele fica como edifício identificado. Tudo fica registrado na auditoria e pode ser corrigido depois em "Corrigir local".');
+      if(!ok)return;
+      pendente=true;tri.mensagem='Gravando os locais no PostgreSQL…';render();
+      enviar({type:'SGM_OP_ACEITAR_LOCAIS',itens});
+      return;
+    }
     if(b.hasAttribute('data-sgmt-page')){tri.page=Math.max(0,tri.page+Number(b.dataset.sgmtPage));render();return;}
     if(b.hasAttribute('data-sgmt-cancel')){tri.os=null;render();return;}
     if(b.hasAttribute('data-sgmt-close')){
@@ -4586,7 +4642,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // ---- Bloqueio dos comandos legados (gravariam só no navegador) ----
   const permitido = el => (
     !!el.closest('#nav') || !!el.closest('[data-tab]') ||
-    !!el.closest('[data-sgm-semanal-pdf],[data-sgm-aprovar-semana],[data-sgm-prever-ot],[data-sgm-prever-nova],[data-sgm-gerar-semana]') ||
+    !!el.closest('[data-sgm-semanal-pdf],[data-sgm-aprovar-semana],[data-sgm-prever-ot],[data-sgm-prever-nova],[data-sgm-gerar-semana],[data-sgm-dividir-ot]') ||
     !!el.closest('[data-month-day],#monthPrev,#monthNext,#monthToday,#monthStart,#agendaPrev,#agendaNext') ||
     !!el.closest('[data-v42-goto],[data-v545-week],[data-v545-search],[data-v545-more],[data-v545-open-daily]') ||
     !!el.closest('[data-sdi-open],[data-sdi-pick],[data-week-ot],[data-v42-openot],.v33-modal [data-v]') ||
@@ -4632,6 +4688,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   // quantidade de OS e frente; as ações vão para o menu "⋯" do cartão. Nada muda no arraste.
   const kCss = document.createElement('style');
   kCss.id = 'sgm-kanban-cartao-v55104';
+  const kCss105 = document.createElement('style');
+  kCss105.textContent = '#content .sgm-kc-horas{margin:2px 0 4px;padding:3px 8px;border-radius:6px;background:#fdf0dd;border:1px solid #f1d4a8;color:#7a4306;font-size:11.5px;font-weight:700;line-height:1.35}';
+  document.head.appendChild(kCss105);
   kCss.textContent = `
     #content .v545-card.sgm-kc{gap:4px!important;padding:10px 10px 10px 12px!important;border-radius:10px!important;box-shadow:0 1px 2px rgb(18 54 79 / .08)!important}
     #content .v545-card.sgm-kc:hover{box-shadow:0 6px 16px -8px rgb(18 54 79 / .35)!important}
@@ -4691,6 +4750,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         menu.append(sm, caixa); topo.append(menu);
       }
       const caixa = menu.querySelector('.sgm-kmenu-itens');
+      marcarRefrigAcima(card, topo, caixa);
       for (const el of [...barra.children]) {
         if (el.matches('button[disabled],[data-v545-edit]')) continue;
         if (el.matches('[data-v42-openot]')) { el.textContent = 'Abrir OT'; el.className = 'secondary'; caixa.prepend(el); continue; }
@@ -4698,6 +4758,69 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       }
     }
   }
+  // V55.105 — Refrigeração: OT acima de 8 h (uma frente/dia) ganha aviso e a opção de dividir.
+  const HORAS_FRENTE = 8;
+  const refrigHorasRow = row => (typeof window.sgmHorasRefrig === 'function' ? window.sgmHorasRefrig(row) : null) || 4;
+  function dadosRefrigOT(otId) {
+    const ot = sdiRecords[otId], info = itens.get(otId);
+    if (!ot || !info || canonical(info.office) !== canonical('Refrigeração')) return null;
+    if (!['rascunho', 'programada'].includes(info.state)) return null;
+    const idx = new Map((D.rows || []).map(row => [row.id, row]));
+    const abertas = (ot.rows || []).filter(id => estados.get(id)?.os_state !== 'concluida' && !encerradas.has(id));
+    const horas = abertas.reduce((t, id) => t + refrigHorasRow(idx.get(id)), 0);
+    // Só OS sem atendimento mudam de OT; as demais ficam na original.
+    const moveis = abertas.filter(id => !estados.get(id)?.os_state || estados.get(id)?.os_state === 'pendente');
+    return { ot, info, idx, abertas, horas, moveis };
+  }
+  function lotesDivisao(d) {
+    const tier = row => { try { return v543Tier(row); } catch { return 3; } };
+    const ordem = [...d.moveis].sort((a, b) => { const x = d.idx.get(a) || {}, y = d.idx.get(b) || {};
+      return tier(x) - tier(y) || (Number(y.gut) || 0) - (Number(x.gut) || 0); });
+    const fixas = d.abertas.filter(id => !d.moveis.includes(id));
+    let horasOriginal = fixas.reduce((t, id) => t + refrigHorasRow(d.idx.get(id)), 0);
+    const lotes = []; let lote = [], horas = 0;
+    for (const id of ordem) {
+      const hh = refrigHorasRow(d.idx.get(id));
+      // Primeiro completa a OT original até 8 h (ao menos uma OS fica nela).
+      if (!lotes.length && !lote.length && (horasOriginal + hh <= HORAS_FRENTE || horasOriginal === 0)) { horasOriginal += hh; continue; }
+      if (lote.length && horas + hh > HORAS_FRENTE) { lotes.push(lote); lote = []; horas = 0; }
+      lote.push(id); horas += hh;
+    }
+    if (lote.length) lotes.push(lote);
+    return lotes;
+  }
+  function marcarRefrigAcima(card, topo, caixa) {
+    const otId = card.dataset.v545Card;
+    const d = dadosRefrigOT(otId);
+    card.querySelector('.sgm-kc-horas')?.remove();
+    caixa.querySelector('[data-sgm-dividir-ot]')?.remove();
+    if (!d || d.horas <= HORAS_FRENTE) return;
+    const aviso = document.createElement('div'); aviso.className = 'sgm-kc-horas';
+    aviso.textContent = '⚠ ' + d.horas + ' h de serviço · uma frente faz 8 h por dia';
+    topo.after(aviso);
+    const lotes = lotesDivisao(d);
+    if (!lotes.length || !(ehGestor() || papelRotulo === 'Supervisor')) return;
+    const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'secondary';
+    bt.dataset.sgmDividirOt = otId; bt.textContent = 'Dividir em OT de 8 h (' + (lotes.length + 1) + ' OT)';
+    caixa.append(bt);
+  }
+  document.addEventListener('click', async ev => {
+    const bt = ev.target.closest?.('[data-sgm-dividir-ot]');
+    if (!bt) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (pendente) return;
+    const otId = bt.dataset.sgmDividirOt, d = dadosRefrigOT(otId);
+    if (!d) return;
+    const lotes = lotesDivisao(d);
+    if (!lotes.length) return;
+    const ficam = d.abertas.length - lotes.reduce((n, l) => n + l.length, 0);
+    const msg = 'Dividir ' + curto('OT', otId) + ' (' + d.horas + ' h de serviço) em ' + (lotes.length + 1) + ' OT de até 8 h?\n\n' +
+      'A OT atual fica com ' + ficam + ' OS, no mesmo dia. As outras ' + lotes.length + ' OT novas vão para "A programar", ' +
+      'com o mesmo prédio e oficina; depois use "Gerar programação da semana" ou arraste para os dias.';
+    const ok = typeof uiConfirm === 'function' ? await uiConfirm(msg) : confirm(msg);
+    if (!ok) return;
+    enviar({ type: 'SGM_OP_DIVIDIR_OT', workOrderId: otId, expectedRevision: d.info.revision, lotes });
+  }, true);
   try {
     const renderAntesKanbanSimples = render;
     render = function (...args) { const r = renderAntesKanbanSimples.apply(this, args); try { simplificarCartoesKanban(); } catch (e) { console.error(e); } return r; };
@@ -4761,6 +4884,15 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       return;
     }
     if (m.type === 'SGM_OP_LOCAL_RESULTADO') { receberLocal(m); return; }
+    if (m.type === 'SGM_OP_LOCAIS_RESULTADO') {
+      pendente = false;
+      const porId = new Map((D.rows || []).map(r => [r.id, r]));
+      for (const it of Array.isArray(m.itens) ? m.itens : []) { const row = porId.get(it?.osId); if (row && it.proj && typeof it.proj === 'object') Object.assign(row, it.proj); }
+      tri.mensagem = String(m.mensagem || ''); tri.page = 0;
+      try { render(); } catch {}
+      if (typeof v53Toast === 'function') v53Toast(tri.mensagem, m.ok ? { type: 'success' } : {});
+      return;
+    }
     if (m.type === 'SGM_OP_RESULTADO' && m.alvo === 'lote') {
       lotePendente = null;
       if (m.ok || m.conflito) ultimoLote = null;

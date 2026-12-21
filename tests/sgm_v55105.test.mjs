@@ -1,0 +1,71 @@
+// V55.105 — Refrigeração: fila completa na programação da semana e divisão de OT acima de 8 h.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dividirOt } from '../src/sgm_operacao_ot.mjs';
+
+const ler = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const ponte = ler('src/sgm_operacao_ponte.mjs');
+const host = ler('src/sgm_operacao.mjs');
+const mig = ler('supabase/migrations/20261218130000_sgm_v55105_dividir_ot.sql');
+const C = '11111111-1111-4111-8111-111111111111', OT = '22222222-2222-4222-8222-222222222222';
+
+test('programação da semana: refrigeração sai do plano antigo e usa todas as OS abertas sem OT', () => {
+  assert.match(ponte, /if\(ehRefrig\(job\.office\)\)continue;/);
+  assert.match(ponte, /isRefrigOperational\(row\)&&row\.date>=cut\(\)&&canSchedule\(row\)/);
+  // Preventivas entram junto (opção B): a fila nova não exclui v543DeferredRefrig.
+  const fila = ponte.slice(ponte.indexOf('V55.105 — Refrigeração: todas as OS'), ponte.indexOf('Inclui também as OT que o cálculo legado'));
+  assert.doesNotMatch(fila, /v543DeferredRefrig/);
+  assert.match(fila, /horas\+hh>JORNADA_REFRIG/);
+  assert.match(ponte, /if\(a\.ordem!=null&&b\.ordem!=null\)return a\.ordem-b\.ordem;/);
+});
+
+test('Kanban: aviso acima de 8 h e botão Dividir liberado no bloqueio de botões', () => {
+  assert.match(ponte, /uma frente faz 8 h por dia/);
+  assert.match(ponte, /\[data-sgm-gerar-semana\],\[data-sgm-dividir-ot\]'\)/);
+  assert.match(ponte, /type: 'SGM_OP_DIVIDIR_OT', workOrderId: otId, expectedRevision: d\.info\.revision, lotes/);
+  assert.match(host, /SGM_OP_DIVIDIR_OT: 'kanban'/);
+});
+
+test('dividirOt valida antes de chamar o banco e repassa a revisão', async () => {
+  const chamadas = [];
+  const client = { rpc: async (n, a) => { chamadas.push([n, a]); return { data: { ficaram: 2, novas: ['x'] }, error: null }; } };
+  await assert.rejects(dividirOt(client, C, { workOrderId: 'x', expectedRevision: 1, lotes: [['A']] }), /OT inválida/);
+  await assert.rejects(dividirOt(client, C, { workOrderId: OT, expectedRevision: 0, lotes: [['A']] }), /Revisão/);
+  await assert.rejects(dividirOt(client, C, { workOrderId: OT, expectedRevision: 2, lotes: [[]] }), /Divisão inválida/);
+  assert.equal(chamadas.length, 0);
+  const r = await dividirOt(client, C, { workOrderId: OT, expectedRevision: 2, lotes: [['A', 'B'], ['C']] });
+  assert.equal(r.ficaram, 2);
+  assert.deepEqual(chamadas[0], ['sgm_dividir_ot', { p_campaign_id: C, p_work_order_id: OT, p_expected_revision: 2, p_lotes: [['A', 'B'], ['C']] }]);
+});
+
+test('migração V55.105: perfil, revisão, OS sem atendimento e auditoria', () => {
+  assert.match(mig, /v_role NOT IN \('gestor', 'supervisor'\)/);
+  assert.match(mig, /v_ot\.revision <> p_expected_revision/);
+  assert.match(mig, /so OS ainda sem atendimento podem mudar de OT/);
+  assert.match(mig, /'dividir_ot'/);
+  assert.match(mig, /SECURITY INVOKER/);
+  assert.doesNotMatch(mig, /GRANT[^;]*\banon\b/);
+});
+
+test('Sem localização: aceitar em lote o local sugerido; local explícito deixa de contar como pendente', async () => {
+  const { aceitarLocaisSugeridos } = await import('../src/sgm_local_os.mjs');
+  const locais = ler('supabase/migrations/20261218140000_sgm_v55105_aceitar_locais_sugeridos.sql');
+  assert.match(ponte, /building:row\.territoryReview===true\|\|!building\|\|PLACEHOLDER_LOCAL\.test\(building\)/);
+  assert.match(ponte, /data-sgmt-aceitar/);
+  assert.match(ponte, /type:'SGM_OP_ACEITAR_LOCAIS',itens/);
+  assert.match(host, /m\.type === 'SGM_OP_ACEITAR_LOCAIS'/);
+  assert.match(host, /s\.verComo \|\| !PERFIS_CORRIGIR_LOCAL\.includes\(s\.role\)/);
+  assert.match(locais, /'aceitar_local_sugerido', v_antes, v_novo/);
+  assert.match(locais, /sem campus: fica para corrigir/);
+  assert.doesNotMatch(locais, /GRANT[^;]*\banon\b/);
+  // Divide em partes de 500 e ignora textos inválidos antes de chamar o banco.
+  const partes = [];
+  const client = { rpc: async (n, a) => { partes.push(a.p_itens.length); return { data: { aceitas: a.p_itens.length, catalogo: 0, ignoradas: 0, itens: [] }, error: null }; } };
+  const cat = { localities: [], buildings: [], blocks: [] };
+  const itens = Array.from({ length: 1201 }, (_, i) => ({ os_id: 'OS' + i, texto: 'Prédio ' + i })).concat([{ os_id: 'X', texto: '' }]);
+  const r = await aceitarLocaisSugeridos(client, C, cat, itens);
+  assert.deepEqual(partes, [500, 500, 201]);
+  assert.equal(r.aceitas, 1201);
+  await assert.rejects(aceitarLocaisSugeridos(client, C, cat, [{ os_id: 'A', texto: '' }]), /Nenhuma OS/);
+});

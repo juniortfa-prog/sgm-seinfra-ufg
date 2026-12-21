@@ -18,6 +18,27 @@ export function resolverLocal(catalogo, site, edificio) {
   return ed ? { localidade: loc.id, edificio: String(ed.id), texto: null } : { localidade: loc.id, edificio: null, texto: nome };
 }
 
+// V55.105 — aceita em lote o local sugerido (campus já identificado + nome mostrado na linha).
+// Envia em partes de 500; o banco ignora o que não tiver campus ou já estiver confirmado.
+export async function aceitarLocaisSugeridos(client, campaignId, catalogo, itens, aoAvancar = () => {}) {
+  const lista = (Array.isArray(itens) ? itens : []).map(i => ({ os_id: String(i?.os_id ?? '').trim(), texto: String(i?.texto ?? '').trim() }))
+    .filter(i => i.os_id && i.os_id.length <= 120 && i.texto && i.texto.length <= 220 && !/[\x00-\x1F\x7F]/.test(i.texto));
+  if (!lista.length) throw Error('Nenhuma OS com local sugerido.');
+  if (lista.length > 3000) throw Error('Envie no máximo 3000 OS por vez.');
+  const idx = indexarTerritorio(catalogo);
+  const total = { aceitas: 0, catalogo: 0, ignoradas: 0, itens: [] };
+  for (let i = 0; i < lista.length; i += 500) {
+    const { data, error } = await client.rpc('sgm_aceitar_locais_sugeridos', { p_campaign_id: campaignId, p_itens: lista.slice(i, i + 500) });
+    if (error) throw mensagemDoBanco(error, `Não foi possível gravar os locais (${total.aceitas} já gravados).`);
+    total.aceitas += data.aceitas; total.catalogo += data.catalogo; total.ignoradas += data.ignoradas;
+    for (const it of data.itens ?? []) {
+      try { total.itens.push({ osId: it.os_id, proj: projetarLocalizacao(it.location, idx) }); } catch { /* recarregar mostra */ }
+    }
+    aoAvancar(Math.min(i + 500, lista.length), lista.length);
+  }
+  return total;
+}
+
 export async function corrigirLocalOS(client, campaignId, catalogo, { osId, site, edificio }) {
   if (typeof osId !== 'string' || !osId.trim() || osId.length > 120) throw Error('OS inválida.');
   const alvo = resolverLocal(catalogo, site, edificio);
