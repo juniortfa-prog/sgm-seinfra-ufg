@@ -77,3 +77,9 @@ test('V55.106: equipe pela localidade do catálogo; "campus a definir" conta com
   assert.match(m, /'%tome pinto%'/);
   assert.match(m, /'atribuir_equipe_localidade', v_os\.reconciled_location, v_novo, v_actor/);
 });
+
+test('V55.106: cartão OS concluídas mostra as conclusões fora do recorte', () => {
+  const ref = ler('referencia/SGM_V55_14_interface_sem_dados.html');
+  assert.match(ref, /foraRecorte=Object\.entries\(execution\)\.filter/);
+  assert.match(ref, /fora do recorte \(\$\{fmt\(done\+foraRecorte\)\} no total\)/);
+});

@@ -2182,12 +2182,14 @@ function updateHeader(){
   const op=base.filter(r=>!isClosed(r)),refActive=ref.filter(r=>!isClosed(r));
   const outdoors=active.filter(hasTrip).length,unassigned=D.rows.filter(r=>r.date>=cut(F.period)&&!isClosed(r)&&needsLocationReview(r)).length;
   const pctDone=all.length?Math.round(done/all.length*100):0;
+  // V55.106: conclusões gravadas no banco que ficam fora deste cartão (abertas antes do corte, arquivadas ou de outra divisão).
+  const idsCartao=new Set(all.map(r=>r.id)),foraRecorte=Object.entries(execution).filter(([id,e])=>e&&e.status==='Concluída'&&!idsCartao.has(id)).length;
   const metrics=[
   ['OS prediais pendentes',op.length,'Demandas prediais ainda abertas','neutral','building'],
   ['OS refrigeração pendentes',refActive.length,'Demandas de refrigeração ainda abertas','neutral','snow'],
   ['Total pendente',active.length,'Todas as oficinas, inclusive refrigeração','info','stack'],
   ['OS programáveis',ready,'Pendentes e disponíveis para a agenda','neutral','calendar'],
-  ['OS concluídas',done,done?`${pctDone}% de ${fmt(all.length)} OS · ${F.period==='all'?'todo o histórico':'últimos '+F.period+' meses'}`:'Sem conclusão registrada',done?'ok':'muted','check'],
+  ['OS concluídas',done,done?`${pctDone}% de ${fmt(all.length)} OS · ${F.period==='all'?'todo o histórico':'últimos '+F.period+' meses'}${foraRecorte?` · +${fmt(foraRecorte)} fora do recorte (${fmt(done+foraRecorte)} no total)`:''}`:'Sem conclusão registrada',done?'ok':'muted','check'],
   ['OS para viagens',outdoors,'Pendentes fora de Goiânia','neutral','route'],
   ['Local a confirmar',unassigned,unassigned?'Campus/edifício sem confirmação · base integral':'Sem pendência de localização',unassigned?'warn':'ok','pin']
   ];
