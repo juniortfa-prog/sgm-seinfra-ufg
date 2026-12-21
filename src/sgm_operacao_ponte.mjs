@@ -4460,7 +4460,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const team=String(row.team||'').trim();
     const office=String(row.office||'').trim();
     return {
-      site:!site||/confirmar|indefinid|não informad|nao informad/i.test(site),
+      site:!site||/confirmar|indefinid|não informad|nao informad|a definir/i.test(site),
       building:row.territoryReview===true||!building||PLACEHOLDER_LOCAL.test(building),
       team:!team||/sem equipe|a definir|confirmar/i.test(team),
       office:!office||/a definir|não identificad|nao identificad/i.test(office),

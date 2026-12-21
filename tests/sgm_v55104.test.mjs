@@ -17,7 +17,7 @@ test('todos os scripts da interface compilam (nenhum texto quebrado pela troca d
 });
 
 test('menu Execução passa a se chamar Finalização', () => {
-  assert.match(ref, /SGM_VERSAO\s*=\s*'V55\.10[45]'/);
+  assert.match(ref, /SGM_VERSAO\s*=\s*'V55\.10[456]'/);
   assert.match(ref, /\{label:'Finalização',first:25/);
   assert.doesNotMatch(ref, /\{label:'Execução'/);
   assert.match(ref, /'Finalização':'<path/);
