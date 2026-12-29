@@ -37,7 +37,7 @@ export function validarProgramacao(payload) {
         || !nonempty(item.title) || !nonempty(item.location_label)
         || !nonempty(item.team) || !nonempty(item.office)
         || item.team !== route.team || item.office !== route.office
-        || !positive(item.revision) || !positive(item.os_count)
+        || !positive(item.revision) || !Number.isSafeInteger(item.os_count) || item.os_count < 0 // V55.107: OT vazia não bloqueia o login
         || !['rascunho', 'programada', 'em_execucao', 'concluida', 'cancelada'].includes(item.state)) {
         throw Error('SGM: OT duplicada ou dado de programação inconsistente');
       }

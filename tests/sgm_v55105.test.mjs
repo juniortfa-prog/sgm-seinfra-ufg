@@ -83,3 +83,14 @@ test('V55.106: cartão OS concluídas mostra as conclusões fora do recorte', ()
   assert.match(ref, /foraRecorte=Object\.entries\(execution\)\.filter/);
   assert.match(ref, /fora do recorte \(\$\{fmt\(done\+foraRecorte\)\} no total\)/);
 });
+
+test('V55.107: OT sem OS não trava a programação; encerrar pela ficha tira a OT vazia do roteiro', async () => {
+  const { validarProgramacao } = await import('../src/sgm_programacao_adapter.mjs');
+  const m = ler('supabase/migrations/20261229100000_sgm_v55107_ot_sem_os.sql');
+  const item = { work_order_id: 'a', sequence: 1, title: 'T', location_label: 'L', team: 'Equipe 2', office: 'Elétrica', revision: 1, os_count: 0, os_ids: [], state: 'em_execucao' };
+  const p = { campaign_id: 'c', from: '2026-12-28', to: '2026-12-31', route_count: 1, item_count: 1,
+    routes: [{ id: 'r', planned_for: '2026-12-28', team: 'Equipe 2', office: 'Elétrica', review: 'rascunho', revision: 1, items: [item] }] };
+  assert.doesNotThrow(() => validarProgramacao(p));
+  assert.match(m, /IF v_restantes = 0 THEN/);
+  assert.match(m, /'corrigir_ot_sem_os'/);
+});
