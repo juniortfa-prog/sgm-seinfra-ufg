@@ -272,6 +272,8 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     enviar({ type: 'SGM_OP_ABRIR_LINK', url: ext.slice(0, 8000) });
   }, true);
   const ehGestor = () => papelRotulo === 'Gestor';
+  // V55.108: Supervisor também gera OT e vincula OS pelo Banco de OS.
+  const podeGerarOT = () => papelRotulo === 'Gestor' || papelRotulo === 'Supervisor';
   // V55.44 — Aba Administração (gestor): as páginas "Acessos" e "Áreas de manutenção" aparecem
   // DENTRO da interface, no lugar do antigo Painel administrativo (cadastros do protótipo, que só
   // gravavam no navegador). A interface só mostra e PEDE; quem lê e grava no banco é a página
@@ -1404,13 +1406,14 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     // na ordem 1º Centros de Aulas/CEU, 2º emergências, 3º GUT. Cada OT = o dia de uma frente (até 8 h).
     // O preenchimento por dia (7 frentes × 8 h por equipe) é feito em inserir(), pela capacidade.
     try {
-      const filaRefrig=(D.rows||[]).filter(row=>isRefrigOperational(row)&&row.date>=cut()&&canSchedule(row)&&!isClosed(row)&&
+      // V55.108: desde a V55.8 a refrigeração é oficina comum (div Predial), então a fila é pela oficina.
+      const filaRefrig=(D.rows||[]).filter(row=>ehRefrig(row.office)&&isPlanningRow(row)&&row.date>=cut()&&canSchedule(row)&&!isClosed(row)&&
         !resolvida(row.id)&&!vinculadas.has(row.id)&&!osVistas.has(row.id));
       const tierDe=row=>{try{return v543Tier(row)}catch{return 3}};
       const porGrupo=new Map();
       for(const row of filaRefrig){
-        const team=refrigTeam(row);if(!['Equipe 1','Equipe 2'].includes(team))continue;
-        const building=refrigPlace(row)||row.building||'Local a conferir';
+        const team=planTeam(row);if(!['Equipe 1','Equipe 2'].includes(team))continue;
+        const building=row.building||row.unit||row.local||'Local a conferir';
         const k=team+'|'+row.site+'|'+building;
         if(!porGrupo.has(k))porGrupo.set(k,{team,building,rows:[]});
         porGrupo.get(k).rows.push(row);osVistas.add(row.id);
@@ -1720,7 +1723,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const id=botao.dataset.sgmPreverOt;
       v545Search=id;v545ShowAll=true;v545Editing=id+'|';render();
       document.querySelector('[data-v545-form="'+id+'"]')?.scrollIntoView({block:'nearest'});
-    } else if(botao.dataset.sgmPreverDados && ehGestor()) {
+    } else if(botao.dataset.sgmPreverDados && podeGerarOT()) {
       informar('Para gerar uma nova OT, utilize Planejamento → Banco de OS.');
       tab=24; render();
     }
@@ -3113,7 +3116,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const grupoCompativel = selecionadas.every(r =>
       canonical(r.building || r.unit || r.local) === canonical(grupo?.building || grupo?.unit || grupo?.local) &&
       canonical(r.office) === canonical(grupo?.office) && r.team === grupo?.team);
-    const podeGerar = ehGestor() && selecionadas.length > 0 && selecionadas.length <= 100 &&
+    const podeGerar = podeGerarOT() && selecionadas.length > 0 && selecionadas.length <= 100 &&
       grupoCompativel && ['Equipe 1','Equipe 2'].includes(grupo?.team);
     // OT compatível: mesma equipe/oficina/prédio, não executada e com capacidade.
     const destinos = grupoCompativel && grupo ? Object.values(sdiRecords).filter(ot => {
@@ -3238,7 +3241,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         `<label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>OT de destino:</b><select data-sgmb-existing-ot style="flex:1;min-width:250px;max-width:530px;min-height:36px"><option value="">Escolha a OT a complementar</option>${destinos.map(ot=>`<option value="${h(ot.id)}" ${bancoOTDestino===ot.id?'selected':''}>${h(curto('OT',ot.id))} · ${h(ot.title||ot.building)} · ${ot.rows?.length||0} OS · ${h(itens.get(ot.id)?.state||'')}</option>`).join('')}</select><button class="action" type="button" data-sgmb-vincular ${podeGerar && bancoOTDestino?'':'disabled'}>Adicionar ${selecionadas.length} OS à OT</button></label>`}
       </div>
       <span class="sgmb-muted">Mesmo prédio, equipe e oficina. O banco impede vínculos duplicados.</span>
-      ${!ehGestor()?'<span class="sgmb-muted">Somente o Gestor pode gerar novas OTs.</span>':''}
+      ${!podeGerarOT()?'<span class="sgmb-muted">Somente Gestor ou Supervisor podem gerar novas OTs.</span>':''}
       ${selecionadas.length && !['Equipe 1','Equipe 2'].includes(grupo?.team)?'<span class="sgmb-muted">A equipe do prédio precisa estar definida antes de gerar a OT.</span>':''}
     </div>
     <div class="sgmb-footer"><span class="sgmb-muted">${filtrados.length} OS pendentes neste filtro</span><span class="sgmb-muted">Página ${bancoFiltros.page+1} de ${pages}</span></div>
@@ -3456,7 +3459,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       const grupo=selecionadas[0];
       const compativeis=selecionadas.length>0 && selecionadas.length<=100 &&
         grupo && selecionadas.every(row=>bancoGrupo(row)===bancoGrupo(grupo));
-      if(!ehGestor() || !compativeis || !ot || !info ||
+      if(!podeGerarOT() || !compativeis || !ot || !info ||
          !['rascunho','programada'].includes(info.state) ||
          !Number.isSafeInteger(info.revision) || info.revision<1 ||
          canonical(ot.team)!==canonical(grupo.team) ||
@@ -3481,7 +3484,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
       ev.preventDefault(); ev.stopImmediatePropagation();
       const indice = new Map((D.rows || []).map(r => [r.id,r]));
       const selecionadas = [...bancoSelecao].map(id => indice.get(id)).filter(Boolean);
-      if (!ehGestor() || !selecionadas.length || selecionadas.length > 100) return;
+      if (!podeGerarOT() || !selecionadas.length || selecionadas.length > 100) return;
       const primeiro = selecionadas[0];
       const mesmoGrupo = selecionadas.every(r =>
         canonical(r.building || r.unit || r.local) === canonical(primeiro.building || primeiro.unit || primeiro.local) &&

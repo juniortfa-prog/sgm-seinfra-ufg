@@ -12,7 +12,7 @@ const C = '11111111-1111-4111-8111-111111111111', OT = '22222222-2222-4222-8222-
 
 test('programação da semana: refrigeração sai do plano antigo e usa todas as OS abertas sem OT', () => {
   assert.match(ponte, /if\(ehRefrig\(job\.office\)\)continue;/);
-  assert.match(ponte, /isRefrigOperational\(row\)&&row\.date>=cut\(\)&&canSchedule\(row\)/);
+  assert.match(ponte, /ehRefrig\(row\.office\)&&isPlanningRow\(row\)&&row\.date>=cut\(\)&&canSchedule\(row\)/); // V55.108
   // Preventivas entram junto (opção B): a fila nova não exclui v543DeferredRefrig.
   const fila = ponte.slice(ponte.indexOf('V55.105 — Refrigeração: todas as OS'), ponte.indexOf('Inclui também as OT que o cálculo legado'));
   assert.doesNotMatch(fila, /v543DeferredRefrig/);
@@ -93,4 +93,12 @@ test('V55.107: OT sem OS não trava a programação; encerrar pela ficha tira a 
   assert.doesNotThrow(() => validarProgramacao(p));
   assert.match(m, /IF v_restantes = 0 THEN/);
   assert.match(m, /'corrigir_ot_sem_os'/);
+});
+
+test('V55.108: Supervisor gera OT e vincula OS pelo Banco de OS', () => {
+  const m = ler('supabase/migrations/20261229110000_sgm_v55108_supervisor_gera_ot.sql');
+  assert.match(ponte, /const podeGerarOT = \(\) => papelRotulo === 'Gestor' \|\| papelRotulo === 'Supervisor';/);
+  assert.match(ponte, /const podeGerar = podeGerarOT\(\)/);
+  assert.match(host, /Somente Gestor ou Supervisor geram OT/);
+  assert.equal((m.match(/IN \('gestor', ?'supervisor'\)/g) || []).length, 3);
 });
