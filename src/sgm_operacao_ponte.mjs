@@ -272,8 +272,9 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     enviar({ type: 'SGM_OP_ABRIR_LINK', url: ext.slice(0, 8000) });
   }, true);
   const ehGestor = () => papelRotulo === 'Gestor';
-  // V55.108: Supervisor também gera OT e vincula OS pelo Banco de OS.
-  const podeGerarOT = () => papelRotulo === 'Gestor' || papelRotulo === 'Supervisor';
+  // V55.108/V55.109: Supervisor e Encarregado também geram OT (Banco de OS e programação da semana).
+  // O banco confere o escopo de equipe/oficina do Encarregado.
+  const podeGerarOT = () => ['Gestor', 'Supervisor', 'Encarregado'].includes(papelRotulo);
   // V55.44 — Aba Administração (gestor): as páginas "Acessos" e "Áreas de manutenção" aparecem
   // DENTRO da interface, no lugar do antigo Painel administrativo (cadastros do protótipo, que só
   // gravavam no navegador). A interface só mostra e PEDE; quem lê e grava no banco é a página
@@ -1575,7 +1576,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         (buscaAtiva?'Pesquisa ativa: limpe a busca para habilitar a programação em lote. A faixa resume o escopo de equipe/oficina, não o resultado da pesquisa. ':'')+
         (novasSemOT?novasSemOT+' OS cadastradas recentemente ainda aguardam OT e também podem ser tratadas pelo Banco de OS. ':'')+
         'Não cria OT duplicada para uma OS já vinculada.</small>';
-      if(ehGestor()) {
+      if(podeGerarOT()) {
         const b=document.createElement('button');
         b.className='action';b.type='button';b.dataset.sgmGerarSemana='1';
         b.textContent='Gerar programação da semana · '+quantidade+' OT';
@@ -1623,7 +1624,12 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     const botao=ev.target.closest?.('[data-sgm-gerar-semana]');
     if(!botao) return;
     ev.preventDefault();ev.stopImmediatePropagation();
-    if(tab!==22 || pendente || !ehGestor())return;
+    if(tab!==22 || pendente || !podeGerarOT())return;
+    // V55.109: fora do Gestor, a semana é gerada por equipe e oficina (o banco confere o escopo).
+    if(!ehGestor() && (!v545Team || !v545Office)) {
+      informar('Escolha a Equipe e a Oficina no filtro do Kanban antes de gerar a programação da semana.',{erro:true});
+      return;
+    }
     if(String(v545Search||'').trim()) {
       informar('Limpe a pesquisa antes de programar OT em lote. A busca não seleciona apenas as OT encontradas.',{erro:true});
       return;
@@ -3241,7 +3247,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
         `<label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>OT de destino:</b><select data-sgmb-existing-ot style="flex:1;min-width:250px;max-width:530px;min-height:36px"><option value="">Escolha a OT a complementar</option>${destinos.map(ot=>`<option value="${h(ot.id)}" ${bancoOTDestino===ot.id?'selected':''}>${h(curto('OT',ot.id))} · ${h(ot.title||ot.building)} · ${ot.rows?.length||0} OS · ${h(itens.get(ot.id)?.state||'')}</option>`).join('')}</select><button class="action" type="button" data-sgmb-vincular ${podeGerar && bancoOTDestino?'':'disabled'}>Adicionar ${selecionadas.length} OS à OT</button></label>`}
       </div>
       <span class="sgmb-muted">Mesmo prédio, equipe e oficina. O banco impede vínculos duplicados.</span>
-      ${!podeGerarOT()?'<span class="sgmb-muted">Somente Gestor ou Supervisor podem gerar novas OTs.</span>':''}
+      ${!podeGerarOT()?'<span class="sgmb-muted">Somente Gestor, Supervisor ou Encarregado podem gerar novas OTs.</span>':''}
       ${selecionadas.length && !['Equipe 1','Equipe 2'].includes(grupo?.team)?'<span class="sgmb-muted">A equipe do prédio precisa estar definida antes de gerar a OT.</span>':''}
     </div>
     <div class="sgmb-footer"><span class="sgmb-muted">${filtrados.length} OS pendentes neste filtro</span><span class="sgmb-muted">Página ${bancoFiltros.page+1} de ${pages}</span></div>
