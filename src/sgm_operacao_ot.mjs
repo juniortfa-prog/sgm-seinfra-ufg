@@ -81,9 +81,26 @@ export async function consultarResultadosGlobais(client,campaignId,from,to) {
 }
 
 // escopo (opcional, V55.48): escopos da pessoa vista no "Ver como"; sem ele, tudo o que o banco devolveu.
+// V55.110 — relatório da última geração automática da semana e capacidade (frentes) por equipe/oficina.
+// Sem a migração aplicada (ou sem perfil), devolve null e a tela segue sem o painel.
+export async function consultarGeracaoSemana(client, campaignId) {
+  try {
+    const { data, error } = await client.rpc('sgm_geracao_semana_ultima', { p_campaign_id: campaignId });
+    if (error || !data || typeof data !== 'object' || !Array.isArray(data.capacidade)) return null;
+    return data;
+  } catch { return null; }
+}
+export async function salvarCapacidade(client, campaignId, { team, office, frentes }) {
+  if (!UUID.test(campaignId ?? '') || !['Equipe 1', 'Equipe 2'].includes(team) || typeof office !== 'string' || !office.trim() ||
+      !Number.isSafeInteger(frentes) || frentes < 0 || frentes > 30) throw Error('Capacidade inválida (0 a 30 frentes).');
+  const { data, error } = await client.rpc('sgm_capacidade_salvar', { p_campaign_id: campaignId, p_team: team, p_office: office, p_frentes: frentes });
+  if (error) throw mensagemDoBanco(error, 'Não foi possível salvar a capacidade.');
+  return data;
+}
+
 export async function carregarOperacao(client, campaignId, from, to, hoje, escopo = null) {
   const janela = janelaExecucao(hoje), futura = janelaAntecipada(hoje);
-  const [programacao, semRoteiro, passado, adiante, encerradas, bancoOS, ranking, resultadosGlobais] = await Promise.all([
+  const [programacao, semRoteiro, passado, adiante, encerradas, bancoOS, ranking, resultadosGlobais, geracaoSemana] = await Promise.all([
     consultarProgramacao(client, campaignId, from, to),
     consultarOtSemRoteiro(client, campaignId),
     consultarAlvosExecucaoLocal(client, campaignId, janela.from, janela.to),
@@ -92,13 +109,14 @@ export async function carregarOperacao(client, campaignId, from, to, hoje, escop
     consultarBancoOS(client, campaignId),
     consultarRankingAuditado(client, campaignId),
     consultarResultadosGlobais(client, campaignId, from, to),
+    consultarGeracaoSemana(client, campaignId),
   ]);
   const vistos = new Set(passado.map(e => `${e.work_order_id}|${e.os_id}`));
   const execucao = [...passado, ...adiante.filter(e => !vistos.has(`${e.work_order_id}|${e.os_id}`))];
-  if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje, encerradas, bancoOS, ranking, resultadosGlobais };
+  if (!escopo) return { programacao: montarVisoesProgramacao(programacao), semRoteiro, execucao, hoje, encerradas, bancoOS, ranking, resultadosGlobais, geracaoSemana };
   const ok = dentroDoEscopo(escopo);
   return { programacao: montarVisoesProgramacao(filtrarProgramacao(programacao, ok)), semRoteiro: semRoteiro.filter(i => ok(i.team, i.office)),
-    execucao: execucao.filter(e => ok(e.team, e.office)), hoje, encerradas, bancoOS, ranking, resultadosGlobais };
+    execucao: execucao.filter(e => ok(e.team, e.office)), hoje, encerradas, bancoOS, ranking, resultadosGlobais, geracaoSemana };
 }
 
 // Lote de OS de uma OT (Concluída, Impedida, Não localizada, Cancelamento
