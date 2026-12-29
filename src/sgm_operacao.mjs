@@ -397,7 +397,7 @@ window.addEventListener('message', ev => {
     }, 'encerrar');
   } else if (m.type === 'SGM_OP_GERAR_SEMANA') {
     void executar('Gravando a programação da semana no PostgreSQL…', async () => {
-      if (s.role !== 'gestor' || s.verComo) throw Error('A geração semanal requer perfil gestor.');
+      if (!['gestor', 'supervisor', 'encarregado'].includes(s.role) || s.verComo) throw Error('A geração semanal requer perfil Gestor, Supervisor ou Encarregado.');
       if (typeof m.segunda !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(m.segunda))
         throw Error('Semana inválida.');
       const inicio = new Date(m.segunda + 'T12:00:00Z');
@@ -452,7 +452,7 @@ window.addEventListener('message', ev => {
     }, 'programacao-semana');
   } else if (m.type === 'SGM_OP_VINCULAR_OT') {
     void executar('Vinculando OS à OT existente no banco…', async () => {
-      if (!['gestor', 'supervisor'].includes(s.role)) throw Error('Somente Gestor ou Supervisor podem vincular OS a uma OT.');
+      if (!['gestor', 'supervisor', 'encarregado'].includes(s.role)) throw Error('Somente Gestor, Supervisor ou Encarregado podem vincular OS a uma OT.');
       const r = await vincularOsOtExistente(client,s.campaignId,{
         workOrderId:m.workOrderId,osIds:m.osIds,expectedRevision:m.expectedRevision,
       });
@@ -460,7 +460,7 @@ window.addEventListener('message', ev => {
     },'kanban');
   } else if (m.type === 'SGM_OP_GERAR_OT') {
     void executar('Gravando as OT no banco…', async () => {
-      if (!['gestor', 'supervisor'].includes(s.role)) throw Error('Somente Gestor ou Supervisor geram OT.');
+      if (!['gestor', 'supervisor', 'encarregado'].includes(s.role)) throw Error('Somente Gestor, Supervisor ou Encarregado geram OT.');
       const r = await gerarOtsLote(client, s.campaignId, m.propostas);
       return `${r.created} OT gravadas no banco. ${r.placed} já programadas e ${r.created-r.placed} disponíveis em A programar no Kanban.`;
     });

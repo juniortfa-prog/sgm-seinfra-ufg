@@ -97,8 +97,18 @@ test('V55.107: OT sem OS não trava a programação; encerrar pela ficha tira a 
 
 test('V55.108: Supervisor gera OT e vincula OS pelo Banco de OS', () => {
   const m = ler('supabase/migrations/20261229110000_sgm_v55108_supervisor_gera_ot.sql');
-  assert.match(ponte, /const podeGerarOT = \(\) => papelRotulo === 'Gestor' \|\| papelRotulo === 'Supervisor';/);
+  assert.match(ponte, /const podeGerarOT = \(\) => \['Gestor', 'Supervisor', 'Encarregado'\]\.includes\(papelRotulo\);/);
   assert.match(ponte, /const podeGerar = podeGerarOT\(\)/);
-  assert.match(host, /Somente Gestor ou Supervisor geram OT/);
+  assert.match(host, /Somente Gestor, Supervisor ou Encarregado geram OT/);
   assert.equal((m.match(/IN \('gestor', ?'supervisor'\)/g) || []).length, 3);
+});
+
+test('V55.109: Supervisor e Encarregado geram a programação da semana (por equipe e oficina)', () => {
+  const m = ler('supabase/migrations/20261229120000_sgm_v55109_programacao_supervisor_encarregado.sql');
+  assert.match(ponte, /if\(tab!==22 \|\| pendente \|\| !podeGerarOT\(\)\)return;/);
+  assert.match(ponte, /Escolha a Equipe e a Oficina no filtro do Kanban/);
+  assert.match(host, /'gestor', 'supervisor', 'encarregado'\]\.includes\(s\.role\) \|\| s\.verComo/);
+  assert.match(m, /v_role = 'encarregado' AND NOT sgm_internal\.in_scope/);
+  assert.match(m, /IF v_role IN \('supervisor','encarregado'\) AND NOT EXISTS/);
+  assert.doesNotMatch(m, /somente supervisor ou gestor cria roteiro/);
 });

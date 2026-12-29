@@ -6,7 +6,7 @@ const html=readFileSync(new URL('../referencia/SGM_V55_14_interface_sem_dados.ht
 
 test('V55.75: antecipação permanece no Kanban e geração ocorre pelo Banco de OS',()=>{
  assert.match(bridge,/Geração de OT permanece exclusivamente no Banco de OS/);
- assert.match(bridge,/if\(tab!==22 \|\| pendente \|\| !ehGestor\(\)\)return/);
+ assert.match(bridge,/if\(tab!==22 \|\| pendente \|\| !podeGerarOT\(\)\)return/); // V55.109
  assert.match(bridge,/function bancoSelecionarFiltradas\(\)/);
 });
 test('V55.74: horizonte permite selecionar até quatro semanas',()=>{
