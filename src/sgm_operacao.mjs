@@ -452,7 +452,7 @@ window.addEventListener('message', ev => {
     }, 'programacao-semana');
   } else if (m.type === 'SGM_OP_VINCULAR_OT') {
     void executar('Vinculando OS à OT existente no banco…', async () => {
-      if (s.role !== 'gestor') throw Error('Somente o Gestor pode vincular OS a uma OT.');
+      if (!['gestor', 'supervisor'].includes(s.role)) throw Error('Somente Gestor ou Supervisor podem vincular OS a uma OT.');
       const r = await vincularOsOtExistente(client,s.campaignId,{
         workOrderId:m.workOrderId,osIds:m.osIds,expectedRevision:m.expectedRevision,
       });
@@ -460,7 +460,7 @@ window.addEventListener('message', ev => {
     },'kanban');
   } else if (m.type === 'SGM_OP_GERAR_OT') {
     void executar('Gravando as OT no banco…', async () => {
-      if (s.role !== 'gestor') throw Error('Somente o gestor gera OT.');
+      if (!['gestor', 'supervisor'].includes(s.role)) throw Error('Somente Gestor ou Supervisor geram OT.');
       const r = await gerarOtsLote(client, s.campaignId, m.propostas);
       return `${r.created} OT gravadas no banco. ${r.placed} já programadas e ${r.created-r.placed} disponíveis em A programar no Kanban.`;
     });
