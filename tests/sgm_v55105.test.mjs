@@ -112,3 +112,18 @@ test('V55.109: Supervisor e Encarregado geram a programação da semana (por equ
   assert.match(m, /IF v_role IN \('supervisor','encarregado'\) AND NOT EXISTS/);
   assert.doesNotMatch(m, /somente supervisor ou gestor cria roteiro/);
 });
+
+test('V55.110: geração automática da semana no banco (segunda 04:00) com relatório e capacidade', async () => {
+  const { consultarGeracaoSemana, salvarCapacidade } = await import('../src/sgm_operacao_ot.mjs');
+  const m = ler('supabase/migrations/20261229140000_sgm_v55110_geracao_semana_automatica.sql');
+  assert.match(m, /cron\.schedule\('sgm-geracao-semana', '0 7 \* \* 1'/);
+  assert.match(m, /REVOKE ALL ON TABLE public\.sgm_geracao_semana FROM PUBLIC, anon, authenticated/);
+  assert.match(m, /REVOKE ALL ON FUNCTION sgm_internal\.gerar_semana_automatica\(uuid, date, text\) FROM PUBLIC, anon, authenticated;/);
+  assert.doesNotMatch(m, /GRANT EXECUTE ON FUNCTION sgm_internal\.gerar_semana_automatica/);
+  assert.doesNotMatch(m, /GRANT[^;]*\banon\b/);
+  assert.match(ponte, /function painelGeracaoSemana\(shell\)/);
+  assert.match(host, /m\.type === 'SGM_OP_CAPACIDADE'/);
+  assert.equal(await consultarGeracaoSemana({ rpc: async () => ({ data: null, error: { message: 'x' } }) }, C), null);
+  await assert.rejects(salvarCapacidade({ rpc: async () => ({}) }, C, { team: 'Equipe 3', office: 'X', frentes: 1 }), /Capacidade inválida/);
+  await assert.rejects(salvarCapacidade({ rpc: async () => ({}) }, C, { team: 'Equipe 1', office: 'Elétrica', frentes: 31 }), /Capacidade inválida/);
+});

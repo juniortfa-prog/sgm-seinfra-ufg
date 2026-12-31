@@ -237,6 +237,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
   let planoPorOS = new Map();       // V55.58: os_id -> dia programado
   let estados = new Map();          // os_id -> estado de execução do escopo operacional
   let resultadosGlobais = new Map(); // os_id -> estado global (somente leitura, todos os perfis)
+  let geracaoSemana = null;          // V55.110: última geração automática + capacidade
   let resultadosGlobaisAnteriores = new Set();
   let rankingOficial = { registros:[], erro:'Ranking ainda não carregado.' };
   let lotePendente = null, ultimoLote = null, transicaoPendente = null, ultimaTransicao = null;
@@ -1796,6 +1797,89 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (tab === 12 && e.hasAttribute('data-month-day')) return;
   }, true);
 
+  // V55.110 — painel "Geração automática da semana" no Kanban (relatório da última execução + capacidade).
+  function painelGeracaoSemana(shell) {
+    shell.querySelector('#sgm-geracao-semana')?.remove();
+    const g = geracaoSemana;
+    if (!g) return;
+    const rel = g.relatorio, res = rel?.resumo || {};
+    const det = document.createElement('details'); det.id = 'sgm-geracao-semana'; det.className = 'sgm-gs';
+    if (rel && rel.status !== 'ok') det.open = true;
+    const sm = document.createElement('summary');
+    const selo = document.createElement('span');
+    selo.className = 'sgm-gs-selo ' + (!rel ? 'nada' : rel.status === 'ok' ? 'ok' : rel.status === 'erro' ? 'erro' : 'alerta');
+    selo.textContent = !rel ? 'Ainda não rodou' : rel.status === 'ok' ? 'Gerada' : rel.status === 'erro' ? 'Falhou' : 'Gerada com alertas';
+    const quando = rel ? new Date(rel.executado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    sm.append(document.createTextNode('Geração automática da semana · toda segunda às 04:00 '), selo,
+      document.createTextNode(rel ? ` · semana de ${dt(String(rel.semana))} · ${quando} · ${res.ot_novas ?? 0} OT novas e ${res.ot_existentes_programadas ?? 0} existentes programadas` : ''));
+    det.append(sm);
+    if (rel?.status === 'erro') { const p = document.createElement('p'); p.className = 'sgm-gs-erro'; p.textContent = 'Erro: ' + String(res.erro || 'desconhecido'); det.append(p); }
+    const linhas = Array.isArray(res.equipes) ? res.equipes.filter(e => e && Number(e.frentes) > 0) : [];
+    if (linhas.length) {
+      const t = document.createElement('table'); t.className = 'sgm-gs-tab';
+      const cab = document.createElement('tr');
+      for (const c of ['Equipe', 'Oficina', 'Frentes', 'OT novas', 'OT existentes', 'OS programadas', 'Dias sem programação', 'OS paradas no Banco', 'Erros']) { const th = document.createElement('th'); th.textContent = c; cab.append(th); }
+      t.append(cab);
+      for (const e of linhas) {
+        const tr = document.createElement('tr');
+        const vazio = Array.isArray(e.dias_sem_programacao) ? e.dias_sem_programacao : [];
+        if (Number(e.erros) > 0 || (vazio.length && Number(e.os_restantes_banco) > 0)) tr.className = 'alerta';
+        for (const v of [e.equipe, e.oficina, e.frentes, e.ot_novas, e.ot_existentes_programadas, e.os_programadas, vazio.join(', ') || '—', e.os_restantes_banco ?? '—', e.erros]) {
+          const td = document.createElement('td'); td.textContent = String(v ?? ''); tr.append(td);
+        }
+        t.append(tr);
+      }
+      det.append(t);
+    }
+    const erros = Array.isArray(res.erros) ? res.erros.slice(0, 30) : [];
+    if (erros.length) {
+      const ul = document.createElement('ul'); ul.className = 'sgm-gs-erros';
+      for (const x of erros) { const li = document.createElement('li'); li.textContent = [x.equipe, x.oficina, x.local || x.ot, x.erro].filter(Boolean).join(' · '); ul.append(li); }
+      det.append(ul);
+    }
+    if (g.pode_editar && Array.isArray(g.capacidade) && g.capacidade.length) {
+      const cap = document.createElement('div'); cap.className = 'sgm-gs-cap';
+      const h = document.createElement('strong'); h.textContent = 'Capacidade usada na geração (frentes por dia)';
+      const dica = document.createElement('small'); dica.textContent = 'Refrigeração: cada frente é 1 técnico + 1 auxiliar, até 8 h por dia. Demais oficinas: 1 OT por frente por dia.';
+      cap.append(h, dica);
+      const grade = document.createElement('div'); grade.className = 'sgm-gs-grade';
+      for (const c of g.capacidade) {
+        const l = document.createElement('label');
+        const nome = document.createElement('span'); nome.textContent = `${c.equipe} · ${c.oficina}`;
+        const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.max = '30'; inp.value = String(c.frentes);
+        inp.dataset.sgmGsCap = JSON.stringify({ team: c.equipe, office: c.oficina, frentes: c.frentes });
+        l.append(nome, inp); grade.append(l);
+      }
+      cap.append(grade); det.append(cap);
+    }
+    shell.insertBefore(det, shell.firstChild);
+  }
+  document.addEventListener('change', ev => {
+    const inp = ev.target.closest?.('[data-sgm-gs-cap]');
+    if (!inp || !ehGestor() || pendente) return;
+    let c; try { c = JSON.parse(inp.dataset.sgmGsCap); } catch { return; }
+    const n = Number(inp.value);
+    if (!Number.isSafeInteger(n) || n < 0 || n > 30) { inp.value = String(c.frentes); informar('Use de 0 a 30 frentes.', { erro: true }); return; }
+    if (n === c.frentes) return;
+    enviar({ type: 'SGM_OP_CAPACIDADE', team: c.team, office: c.office, frentes: n });
+  }, true);
+  const gsCss = document.createElement('style');
+  gsCss.textContent = `
+    #content .sgm-gs{flex-basis:100%;margin:8px 0;border:1px solid #cfe0ec;border-radius:10px;background:#fff;padding:0 12px}
+    #content .sgm-gs summary{cursor:pointer;padding:10px 0;font-weight:700;color:#183d57;font-size:13px}
+    #content .sgm-gs-selo{display:inline-block;margin:0 4px;padding:2px 9px;border-radius:99px;font-size:11.5px}
+    #content .sgm-gs-selo.ok{background:#e3f6ec;color:#17603a}#content .sgm-gs-selo.alerta{background:#fdf0dd;color:#7a4306}
+    #content .sgm-gs-selo.erro{background:#fde6e6;color:#8b1d1d}#content .sgm-gs-selo.nada{background:#eef2f5;color:#4c5d6b}
+    #content .sgm-gs-tab{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 10px}
+    #content .sgm-gs-tab th{background:#eaf2f8;text-align:left;padding:6px}#content .sgm-gs-tab td{border-top:1px solid #e7edf2;padding:6px}
+    #content .sgm-gs-tab tr.alerta td{background:#fff7ed}
+    #content .sgm-gs-erro,#content .sgm-gs-erros{color:#8b1d1d;font-size:12px}
+    #content .sgm-gs-cap{border-top:1px solid #e7edf2;padding:10px 0}#content .sgm-gs-cap small{display:block;color:#5b6b7c;margin:2px 0 8px}
+    #content .sgm-gs-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+    #content .sgm-gs-grade label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;border:1px solid #e1e9ef;border-radius:8px;padding:5px 8px}
+    #content .sgm-gs-grade input{width:64px}`;
+  document.head.appendChild(gsCss);
+
   function decorarKanban() {
     trocarRotulos();
     decorarPreprogramacao();
@@ -1804,6 +1888,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     if (tab !== 22) return;
     const shell = document.querySelector('#content .v545-shell');
     if (!shell) return;
+    try { painelGeracaoSemana(shell); } catch (e) { console.error(e); }
     let box = shell.querySelector('#sgm-op-status');
     if (!box) {
       box = document.createElement('p'); box.id = 'sgm-op-status'; box.className = 'sgm-op-status'; box.setAttribute('role', 'status');
@@ -1915,6 +2000,7 @@ function ponteOperacao(origemConfiavel, canalEsperado, papelRotulo, montarPropos
     sdiRecords = x.records;
     estados = x.exec;
     resultadosGlobais = new Map((pacote.resultadosGlobais?.items || []).map(item => [item.os_id,item]));
+    geracaoSemana = pacote.geracaoSemana && typeof pacote.geracaoSemana === 'object' ? pacote.geracaoSemana : null;
     rankingOficial = pacote.ranking && typeof pacote.ranking==='object'
       ? pacote.ranking : {registros:[],erro:'Ranking auditado não disponível neste pacote.'};
     // V55.53: OS encerradas pela ficha (lista do banco).
